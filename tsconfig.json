@@ -13,6 +13,12 @@
 		"noEmit": true,
 		"types": ["node"]
 	},
-	"include": ["src/**/*.ts", "scripts/**/*.ts"],
+	"include": [
+		"src/**/*.ts",
+		"scripts/**/*.ts",
+		"tsdown.config.ts",
+		"oxfmt.config.ts",
+		"oxlint.config.ts"
+	],
 	"exclude": ["dist", "node_modules", "target"]
 }

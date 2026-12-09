@@ -31,8 +31,7 @@
 	},
 	"scripts": {
 		"build:wasm": "wasm-pack build src/rust --target nodejs --out-dir ../generated/wasm",
-		"build:ts": "tsc -p tsconfig.build.json",
-		"build": "pnpm build:wasm && pnpm build:ts && node -e \"import('node:fs').then(fs => fs.cpSync('src/generated/wasm', 'dist/generated/wasm', { recursive: true }))\"",
+		"build": "pnpm build:wasm && tsdown",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"test": "vitest run",
 		"fmt": "oxfmt && cargo fmt --all",
