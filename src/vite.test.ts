@@ -31,6 +31,9 @@ describe("fluent Vite plugin", () => {
 				"-brand = Fluent Mapper",
 				"app-title = { -brand } Portal",
 				"welcome = Welcome, { $name }!",
+				"language = Lang: { $locale }",
+				"button = { button.label }",
+				"    .label = Save",
 				"item-count = { NUMBER($count) } items",
 				"login-input =",
 				"    .placeholder = Enter email",
@@ -45,11 +48,13 @@ describe("fluent Vite plugin", () => {
 		await writeFile(
 			path.join(root, "src/entry.ts"),
 			[
-				'import { appTitle, itemCount, loginInput, searchBox, welcome } from "./messages.ftl";',
+				'import { appTitle, button, itemCount, language, loginInput, searchBox, welcome } from "./messages.ftl";',
 				"export function run() {",
 				"  return {",
 				"    appTitle: appTitle(),",
 				'    welcome: welcome({ name: "Alice" }),',
+				'    language: language({ locale: "ja" }),',
+				"    button: button(),",
 				"    itemCount: itemCount({ count: 1500 }),",
 				"    placeholder: loginInput.placeholder(),",
 				"    ariaLabel: loginInput.ariaLabel(),",
@@ -64,7 +69,7 @@ describe("fluent Vite plugin", () => {
 		await build({
 			root,
 			logLevel: "silent",
-			plugins: [fluent()],
+			plugins: [fluent({ defaultLocale: "en" })],
 			build: {
 				outDir: "out",
 				minify: false,
@@ -88,6 +93,8 @@ describe("fluent Vite plugin", () => {
 		expect(mod.run()).toEqual({
 			appTitle: "Fluent Mapper Portal",
 			welcome: "Welcome, Alice!",
+			language: "Lang: ja",
+			button: "Save",
 			itemCount: "1,500 items",
 			placeholder: "Enter email",
 			ariaLabel: "Email address",
@@ -167,7 +174,7 @@ describe("fluent Vite plugin", () => {
 		await build({
 			root,
 			logLevel: "silent",
-			plugins: [fluent()],
+			plugins: [fluent({ defaultLocale: "en" })],
 			build: {
 				outDir: "out",
 				minify: false,
@@ -218,6 +225,7 @@ describe("fluent Vite plugin", () => {
 						package: "fluent-content-mapper",
 						extensions: [".ftl"],
 						options: {
+							defaultLocale: "ja",
 							sharedTerms: ["./src/terms.ftl"],
 						},
 					},
@@ -241,7 +249,7 @@ describe("fluent Vite plugin", () => {
 		await build({
 			root,
 			logLevel: "silent",
-			plugins: [fluent()],
+			plugins: [fluent({ defaultLocale: "en" })],
 			build: {
 				outDir: "out",
 				minify: false,

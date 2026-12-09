@@ -1,6 +1,15 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { beforeEach, describe, expect, expectTypeOf, it } from "vitest";
 
-import { createAsyncMessages, createMessages, getLocale, setLocale } from "./index.js";
+import {
+	bindLocale,
+	createAsyncMessages,
+	createMessages,
+	getLocale,
+	setLocale,
+	setLocaleResolver,
+} from "./index.js";
 import {
 	createFluentScope,
 	defineAttributeGroup,
@@ -15,23 +24,27 @@ function createTestEnModule() {
 	const scope = createFluentScope();
 	const brand = defineTerm("-brand = Fluent Mapper");
 	const sharedBrand = defineLocaleTerm({
-		en: defineTerm("-shared-brand = Acme EN"),
+		fr: defineTerm("-shared-brand = Acme FR"),
 		ja: defineTerm("-shared-brand = アクメ JA"),
 	});
 	const titleRes = defineResource("app-title = { -brand } Portal", [brand]);
 
 	return {
 		appTitle: scope.defineMessageFromResource("app-title", titleRes),
-		welcome: scope.defineMessage<{ readonly name: string | number }>(
+		welcome: scope.defineMessageWithArgs<{ readonly name: string | number }>(
 			"welcome",
 			"welcome = Welcome, { $name }!",
 		),
+		language: scope.defineMessageWithArgs<{ readonly locale: string | number }>(
+			"language",
+			"language = Lang: { $locale }",
+		),
 		saveButton: scope.defineMessage("save-button", "save-button = Save"),
-		itemCount: scope.defineMessage<{ readonly count: number }>(
+		itemCount: scope.defineMessageWithArgs<{ readonly count: number }>(
 			"item-count",
 			"item-count = { NUMBER($count) } items",
 		),
-		updatedAt: scope.defineMessage<{ readonly date: Date | number }>(
+		updatedAt: scope.defineMessageWithArgs<{ readonly date: Date | number }>(
 			"updated-at",
 			'updated-at = Updated { DATETIME($date, year: "numeric") }',
 		),
@@ -66,23 +79,27 @@ function createTestJaModule() {
 	const scope = createFluentScope();
 	const brand = defineTerm("-brand = Fluent Mapper");
 	const sharedBrand = defineLocaleTerm({
-		en: defineTerm("-shared-brand = Acme EN"),
+		fr: defineTerm("-shared-brand = Acme FR"),
 		ja: defineTerm("-shared-brand = アクメ JA"),
 	});
 	const titleRes = defineResource("app-title = { -brand } ポータル", [brand]);
 
 	return {
 		appTitle: scope.defineMessageFromResource("app-title", titleRes),
-		welcome: scope.defineMessage<{ readonly name: string | number }>(
+		welcome: scope.defineMessageWithArgs<{ readonly name: string | number }>(
 			"welcome",
 			"welcome = ようこそ、{ $name } さん！",
 		),
+		language: scope.defineMessageWithArgs<{ readonly locale: string | number }>(
+			"language",
+			"language = 言語：{ $locale }",
+		),
 		saveButton: scope.defineMessage("save-button", "save-button = 保存"),
-		itemCount: scope.defineMessage<{ readonly count: number }>(
+		itemCount: scope.defineMessageWithArgs<{ readonly count: number }>(
 			"item-count",
 			"item-count = { NUMBER($count) } 件",
 		),
-		updatedAt: scope.defineMessage<{ readonly date: Date | number }>(
+		updatedAt: scope.defineMessageWithArgs<{ readonly date: Date | number }>(
 			"updated-at",
 			'updated-at = 更新 { DATETIME($date, year: "numeric") }',
 		),
@@ -115,10 +132,45 @@ function createTestJaModule() {
 
 describe("Fluent runtime and multi-locale helpers", () => {
 	beforeEach(() => {
-		setLocale("en");
+		setLocaleResolver(null);
+		setLocale(undefined);
+	});
+
+	it("throws when no locale is configured", () => {
+		const mod = createTestEnModule();
+		const multi = createMessages({ ja: createTestJaModule(), en: createTestEnModule() });
+
+		expect(() => getLocale()).toThrow("Fluent locale is not configured");
+		expect(() => mod.saveButton()).toThrow("Fluent locale is not configured");
+		expect(() => multi.saveButton()).toThrow("Fluent locale is not configured");
+		expect(mod.saveButton({ locale: "en" })).toBe("Save");
+	});
+
+	it("supports scope defaultLocale and falls back to first defined locale term without en", () => {
+		const scope = createFluentScope("ja");
+		const greet = scope.defineMessage("greet", "greet = こんにちは");
+		expect(greet()).toBe("こんにちは");
+		expect(greet({ locale: "fr" })).toBe("こんにちは");
+
+		const mod = createTestEnModule();
+		expect(mod.brandGreeting({ locale: "fr" })).toBe("Acme FR!");
+		expect(mod.brandGreeting({ locale: "de" })).toBe("Acme FR!");
+	});
+
+	it("disambiguates $locale variable args from FormatOptions", () => {
+		const en = createTestEnModule();
+		const ja = createTestJaModule();
+		const t = createMessages({ ja, en });
+
+		setLocale("ja");
+		expect(ja.language({ locale: "en" })).toBe("言語：en");
+		expect(ja.language({ locale: "ja" }, { locale: "en" })).toBe("言語：ja");
+		expect(t.language({ locale: "en" })).toBe("言語：en");
+		expect(t.language({ locale: "ja" }, { locale: "en" })).toBe("Lang: ja");
 	});
 
 	it("formats standalone messages, attributes, value+attributes, NUMBER, and DATETIME", () => {
+		setLocale("en");
 		const mod = createTestEnModule();
 		expect(getLocale()).toBe("en");
 		expect(mod.appTitle()).toBe("Fluent Mapper Portal");
@@ -130,11 +182,12 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(mod.loginInput.ariaLabel()).toBe("Email address");
 		expect(mod.searchBox()).toBe("Search");
 		expect(mod.searchBox.placeholder()).toBe("Type a keyword...");
-		expect(mod.brandGreeting()).toBe("Acme EN!");
+		expect(mod.brandGreeting()).toBe("Acme FR!");
 		expect(mod.brandGreeting({ locale: "ja" })).toBe("アクメ JA!");
 	});
 
 	it("avoids message ID collisions across independent Fluent scopes", () => {
+		setLocale("en");
 		const scopeA = createFluentScope();
 		const scopeB = createFluentScope();
 		const titleA = scopeA.defineMessage("title", "title = Auth");
@@ -145,6 +198,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 	});
 
 	it("combines static locale modules with createMessages and respects setLocale / override", () => {
+		setLocale("en");
 		const en = createTestEnModule();
 		const ja = createTestJaModule();
 		const t = createMessages({ en, ja });
@@ -172,6 +226,36 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(t.saveButton({ locale: "en" })).toBe("Save");
 	});
 
+	it("isolates concurrent SSR requests via setLocaleResolver and bindLocale", async () => {
+		const storage = new AsyncLocalStorage<string>();
+		setLocaleResolver(() => storage.getStore());
+
+		const t = createMessages({
+			ja: createTestJaModule(),
+			en: createTestEnModule(),
+		});
+
+		const [resJa, resEn] = await Promise.all([
+			storage.run("ja", async () => {
+				await new Promise((resolve) => setTimeout(resolve, 10));
+				return `${getLocale()}:${t.welcome({ name: "太郎" })}`;
+			}),
+			storage.run("en", async () => {
+				await new Promise((resolve) => setTimeout(resolve, 5));
+				return `${getLocale()}:${t.welcome({ name: "Alice" })}`;
+			}),
+		]);
+
+		expect(resJa).toBe("ja:ようこそ、太郎 さん！");
+		expect(resEn).toBe("en:Welcome, Alice!");
+
+		setLocaleResolver(null);
+		const boundJa = bindLocale(t, "ja");
+		expect(boundJa.welcome({ name: "花子" })).toBe("ようこそ、花子 さん！");
+		expect(boundJa.language({ locale: "en" })).toBe("言語：en");
+		expect(boundJa.saveButton()).toBe("保存");
+	});
+
 	it("loads and caches code-split locales with createAsyncMessages", async () => {
 		let enLoads = 0;
 		let jaLoads = 0;
@@ -193,8 +277,6 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(jaLoads).toBe(1);
 		expect(enLoads).toBe(0);
 		expect(tJa).toBe(tJaAgain);
-		// Bound to "ja" even though global locale is still "en"
-		expect(getLocale()).toBe("en");
 		expect(tJa.welcome({ name: "太郎" })).toBe("ようこそ、太郎 さん！");
 		expect(tJa.loginInput.placeholder()).toBe("メールを入力");
 		expect(tJa.searchBox()).toBe("検索");
