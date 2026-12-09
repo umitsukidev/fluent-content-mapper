@@ -1,9 +1,9 @@
-use std::collections::BTreeMap;
-
+use crate::{
+    types::VarType,
+    utf16::{Utf16Index, byte_span_of},
+};
 use fluent_syntax::ast;
-
-use crate::types::VarType;
-use crate::utf16::{Utf16Index, byte_span_of};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug)]
 pub enum RefKind {

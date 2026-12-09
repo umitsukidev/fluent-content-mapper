@@ -1,9 +1,8 @@
+use crate::{
+    analyzer::AnalyzedBundle, identifier::is_valid_property_identifier, types::VarType,
+    utf16::utf16_len,
+};
 use std::collections::BTreeMap;
-
-use crate::analyzer::AnalyzedBundle;
-use crate::identifier::is_valid_property_identifier;
-use crate::types::VarType;
-use crate::utf16::utf16_len;
 
 pub struct TsCodegenOutput {
     pub ts_code: String,

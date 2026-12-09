@@ -1,13 +1,11 @@
+use crate::{
+    identifier::{is_valid_export_identifier, is_valid_property_identifier, to_camel_case},
+    pattern::{AnalyzedPattern, RefKind, analyze_pattern, merge_var_map},
+    types::{AnalyzeInput, FtlDiagnostic, SharedTermFile, VarType, diag_code},
+    utf16::{Utf16Index, byte_span_of},
+};
+use fluent_syntax::{ast, parser, serializer};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-
-use fluent_syntax::ast;
-use fluent_syntax::parser;
-use fluent_syntax::serializer;
-
-use crate::identifier::{is_valid_export_identifier, is_valid_property_identifier, to_camel_case};
-use crate::pattern::{AnalyzedPattern, RefKind, analyze_pattern, merge_var_map};
-use crate::types::{AnalyzeInput, FtlDiagnostic, SharedTermFile, VarType, diag_code};
-use crate::utf16::{Utf16Index, byte_span_of};
 
 #[derive(Clone, Debug)]
 pub struct AnalyzedAttribute {
