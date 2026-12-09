@@ -1,0 +1,248 @@
+# fluent-content-mapper
+
+A **TypeScript 7.1 Content Mapper** and **Vite Plugin** for [Project Fluent](https://projectfluent.org/) that lets you import `.ftl` files directly from anywhere in your codebase with full type safety—without generating `.ts` or `.d.ts` files on disk.
+
+- **Zero Disk Codegen**: Uses TypeScript 7.1 Content Mappers to provide type definitions and source mappings in memory without generating `.ts` or `.d.ts` files on disk.
+- **Full Fluent Compatibility**: Delegates runtime formatting, pluralization, and number/date localization to the official `@fluent/bundle` runtime.
+- **Tree-Shakeable**: Unused messages and attributes are automatically tree-shaken from production bundles.
+- **Scales from Single-Locale to Multi-Locale**: Start by importing a single `.ftl` file directly, then combine multiple locales with `createMessages` or `createAsyncMessages` whenever you need localization.
+
+---
+
+## Installation
+
+```sh
+pnpm add fluent-content-mapper
+```
+
+> [!NOTE]
+> Direct `.ftl` imports require **TypeScript 7.1+** with Content Mappers support.
+
+---
+
+## Setup
+
+### 1. `tsconfig.json`
+
+Register `fluent-content-mapper` for `.ftl` files in `contentMappers`:
+
+```json
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true
+  },
+  "contentMappers": [
+    {
+      "package": "fluent-content-mapper",
+      "extensions": [".ftl"]
+    }
+  ]
+}
+```
+
+When running type checking from the CLI, pass `--runExternalCode`:
+
+```sh
+tsc --noEmit --runExternalCode
+```
+
+### 2. `vite.config.ts`
+
+Add the Vite plugin to handle `.ftl` compilation and HMR:
+
+```ts
+import { defineConfig } from "vite";
+import fluent from "fluent-content-mapper/vite";
+
+export default defineConfig({
+  plugins: [fluent()],
+});
+```
+
+---
+
+## Basic Usage (Single Locale)
+
+You can place `.ftl` files anywhere in your project and import them directly.
+
+### `src/messages.ftl`
+
+```ftl
+-brand-name = Fluent Mapper
+
+app-title = { -brand-name } Portal
+
+save-button = Save
+
+# Greeting shown right after sign-in
+welcome = Welcome, { $name }!
+
+item-count = { NUMBER($count) } items
+
+updated-at = Last updated: { DATETIME($date, dateStyle: "medium") }
+
+# Attribute-only message
+login-input =
+    .placeholder = Enter your email
+    .aria-label = Email address
+
+# Message with both a value and attributes
+search-box = Search
+    .placeholder = Type a keyword...
+```
+
+### `src/main.ts`
+
+```ts
+import {
+  appTitle,
+  itemCount,
+  loginInput,
+  saveButton,
+  searchBox,
+  updatedAt,
+  welcome,
+} from "./messages.ftl";
+
+// Message IDs are exported in camelCase
+saveButton(); // => "Save"
+appTitle();   // => "Fluent Mapper Portal"
+
+// Argument types are inferred from Fluent syntax
+welcome({ name: "Alice" });         // { name: string | number }
+itemCount({ count: 1200 });         // { count: number }
+updatedAt({ date: new Date() });    // { date: Date | number }
+
+// Attributes are accessed as properties on the message export
+loginInput.placeholder(); // => "Enter your email"
+loginInput.ariaLabel();   // => "Email address"
+
+// Messages with both a value and attributes support both call styles
+searchBox();              // => "Search"
+searchBox.placeholder();  // => "Type a keyword..."
+```
+
+---
+
+## Multi-Locale Usage
+
+No fixed directory layout or file naming convention is required. Import each locale's `.ftl` file normally and combine them with `createMessages` or `createAsyncMessages`.
+
+### Synchronous Bundle with Static Imports (`createMessages`)
+
+```ts
+import { createMessages, setLocale } from "fluent-content-mapper";
+import * as en from "./en.ftl";
+import * as ja from "./ja.ftl";
+
+const t = createMessages({ en, ja });
+
+setLocale("en");
+t.welcome({ name: "Alice" }); // => "Welcome, Alice!"
+
+// Specify a locale for an individual call
+t.welcome({ name: "太郎" }, { locale: "ja" }); // => "ようこそ、太郎 さん！"
+```
+
+- Object keys (`"en"`, `"ja"`) are used directly as locale identifiers, backed by separate `FluentBundle` instances so pluralization rules and `NUMBER` / `DATETIME` formatting match each locale.
+- TypeScript statically verifies that message keys and argument types match across all locales.
+
+### Code-Split Bundle with Dynamic Imports (`createAsyncMessages`)
+
+```ts
+import { createAsyncMessages } from "fluent-content-mapper";
+
+const loader = createAsyncMessages({
+  en: () => import("./en.ftl"),
+  ja: () => import("./ja.ftl"),
+});
+
+// Load only the requested locale chunk on demand
+const t = await loader.load("en");
+t.welcome({ name: "Alice" });
+```
+
+Because this uses standard Vite dynamic `import()`, each locale is automatically split into its own chunk without extra configuration.
+
+---
+
+## Shared Terms
+
+If you define shared terms (such as `-brand-name`) in separate `.ftl` files and reference them across multiple message files, configure `options.sharedTerms` in `tsconfig.json`. The Vite plugin automatically reads this configuration from `tsconfig.json`, so you only need to define it in one place.
+
+### Single / Common Term Files
+
+```json
+{
+  "contentMappers": [
+    {
+      "package": "fluent-content-mapper",
+      "extensions": [".ftl"],
+      "options": {
+        "sharedTerms": ["./src/terms.ftl"]
+      }
+    }
+  ]
+}
+```
+
+### Per-Locale Term Files
+
+```json
+{
+  "contentMappers": [
+    {
+      "package": "fluent-content-mapper",
+      "extensions": [".ftl"],
+      "options": {
+        "sharedTerms": {
+          "en": ["./src/locales/en/terms.ftl"],
+          "ja": ["./src/locales/ja/terms.ftl"]
+        }
+      }
+    }
+  ]
+}
+```
+
+---
+
+## IDE Experience & Static Analysis (Content Mapper)
+
+The Content Mapper translates `.ftl` files into virtual TypeScript modules with full source mapping, enabling native editor features out of the box:
+
+- **Hover Information**: Hovering over a message or attribute displays its Fluent message content (along with any attached `#` comment) as JSDoc.
+- **Go to Definition**: Jump directly from any imported message or attribute in TypeScript to its definition in the `.ftl` file.
+- **Diagnostics**: Reports syntax errors, duplicate message/term IDs, undefined term or message references, and circular references at the exact location in `.ftl`.
+
+---
+
+## Conventions & API Summary
+
+### Export Naming
+
+| FTL Definition | TypeScript Export | Notes |
+| --- | --- | --- |
+| `save-button = ...` | `saveButton()` | Message IDs are converted to `camelCase` |
+| `login-input =` + `.aria-label = ...` | `loginInput.ariaLabel()` | Attributes are exposed as `camelCase` properties |
+| `search-box = Search` + `.placeholder = ...` | `searchBox()` / `searchBox.placeholder()` | Both value and attributes are callable |
+| `-brand-name = ...` | *(not exported)* | Resolved for term references |
+
+### Variable Type Inference
+
+| Usage in FTL | Inferred Argument Type |
+| --- | --- |
+| `{ NUMBER($count) }` | `number` |
+| `{ DATETIME($date) }` | `Date \| number` |
+| `{ $name }` / selectors / other expressions | `string \| number` |
+
+### Package Entry Points
+
+| Entry Point | Purpose |
+| --- | --- |
+| `fluent-content-mapper` | `createMessages`, `createAsyncMessages`, `setLocale`, `getLocale`, etc. |
+| `fluent-content-mapper/runtime` | `@fluent/bundle` wrapper and runtime primitives used by compiled modules |
+| `fluent-content-mapper/vite` | Default export (`fluent`) plugin for Vite |
