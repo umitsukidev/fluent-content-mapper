@@ -5,6 +5,9 @@ allowBuilds:
   lefthook: true
   wasm-pack: true
 
+update:
+  changeset: true
+
 permissions:
   tsdown:
     skills: true
@@ -17,3 +20,6 @@ skills:
     - .cursor/skills
     - .gemini/skills
     - .github/skills
+
+overrides:
+  tar@<8.0.2: ^8.0.2
