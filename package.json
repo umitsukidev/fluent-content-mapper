@@ -41,8 +41,11 @@
 		"prepare": "lefthook install"
 	},
 	"devDependencies": {
+		"@changesets/changelog-github": "^2.0.1",
+		"@changesets/cli": "^3.1.0",
 		"@fluent/bundle": "^0.19.1",
 		"@types/node": "^26.6.11",
+		"gh": "aqua:cli/cli@^2.106.1",
 		"lefthook": "^2.3.2",
 		"oxfmt": "^0.82.0",
 		"oxlint": "^1.97.0",
