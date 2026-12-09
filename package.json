@@ -13,6 +13,13 @@
 	],
 	"license": "MIT",
 	"author": "umitsukidev",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/umitsukidev/fluent-content-mapper.git"
+	},
+	"files": [
+		"dist"
+	],
 	"type": "module",
 	"sideEffects": false,
 	"exports": {
@@ -38,7 +45,10 @@
 		"fmt:check": "oxfmt --check && cargo fmt --all --check",
 		"lint": "oxlint && cargo clippy --workspace --locked",
 		"verify": "pnpm fmt:check && pnpm lint && pnpm test",
-		"prepare": "lefthook install"
+		"prepare": "lefthook install",
+		"changeset": "changeset",
+		"version-packages": "changeset version",
+		"release": "pnpm build && changeset publish"
 	},
 	"devDependencies": {
 		"@changesets/changelog-github": "^2.0.1",
