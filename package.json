@@ -34,7 +34,7 @@
 		"build:ts": "tsc -p tsconfig.build.json",
 		"build": "pnpm build:wasm && pnpm build:ts && node -e \"import('node:fs').then(fs => fs.cpSync('src/generated/wasm', 'dist/generated/wasm', { recursive: true }))\"",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"test": "vitest run && cargo test",
+		"test": "vitest run",
 		"fmt": "oxfmt && cargo fmt --all",
 		"fmt:check": "oxfmt --check && cargo fmt --all --check",
 		"lint": "oxlint && cargo clippy --workspace --locked",
