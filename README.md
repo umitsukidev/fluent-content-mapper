@@ -70,7 +70,7 @@ You can place `.ftl` files anywhere in your project and import them directly.
 
 ### `src/messages.ftl`
 
-```ftl
+```fluent
 -brand-name = Fluent Mapper
 
 app-title = { -brand-name } Portal
