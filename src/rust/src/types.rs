@@ -22,6 +22,8 @@ pub struct AnalyzeInput {
     pub runtime_import: Option<String>,
     #[tsify(optional)]
     pub shared_terms_import: Option<String>,
+    #[tsify(optional)]
+    pub default_locale: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Tsify)]
