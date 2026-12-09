@@ -38,10 +38,7 @@
 			"extensions": [
 				".ftl"
 			],
-			"dynamicConfig": true,
-			"outputExtensions": {
-				".ftl": ".js"
-			}
+			"dynamicConfig": true
 		}
 	},
 	"scripts": {
