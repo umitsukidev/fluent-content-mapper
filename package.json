@@ -49,8 +49,8 @@
 		"build:ts": "tsc -p tsconfig.build.json",
 		"build": "pnpm build:wasm && pnpm build:ts && node -e \"import('node:fs').then(fs => fs.cpSync('src/generated/wasm', 'dist/generated/wasm', { recursive: true }))\"",
 		"check": "tsc --noEmit -p tsconfig.json",
-		"test": "vitest run",
-		"verify": "cargo test && pnpm build && pnpm check && pnpm test"
+		"test": "vitest run && cargo test",
+		"verify": "pnpm check && pnpm test"
 	},
 	"peerDependencies": {
 		"@fluent/bundle": "^0.19.0",
@@ -77,7 +77,7 @@
 	"devDependencies": {
 		"@fluent/bundle": "^0.19.1",
 		"@types/node": "^26.6.11",
-		"typescript": "7.1.1-rc",
+		"typescript": "^7.1.1-rc",
 		"vite": "^8.4.2",
 		"vitest": "^5.1.2",
 		"wasm-pack": "^0.15.1"
