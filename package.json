@@ -45,10 +45,7 @@
 		"fmt:check": "oxfmt --check && cargo fmt --all --check",
 		"lint": "oxlint && cargo clippy --workspace --locked",
 		"verify": "pnpm fmt:check && pnpm lint && pnpm test",
-		"prepare": "lefthook install",
-		"changeset": "changeset",
-		"version-packages": "changeset version",
-		"release": "pnpm build && changeset publish"
+		"prepare": "lefthook install"
 	},
 	"devDependencies": {
 		"@changesets/changelog-github": "^2.0.1",
