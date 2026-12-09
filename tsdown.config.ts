@@ -12,8 +12,8 @@ export default defineConfig({
 	},
 	copy: [
 		{
-			from: "src/generated/wasm",
-			to: "dist/generated",
+			from: ["src/generated/wasm/*", "!src/generated/wasm/.gitignore"],
+			to: "dist/generated/wasm",
 		},
 	],
 });
