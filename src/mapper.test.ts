@@ -59,8 +59,18 @@ describe("config and JSON-RPC mapper session", () => {
 	});
 
 	it("handles Content-Length framing across partial chunks and multiple messages", () => {
-		const msg1 = encodeFramedMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
-		const msg2 = encodeFramedMessage({ jsonrpc: "2.0", id: 2, method: "closeProject", params: { projectHandle: "p" } });
+		const msg1 = encodeFramedMessage({
+			jsonrpc: "2.0",
+			id: 1,
+			method: "initialize",
+			params: {},
+		});
+		const msg2 = encodeFramedMessage({
+			jsonrpc: "2.0",
+			id: 2,
+			method: "closeProject",
+			params: { projectHandle: "p" },
+		});
 		const combined = Buffer.concat([msg1, msg2]);
 
 		const received: JsonRpcRequest[] = [];
@@ -140,7 +150,11 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 		const root = tmp.path;
 
 		await mkdir(path.join(root, "node_modules"), { recursive: true });
-		await symlink(process.cwd(), path.join(root, "node_modules", "fluent-content-mapper"), "dir");
+		await symlink(
+			process.cwd(),
+			path.join(root, "node_modules", "fluent-content-mapper"),
+			"dir",
+		);
 		await symlink(
 			path.resolve(process.cwd(), "node_modules/@fluent"),
 			path.join(root, "node_modules", "@fluent"),
@@ -216,29 +230,29 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 			path.join(root, "src/main.ts"),
 			[
 				'import { createAsyncMessages, createMessages, setLocale } from "fluent-content-mapper";',
-				'import {',
-				'  appTitle,',
-				'  itemCount,',
-				'  loginInput,',
-				'  saveButton,',
-				'  searchBox,',
-				'  updatedAt,',
-				'  welcome,',
+				"import {",
+				"  appTitle,",
+				"  itemCount,",
+				"  loginInput,",
+				"  saveButton,",
+				"  searchBox,",
+				"  updatedAt,",
+				"  welcome,",
 				'} from "./locales/en/messages.ftl";',
 				'import * as en from "./locales/en/messages.ftl";',
 				'import * as ja from "./locales/ja/messages.ftl";',
 				"",
-				'const a: string = appTitle();',
-				'const b: string = saveButton();',
+				"const a: string = appTitle();",
+				"const b: string = saveButton();",
 				'const c: string = welcome({ name: "Alice" });',
-				'const d: string = itemCount({ count: 42 });',
-				'const e: string = updatedAt({ date: new Date() });',
-				'const f: string = loginInput.placeholder();',
-				'const g: string = loginInput.ariaLabel();',
-				'const h: string = searchBox();',
-				'const i: string = searchBox.placeholder();',
+				"const d: string = itemCount({ count: 42 });",
+				"const e: string = updatedAt({ date: new Date() });",
+				"const f: string = loginInput.placeholder();",
+				"const g: string = loginInput.ariaLabel();",
+				"const h: string = searchBox();",
+				"const i: string = searchBox.placeholder();",
 				"",
-				'const t = createMessages({ en, ja });',
+				"const t = createMessages({ en, ja });",
 				'setLocale("ja");',
 				'const j: string = t.welcome({ name: "太郎" });',
 				'const k: string = t.welcome({ name: "Alice" }, { locale: "en" });',
@@ -262,7 +276,11 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 		const root = tmp.path;
 
 		await mkdir(path.join(root, "node_modules"), { recursive: true });
-		await symlink(process.cwd(), path.join(root, "node_modules", "fluent-content-mapper"), "dir");
+		await symlink(
+			process.cwd(),
+			path.join(root, "node_modules", "fluent-content-mapper"),
+			"dir",
+		);
 		await symlink(
 			path.resolve(process.cwd(), "node_modules/@fluent"),
 			path.join(root, "node_modules", "@fluent"),
@@ -290,7 +308,10 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 			}),
 		);
 
-		await writeFile(path.join(root, "src/messages.ftl"), "item-count = { NUMBER($count) } items\n");
+		await writeFile(
+			path.join(root, "src/messages.ftl"),
+			"item-count = { NUMBER($count) } items\n",
+		);
 		await writeFile(
 			path.join(root, "src/main.ts"),
 			[
@@ -311,7 +332,11 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 		const root = tmp.path;
 
 		await mkdir(path.join(root, "node_modules"), { recursive: true });
-		await symlink(process.cwd(), path.join(root, "node_modules", "fluent-content-mapper"), "dir");
+		await symlink(
+			process.cwd(),
+			path.join(root, "node_modules", "fluent-content-mapper"),
+			"dir",
+		);
 		await mkdir(path.join(root, "src"), { recursive: true });
 
 		await writeFile(

@@ -212,10 +212,7 @@ export function createFluentScope(): FluentScope {
 		id: string,
 		source: string,
 		deps: readonly FluentResourceHandle[] = [],
-	): (
-		arg1?: Record<string, FluentVariable> | FormatOptions,
-		arg2?: FormatOptions,
-	) => string {
+	): (arg1?: Record<string, FluentVariable> | FormatOptions, arg2?: FormatOptions) => string {
 		const resource = defineResource(source, deps);
 		return function formatMessage(
 			arg1?: Record<string, FluentVariable> | FormatOptions,
@@ -240,10 +237,7 @@ export function createFluentScope(): FluentScope {
 		id: string,
 		resource: FluentResourceHandle,
 		attributeName?: string,
-	): (
-		arg1?: Record<string, FluentVariable> | FormatOptions,
-		arg2?: FormatOptions,
-	) => string {
+	): (arg1?: Record<string, FluentVariable> | FormatOptions, arg2?: FormatOptions) => string {
 		return function formatMessage(
 			arg1?: Record<string, FluentVariable> | FormatOptions,
 			arg2?: FormatOptions,
@@ -262,7 +256,9 @@ export function createFluentScope(): FluentScope {
 /**
  * Expose a group of attribute message functions for an attribute-only Fluent message.
  */
-export function defineAttributeGroup<TAttrs extends Record<string, unknown>>(attrs: TAttrs): TAttrs {
+export function defineAttributeGroup<TAttrs extends Record<string, unknown>>(
+	attrs: TAttrs,
+): TAttrs {
 	return attrs;
 }
 

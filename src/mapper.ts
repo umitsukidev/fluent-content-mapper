@@ -68,9 +68,7 @@ export function createMapperSession(): MapperSession {
 			code: number;
 		}>;
 	} {
-		const baseDir = params.configFileName
-			? path.dirname(params.configFileName)
-			: process.cwd();
+		const baseDir = params.configFileName ? path.dirname(params.configFileName) : process.cwd();
 
 		const resolved =
 			params.options !== undefined

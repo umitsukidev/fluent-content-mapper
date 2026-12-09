@@ -90,9 +90,7 @@ export default function fluent(options?: FluentPluginOptions): Plugin {
 			}
 			const { files, missingPaths } = readSharedTermFiles(resolvedSharedTerms);
 			if (missingPaths.length > 0) {
-				throw new Error(
-					`[fluent] Shared term file not found: ${missingPaths.join(", ")}`,
-				);
+				throw new Error(`[fluent] Shared term file not found: ${missingPaths.join(", ")}`);
 			}
 			const out = generateSharedTermsJs({ sharedTerms: files });
 			if (out.diagnostics.length > 0) {
@@ -113,9 +111,7 @@ export default function fluent(options?: FluentPluginOptions): Plugin {
 			}
 			const { files, missingPaths } = readSharedTermFiles(resolvedSharedTerms);
 			if (missingPaths.length > 0) {
-				throw new Error(
-					`[fluent] Shared term file not found: ${missingPaths.join(", ")}`,
-				);
+				throw new Error(`[fluent] Shared term file not found: ${missingPaths.join(", ")}`);
 			}
 			const out = analyzeFtl({
 				fileName: cleanId,

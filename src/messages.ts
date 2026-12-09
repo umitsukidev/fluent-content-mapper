@@ -99,7 +99,8 @@ function wrapEntry(
 					Reflect.get(sample, attrKey),
 					(locale) => {
 						const parent = resolveTarget(locale);
-						return parent !== null && (typeof parent === "object" || typeof parent === "function")
+						return parent !== null &&
+							(typeof parent === "object" || typeof parent === "function")
 							? Reflect.get(parent, attrKey)
 							: undefined;
 					},
@@ -187,9 +188,9 @@ export interface AsyncMessagesLoader<TLoaders extends Record<string, () => Promi
 /**
  * Create a cached loader for code-split dynamic `import("./<locale>.ftl")` modules.
  */
-export function createAsyncMessages<
-	TLoaders extends Record<string, () => Promise<object>>,
->(loaders: TLoaders): AsyncMessagesLoader<TLoaders> {
+export function createAsyncMessages<TLoaders extends Record<string, () => Promise<object>>>(
+	loaders: TLoaders,
+): AsyncMessagesLoader<TLoaders> {
 	const cache = new Map<string, Promise<object>>();
 
 	function loadLocale<TLocale extends keyof TLoaders & string>(
@@ -210,7 +211,9 @@ export function createAsyncMessages<
 		return promise as Promise<Awaited<ReturnType<TLoaders[TLocale]>>>;
 	}
 
-	async function preload<TLocale extends keyof TLoaders & string>(locale: TLocale): Promise<void> {
+	async function preload<TLocale extends keyof TLoaders & string>(
+		locale: TLocale,
+	): Promise<void> {
 		await loadLocale(locale);
 	}
 

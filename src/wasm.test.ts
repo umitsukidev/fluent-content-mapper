@@ -33,14 +33,22 @@ describe("analyzeFtl (WASM)", () => {
 		});
 
 		expect(result.diagnostics).toEqual([]);
-		expect(result.tsCode).toContain("export declare const appTitle: (options?: FormatOptions) => string;");
-		expect(result.tsCode).toContain("export declare const saveButton: (options?: FormatOptions) => string;");
-		expect(result.tsCode).toContain("export declare const welcome: (args: { readonly name: string | number }, options?: FormatOptions) => string;");
+		expect(result.tsCode).toContain(
+			"export declare const appTitle: (options?: FormatOptions) => string;",
+		);
+		expect(result.tsCode).toContain(
+			"export declare const saveButton: (options?: FormatOptions) => string;",
+		);
+		expect(result.tsCode).toContain(
+			"export declare const welcome: (args: { readonly name: string | number }, options?: FormatOptions) => string;",
+		);
 		expect(result.tsCode).toContain("readonly count: number");
 		expect(result.tsCode).toContain("readonly date: Date | number");
 		expect(result.tsCode).toContain("export declare const loginInput: {");
 		expect(result.tsCode).toContain("readonly ariaLabel: (options?: FormatOptions) => string;");
-		expect(result.tsCode).toContain("export declare const searchBox: ((options?: FormatOptions) => string) & {");
+		expect(result.tsCode).toContain(
+			"export declare const searchBox: ((options?: FormatOptions) => string) & {",
+		);
 		expect(result.tsCode).toContain("ログイン直後の挨拶");
 		expect(result.tsCode).toContain("ようこそ、{ $name } さん！");
 

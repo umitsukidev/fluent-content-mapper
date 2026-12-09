@@ -34,7 +34,6 @@
 - リソースの取得・解放には、利用できる場合は disposable API と `using` / `await using` を優先する。一時ディレクトリには `mkdtempDisposable` を使い、ファイルハンドルやサーバーなども対応する API で管理する。解放の順序・タイミングと、成果物として保持するファイルの寿命は維持する。
 - ブラウザーへ配布するライブラリコードでは、Safari互換性のため `using` / `await using` を使わない。これらの使用は対応済みのNode.js側に限定し、ライブラリ側は明示的な解放処理でリソースの寿命を管理する。
 
-
 ### 局所抑制の禁止
 
 - cspell、ESLint、TypeScript などの局所抑制は、ユーザーの明示的な許可なく追加してはいけません。`cspell:disable`、`cspell:ignore`、`eslint-disable`、`@ts-ignore`、`@ts-expect-error`、`@ts-nocheck` および同等の記述が対象です。

@@ -188,9 +188,7 @@ describe("fluent Vite plugin", () => {
 		const outFiles = await readdir(path.join(root, "out"));
 		expect(outFiles.some((f) => f.startsWith("chunk-"))).toBe(true);
 		const allBundleCode = (
-			await Promise.all(
-				outFiles.map((f) => readFile(path.join(root, "out", f), "utf8")),
-			)
+			await Promise.all(outFiles.map((f) => readFile(path.join(root, "out", f), "utf8")))
 		).join("\n");
 
 		expect(allBundleCode).not.toContain("UNUSED_SHARED_TERM_999");
@@ -227,14 +225,8 @@ describe("fluent Vite plugin", () => {
 			}),
 		);
 
-		await writeFile(
-			path.join(root, "src/terms.ftl"),
-			"-short = FM\n-brand = { -short } Pro\n",
-		);
-		await writeFile(
-			path.join(root, "src/messages.ftl"),
-			"title = { -brand } Docs\n",
-		);
+		await writeFile(path.join(root, "src/terms.ftl"), "-short = FM\n-brand = { -short } Pro\n");
+		await writeFile(path.join(root, "src/messages.ftl"), "title = { -brand } Docs\n");
 		await writeFile(
 			path.join(root, "src/entry.ts"),
 			[

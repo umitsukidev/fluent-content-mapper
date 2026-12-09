@@ -28,18 +28,18 @@ Register `fluent-content-mapper` for `.ftl` files in `contentMappers`:
 
 ```json
 {
-  "compilerOptions": {
-    "target": "ESNext",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "strict": true
-  },
-  "contentMappers": [
-    {
-      "package": "fluent-content-mapper",
-      "extensions": [".ftl"]
-    }
-  ]
+    "compilerOptions": {
+        "target": "ESNext",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "strict": true
+    },
+    "contentMappers": [
+        {
+            "package": "fluent-content-mapper",
+            "extensions": [".ftl"]
+        }
+    ]
 }
 ```
 
@@ -54,11 +54,11 @@ tsc --noEmit --runExternalCode
 Add the Vite plugin to handle `.ftl` compilation and HMR:
 
 ```ts
-import { defineConfig } from "vite";
 import fluent from "fluent-content-mapper/vite";
+import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [fluent()],
+    plugins: [fluent()],
 });
 ```
 
@@ -98,31 +98,31 @@ search-box = Search
 
 ```ts
 import {
-  appTitle,
-  itemCount,
-  loginInput,
-  saveButton,
-  searchBox,
-  updatedAt,
-  welcome,
+    appTitle,
+    itemCount,
+    loginInput,
+    saveButton,
+    searchBox,
+    updatedAt,
+    welcome,
 } from "./messages.ftl";
 
 // Message IDs are exported in camelCase
 saveButton(); // => "Save"
-appTitle();   // => "Fluent Mapper Portal"
+appTitle(); // => "Fluent Mapper Portal"
 
 // Argument types are inferred from Fluent syntax
-welcome({ name: "Alice" });         // { name: string | number }
-itemCount({ count: 1200 });         // { count: number }
-updatedAt({ date: new Date() });    // { date: Date | number }
+welcome({ name: "Alice" }); // { name: string | number }
+itemCount({ count: 1200 }); // { count: number }
+updatedAt({ date: new Date() }); // { date: Date | number }
 
 // Attributes are accessed as properties on the message export
 loginInput.placeholder(); // => "Enter your email"
-loginInput.ariaLabel();   // => "Email address"
+loginInput.ariaLabel(); // => "Email address"
 
 // Messages with both a value and attributes support both call styles
-searchBox();              // => "Search"
-searchBox.placeholder();  // => "Type a keyword..."
+searchBox(); // => "Search"
+searchBox.placeholder(); // => "Type a keyword..."
 ```
 
 ---
@@ -135,6 +135,7 @@ No fixed directory layout or file naming convention is required. Import each loc
 
 ```ts
 import { createMessages, setLocale } from "fluent-content-mapper";
+
 import * as en from "./en.ftl";
 import * as ja from "./ja.ftl";
 
@@ -156,8 +157,8 @@ t.welcome({ name: "太郎" }, { locale: "ja" }); // => "ようこそ、太郎 �
 import { createAsyncMessages } from "fluent-content-mapper";
 
 const loader = createAsyncMessages({
-  en: () => import("./en.ftl"),
-  ja: () => import("./ja.ftl"),
+    en: () => import("./en.ftl"),
+    ja: () => import("./ja.ftl"),
 });
 
 // Load only the requested locale chunk on demand
@@ -177,15 +178,15 @@ If you define shared terms (such as `-brand-name`) in separate `.ftl` files and 
 
 ```json
 {
-  "contentMappers": [
-    {
-      "package": "fluent-content-mapper",
-      "extensions": [".ftl"],
-      "options": {
-        "sharedTerms": ["./src/terms.ftl"]
-      }
-    }
-  ]
+    "contentMappers": [
+        {
+            "package": "fluent-content-mapper",
+            "extensions": [".ftl"],
+            "options": {
+                "sharedTerms": ["./src/terms.ftl"]
+            }
+        }
+    ]
 }
 ```
 
@@ -193,18 +194,18 @@ If you define shared terms (such as `-brand-name`) in separate `.ftl` files and 
 
 ```json
 {
-  "contentMappers": [
-    {
-      "package": "fluent-content-mapper",
-      "extensions": [".ftl"],
-      "options": {
-        "sharedTerms": {
-          "en": ["./src/locales/en/terms.ftl"],
-          "ja": ["./src/locales/ja/terms.ftl"]
+    "contentMappers": [
+        {
+            "package": "fluent-content-mapper",
+            "extensions": [".ftl"],
+            "options": {
+                "sharedTerms": {
+                    "en": ["./src/locales/en/terms.ftl"],
+                    "ja": ["./src/locales/ja/terms.ftl"]
+                }
+            }
         }
-      }
-    }
-  ]
+    ]
 }
 ```
 
@@ -224,25 +225,25 @@ The Content Mapper translates `.ftl` files into virtual TypeScript modules with 
 
 ### Export Naming
 
-| FTL Definition | TypeScript Export | Notes |
-| --- | --- | --- |
-| `save-button = ...` | `saveButton()` | Message IDs are converted to `camelCase` |
-| `login-input =` + `.aria-label = ...` | `loginInput.ariaLabel()` | Attributes are exposed as `camelCase` properties |
-| `search-box = Search` + `.placeholder = ...` | `searchBox()` / `searchBox.placeholder()` | Both value and attributes are callable |
-| `-brand-name = ...` | *(not exported)* | Resolved for term references |
+| FTL Definition                               | TypeScript Export                         | Notes                                            |
+| -------------------------------------------- | ----------------------------------------- | ------------------------------------------------ |
+| `save-button = ...`                          | `saveButton()`                            | Message IDs are converted to `camelCase`         |
+| `login-input =` + `.aria-label = ...`        | `loginInput.ariaLabel()`                  | Attributes are exposed as `camelCase` properties |
+| `search-box = Search` + `.placeholder = ...` | `searchBox()` / `searchBox.placeholder()` | Both value and attributes are callable           |
+| `-brand-name = ...`                          | _(not exported)_                          | Resolved for term references                     |
 
 ### Variable Type Inference
 
-| Usage in FTL | Inferred Argument Type |
-| --- | --- |
-| `{ NUMBER($count) }` | `number` |
-| `{ DATETIME($date) }` | `Date \| number` |
-| `{ $name }` / selectors / other expressions | `string \| number` |
+| Usage in FTL                                | Inferred Argument Type |
+| ------------------------------------------- | ---------------------- |
+| `{ NUMBER($count) }`                        | `number`               |
+| `{ DATETIME($date) }`                       | `Date \| number`       |
+| `{ $name }` / selectors / other expressions | `string \| number`     |
 
 ### Package Entry Points
 
-| Entry Point | Purpose |
-| --- | --- |
-| `fluent-content-mapper` | `createMessages`, `createAsyncMessages`, `setLocale`, `getLocale`, etc. |
+| Entry Point                     | Purpose                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| `fluent-content-mapper`         | `createMessages`, `createAsyncMessages`, `setLocale`, `getLocale`, etc.  |
 | `fluent-content-mapper/runtime` | `@fluent/bundle` wrapper and runtime primitives used by compiled modules |
-| `fluent-content-mapper/vite` | Default export (`fluent`) plugin for Vite |
+| `fluent-content-mapper/vite`    | Default export (`fluent`) plugin for Vite                                |
