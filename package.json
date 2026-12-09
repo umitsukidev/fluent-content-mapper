@@ -2,19 +2,19 @@
 	"name": "fluent-content-mapper",
 	"version": "0.0.0",
 	"private": false,
-	"type": "module",
-	"sideEffects": false,
 	"description": "TypeScript 7.1 Content Mapper and Vite plugin for Project Fluent (.ftl)",
 	"keywords": [
+		"content-mapper",
 		"fluent",
 		"i18n",
 		"l10n",
 		"typescript",
-		"content-mapper",
 		"vite"
 	],
-	"author": "umitsukidev",
 	"license": "MIT",
+	"author": "umitsukidev",
+	"type": "module",
+	"sideEffects": false,
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
@@ -29,25 +29,26 @@
 			"import": "./dist/vite.js"
 		}
 	},
-	"typescript": {
-		"contentMapper": {
-			"exec": [
-				"node",
-				"./dist/mapper.js"
-			],
-			"extensions": [
-				".ftl"
-			],
-			"dynamicConfig": true
-		}
-	},
 	"scripts": {
 		"build:wasm": "wasm-pack build src/rust --target nodejs --out-dir ../generated/wasm",
 		"build:ts": "tsc -p tsconfig.build.json",
 		"build": "pnpm build:wasm && pnpm build:ts && node -e \"import('node:fs').then(fs => fs.cpSync('src/generated/wasm', 'dist/generated/wasm', { recursive: true }))\"",
-		"check": "tsc --noEmit -p tsconfig.json",
+		"check": "tsc --noEmit -p tsconfig.json && pnpm fmt:check",
 		"test": "vitest run && cargo test",
-		"verify": "pnpm check && pnpm test"
+		"fmt": "oxfmt && cargo fmt --all",
+		"fmt:check": "oxfmt --check && cargo fmt --all --check",
+		"lint": "oxlint && cargo clippy --workspace --locked -- -D warnings",
+		"verify": "pnpm check && pnpm lint && pnpm test"
+	},
+	"devDependencies": {
+		"@fluent/bundle": "^0.19.1",
+		"@types/node": "^26.6.11",
+		"oxfmt": "^0.82.0",
+		"oxlint": "^1.97.0",
+		"typescript": "^7.1.1-rc",
+		"vite": "^8.4.2",
+		"vitest": "^5.1.2",
+		"wasm-pack": "^0.15.1"
 	},
 	"peerDependencies": {
 		"@fluent/bundle": "^0.19.0",
@@ -56,6 +57,18 @@
 	"peerDependenciesMeta": {
 		"vite": {
 			"optional": true
+		}
+	},
+	"typescript": {
+		"contentMapper": {
+			"dynamicConfig": true,
+			"exec": [
+				"node",
+				"./dist/mapper.js"
+			],
+			"extensions": [
+				".ftl"
+			]
 		}
 	},
 	"devEngines": {
@@ -70,13 +83,5 @@
 			"onFail": "download"
 		}
 	},
-	"packageManager": "pnpm@12.28.0",
-	"devDependencies": {
-		"@fluent/bundle": "^0.19.1",
-		"@types/node": "^26.6.11",
-		"typescript": "^7.1.1-rc",
-		"vite": "^8.4.2",
-		"vitest": "^5.1.2",
-		"wasm-pack": "^0.15.1"
-	}
+	"packageManager": "pnpm@12.28.0"
 }
