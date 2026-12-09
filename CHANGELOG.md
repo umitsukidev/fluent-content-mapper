@@ -1,5 +1,11 @@
 # fluent-content-mapper
 
+## 0.1.0-alpha.1
+
+### Patch Changes
+
+- [#6](https://github.com/umitsukidev/fluent-content-mapper/pull/6) [`e06d0d5`](https://github.com/umitsukidev/fluent-content-mapper/commit/e06d0d5489ecfec3283980af28208adf5462452e) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Publish initial alpha release via Changesets v3 workflow.
+
 ## 0.1.0-alpha.0
 
 ### Minor Changes
