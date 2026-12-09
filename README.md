@@ -58,9 +58,11 @@ import fluent from "fluent-content-mapper/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-    plugins: [fluent()],
+    plugins: [fluent({ defaultLocale: "en" })],
 });
 ```
+
+You can also configure `options.defaultLocale` in `tsconfig.json` instead of passing it to `fluent()`. Without a `defaultLocale`, calling a message requires `setLocale()`, `setLocaleResolver()`, `bindLocale()`, or `{ locale }`.
 
 ---
 
@@ -168,6 +170,33 @@ t.welcome({ name: "Alice" });
 
 Because this uses standard Vite dynamic `import()`, each locale is automatically split into its own chunk without extra configuration.
 
+### SSR / Request-Scoped Locales
+
+On servers handling concurrent requests, avoid mutating global state with `setLocale()`. Instead, use `setLocaleResolver` (with e.g. `AsyncLocalStorage` or your framework's request context) or `bindLocale`:
+
+```ts
+import { AsyncLocalStorage } from "node:async_hooks";
+
+import { bindLocale, createMessages, setLocaleResolver } from "fluent-content-mapper";
+
+import * as en from "./en.ftl";
+import * as ja from "./ja.ftl";
+
+const localeStorage = new AsyncLocalStorage<string>();
+setLocaleResolver(() => localeStorage.getStore());
+
+const messages = createMessages({ en, ja });
+
+// Option 1: run each request inside AsyncLocalStorage
+await localeStorage.run("ja", async () => {
+    messages.welcome({ name: "太郎" }); // resolves "ja" for this request
+});
+
+// Option 2: bind a locale-specific view per request
+const t = bindLocale(messages, "ja");
+t.welcome({ name: "太郎" });
+```
+
 ---
 
 ## Shared Terms
@@ -242,8 +271,8 @@ The Content Mapper translates `.ftl` files into virtual TypeScript modules with 
 
 ### Package Entry Points
 
-| Entry Point                     | Purpose                                                                  |
-| ------------------------------- | ------------------------------------------------------------------------ |
-| `fluent-content-mapper`         | `createMessages`, `createAsyncMessages`, `setLocale`, `getLocale`, etc.  |
-| `fluent-content-mapper/runtime` | `@fluent/bundle` wrapper and runtime primitives used by compiled modules |
-| `fluent-content-mapper/vite`    | Default export (`fluent`) plugin for Vite                                |
+| Entry Point                     | Purpose                                                                                                    |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `fluent-content-mapper`         | `createMessages`, `createAsyncMessages`, `bindLocale`, `setLocale`, `setLocaleResolver`, `getLocale`, etc. |
+| `fluent-content-mapper/runtime` | `@fluent/bundle` wrapper and runtime primitives used by compiled modules                                   |
+| `fluent-content-mapper/vite`    | Default export (`fluent`) plugin for Vite                                                                  |
