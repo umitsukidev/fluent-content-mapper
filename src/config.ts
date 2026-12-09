@@ -145,33 +145,51 @@ export function resolveSharedTermsOption(
 	return entries;
 }
 
+export interface LoadedFluentConfig {
+	sharedTerms: ResolvedSharedTermEntry[];
+	defaultLocale?: string;
+}
+
 /**
- * Load `contentMappers[].options.sharedTerms` for `fluent-content-mapper` from a `tsconfig.json`.
+ * Load `contentMappers[].options` (`sharedTerms` and `defaultLocale`) for `fluent-content-mapper` from a `tsconfig.json`.
  */
-export function loadSharedTermsFromTsconfig(tsconfigPath: string): ResolvedSharedTermEntry[] {
+export function loadFluentConfigFromTsconfig(tsconfigPath: string): LoadedFluentConfig {
 	if (!existsSync(tsconfigPath)) {
-		return [];
+		return { sharedTerms: [] };
 	}
 	const raw = readFileSync(tsconfigPath, "utf8");
 	const parsed = JSON.parse(stripJsonCommentsAndTrailingCommas(raw)) as {
 		contentMappers?: Array<{
 			package?: unknown;
-			options?: { sharedTerms?: unknown };
+			options?: { sharedTerms?: unknown; defaultLocale?: unknown };
 		}>;
 	};
 
 	if (!Array.isArray(parsed.contentMappers)) {
-		return [];
+		return { sharedTerms: [] };
 	}
 
 	const baseDir = path.dirname(tsconfigPath);
 	for (const entry of parsed.contentMappers) {
 		if (entry && entry.package === "fluent-content-mapper") {
-			return resolveSharedTermsOption(entry.options?.sharedTerms, baseDir);
+			const sharedTerms = resolveSharedTermsOption(entry.options?.sharedTerms, baseDir);
+			const rawDefaultLocale = entry.options?.defaultLocale;
+			const defaultLocale =
+				typeof rawDefaultLocale === "string" && rawDefaultLocale.length > 0
+					? rawDefaultLocale
+					: undefined;
+			return defaultLocale !== undefined ? { sharedTerms, defaultLocale } : { sharedTerms };
 		}
 	}
 
-	return [];
+	return { sharedTerms: [] };
+}
+
+/**
+ * Load `contentMappers[].options.sharedTerms` for `fluent-content-mapper` from a `tsconfig.json`.
+ */
+export function loadSharedTermsFromTsconfig(tsconfigPath: string): ResolvedSharedTermEntry[] {
+	return loadFluentConfigFromTsconfig(tsconfigPath).sharedTerms;
 }
 
 /**

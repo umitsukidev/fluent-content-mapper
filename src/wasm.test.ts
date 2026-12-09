@@ -129,4 +129,28 @@ describe("analyzeFtl (WASM)", () => {
 		expect(perLocale.jsCode).toContain("defineLocaleTerm");
 		expect(perLocale.jsCode).toContain("export const _st_brand");
 	});
+
+	it("isolates term parameters, allows value-to-attribute references, and emits defaultLocale", () => {
+		const res = analyzeFtl({
+			fileName: "fixes.ftl",
+			defaultLocale: "ja",
+			source: [
+				"-brand = { $variant }",
+				'title = { -brand(variant: "Example") }',
+				"button = { button.label }",
+				"    .label = 保存",
+				"language = 言語：{ $locale }",
+				"",
+			].join("\n"),
+		});
+
+		expect(res.diagnostics).toEqual([]);
+		expect(res.tsCode).toContain(
+			"export declare const title: (options?: FormatOptions) => string;",
+		);
+		expect(res.tsCode).not.toContain("readonly variant");
+		expect(res.jsCode).toContain('createFluentScope("ja")');
+		expect(res.jsCode).toContain("_scope.defineMessage(");
+		expect(res.jsCode).toContain("_scope.defineMessageWithArgs(");
+	});
 });

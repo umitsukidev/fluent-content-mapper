@@ -1,5 +1,6 @@
-export { getLocale, setLocale } from "./locale.js";
+export { getLocale, setLocale, setLocaleResolver } from "./locale.js";
 export {
+	bindLocale,
 	createAsyncMessages,
 	createMessages,
 	type AsyncMessagesLoader,

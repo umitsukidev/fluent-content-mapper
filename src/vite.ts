@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Plugin } from "vite";
 
 import {
-	loadSharedTermsFromTsconfig,
+	loadFluentConfigFromTsconfig,
 	readSharedTermFiles,
 	type ResolvedSharedTermEntry,
 	resolveSharedTermsOption,
@@ -17,6 +17,7 @@ const RESOLVED_VIRTUAL_SHARED_TERMS_ID = "\0fluent-content-mapper:shared-terms";
 export interface FluentPluginOptions {
 	tsconfig?: string;
 	sharedTerms?: SharedTermsOption;
+	defaultLocale?: string;
 }
 
 function offsetToLineColumn(source: string, utf16Offset: number): { line: number; column: number } {
@@ -62,13 +63,15 @@ export default function fluent(options?: FluentPluginOptions): Plugin {
 	let projectRoot = process.cwd();
 	let tsconfigPath = path.resolve(projectRoot, options?.tsconfig ?? "tsconfig.json");
 	let resolvedSharedTerms: ResolvedSharedTermEntry[] = [];
+	let resolvedDefaultLocale: string | undefined = options?.defaultLocale;
 
-	function refreshSharedTerms(): void {
-		if (options?.sharedTerms !== undefined) {
-			resolvedSharedTerms = resolveSharedTermsOption(options.sharedTerms, projectRoot);
-			return;
-		}
-		resolvedSharedTerms = loadSharedTermsFromTsconfig(tsconfigPath);
+	function refreshConfig(): void {
+		const tsConfig = loadFluentConfigFromTsconfig(tsconfigPath);
+		resolvedSharedTerms =
+			options?.sharedTerms !== undefined
+				? resolveSharedTermsOption(options.sharedTerms, projectRoot)
+				: tsConfig.sharedTerms;
+		resolvedDefaultLocale = options?.defaultLocale ?? tsConfig.defaultLocale;
 	}
 
 	return {
@@ -76,7 +79,7 @@ export default function fluent(options?: FluentPluginOptions): Plugin {
 		configResolved(config) {
 			projectRoot = config.root;
 			tsconfigPath = path.resolve(projectRoot, options?.tsconfig ?? "tsconfig.json");
-			refreshSharedTerms();
+			refreshConfig();
 		},
 		resolveId(id) {
 			if (id === VIRTUAL_SHARED_TERMS_ID) {
@@ -117,6 +120,9 @@ export default function fluent(options?: FluentPluginOptions): Plugin {
 				fileName: cleanId,
 				source: code,
 				sharedTerms: files,
+				...(resolvedDefaultLocale !== undefined
+					? { defaultLocale: resolvedDefaultLocale }
+					: {}),
 			});
 			if (out.diagnostics.length > 0) {
 				throw new Error(formatDiagnosticsError(cleanId, code, out.diagnostics));
@@ -128,7 +134,7 @@ export default function fluent(options?: FluentPluginOptions): Plugin {
 			};
 		},
 		configureServer(server) {
-			if (options?.sharedTerms === undefined) {
+			if (options?.sharedTerms === undefined || options?.defaultLocale === undefined) {
 				server.watcher.add(tsconfigPath);
 			}
 			for (const entry of resolvedSharedTerms) {
@@ -138,7 +144,8 @@ export default function fluent(options?: FluentPluginOptions): Plugin {
 			function handleSharedChange(changedPath: string): void {
 				const resolvedChanged = path.resolve(changedPath);
 				const isTsconfig =
-					options?.sharedTerms === undefined && resolvedChanged === tsconfigPath;
+					(options?.sharedTerms === undefined || options?.defaultLocale === undefined) &&
+					resolvedChanged === tsconfigPath;
 				const isSharedTerm = resolvedSharedTerms.some(
 					(entry) => entry.path === resolvedChanged,
 				);
@@ -147,7 +154,7 @@ export default function fluent(options?: FluentPluginOptions): Plugin {
 				}
 
 				if (isTsconfig) {
-					refreshSharedTerms();
+					refreshConfig();
 					for (const entry of resolvedSharedTerms) {
 						server.watcher.add(entry.path);
 					}

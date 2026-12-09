@@ -1,5 +1,10 @@
-import { getLocale } from "./locale.js";
-import { extractCallArgs, type FluentVariable, type FormatOptions } from "./runtime.js";
+import { getExplicitLocale } from "./locale.js";
+import {
+	HAS_ARGS_SYMBOL,
+	markWithArgs,
+	type FluentVariable,
+	type FormatOptions,
+} from "./runtime.js";
 
 type UnionKeys<T> = T extends unknown ? keyof T : never;
 
@@ -29,67 +34,55 @@ export type MappedMessages<TLocales extends Record<string, object>> = {
 	readonly [K in keyof TLocales[keyof TLocales]]: TLocales[keyof TLocales][K];
 };
 
-type DynamicCallable = ((
-	arg1?: Record<string, FluentVariable> | FormatOptions,
-	arg2?: FormatOptions,
-) => string) &
-	Record<string, unknown>;
+type ArglessCallable = (options?: FormatOptions) => string;
+type ArgsCallable = (args: Record<string, FluentVariable>, options?: FormatOptions) => string;
 
-function resolveActiveLocale(
-	arg1: Record<string, FluentVariable> | FormatOptions | undefined,
-	arg2: FormatOptions | undefined,
-	fallbackLocale: () => string,
-): { args: Record<string, FluentVariable> | undefined; locale: string } {
-	if (arg2 !== undefined) {
-		return {
-			args: arg1 as Record<string, FluentVariable> | undefined,
-			locale: arg2.locale ?? fallbackLocale(),
-		};
-	}
-	const extracted = extractCallArgs(arg1, undefined);
-	if (
-		arg1 !== undefined &&
-		typeof arg1 === "object" &&
-		"locale" in arg1 &&
-		typeof (arg1 as FormatOptions).locale === "string" &&
-		Object.keys(arg1).length === 1
-	) {
-		return extracted;
-	}
-	return {
-		args: extracted.args,
-		locale: fallbackLocale(),
-	};
+function hasMessageArgs(fn: object): boolean {
+	return (
+		Reflect.get(fn, HAS_ARGS_SYMBOL) === true || (typeof fn === "function" && fn.length >= 2)
+	);
 }
 
-function callWithLocale(
-	target: DynamicCallable,
-	args: Record<string, FluentVariable> | undefined,
-	locale: string,
+function resolveLocaleOrThrow(
+	options: FormatOptions | undefined,
+	fallbackLocale: () => string | undefined,
 ): string {
-	if (args !== undefined) {
-		return target(args, { locale });
+	const locale = options?.locale ?? fallbackLocale();
+	if (locale === undefined || locale.length === 0) {
+		throw new Error(
+			"Fluent locale is not configured. Call setLocale() or setLocaleResolver(), use bindLocale(), or pass { locale }.",
+		);
 	}
-	return target({ locale });
+	return locale;
 }
 
 function wrapEntry(
 	sample: unknown,
 	resolveTarget: (locale: string) => unknown,
-	fallbackLocale: () => string,
+	fallbackLocale: () => string | undefined,
 ): unknown {
 	if (typeof sample === "function") {
-		const fn = function wrappedMessage(
-			arg1?: Record<string, FluentVariable> | FormatOptions,
-			arg2?: FormatOptions,
-		): string {
-			const { args, locale } = resolveActiveLocale(arg1, arg2, fallbackLocale);
-			const target = resolveTarget(locale);
-			if (typeof target !== "function") {
-				throw new Error(`Expected callable Fluent message for locale "${locale}".`);
-			}
-			return callWithLocale(target as DynamicCallable, args, locale);
-		};
+		const takesArgs = hasMessageArgs(sample);
+		const fn = takesArgs
+			? markWithArgs(function wrappedMessageWithArgs(
+					args: Record<string, FluentVariable>,
+					options?: FormatOptions,
+				): string {
+					const locale = resolveLocaleOrThrow(options, fallbackLocale);
+					const target = resolveTarget(locale);
+					if (typeof target !== "function") {
+						throw new Error(`Expected callable Fluent message for locale "${locale}".`);
+					}
+					return (target as ArgsCallable)(args, { locale });
+				})
+			: function wrappedMessage(options?: FormatOptions): string {
+					const locale = resolveLocaleOrThrow(options, fallbackLocale);
+					const target = resolveTarget(locale);
+					if (typeof target !== "function") {
+						throw new Error(`Expected callable Fluent message for locale "${locale}".`);
+					}
+					return (target as ArglessCallable)({ locale });
+				};
 
 		const attrKeys = Object.keys(sample);
 		if (attrKeys.length > 0) {
@@ -118,8 +111,11 @@ function wrapEntry(
 			group[attrKey] = wrapEntry(
 				(sample as Record<string, unknown>)[attrKey],
 				(locale) => {
-					const parent = resolveTarget(locale) as Record<string, unknown> | undefined;
-					return parent?.[attrKey];
+					const parent = resolveTarget(locale);
+					return parent !== null &&
+						(typeof parent === "object" || typeof parent === "function")
+						? Reflect.get(parent, attrKey)
+						: undefined;
 				},
 				fallbackLocale,
 			);
@@ -130,17 +126,17 @@ function wrapEntry(
 	return sample;
 }
 
-function buildLocaleBoundModule<TModule extends object>(
-	mod: TModule,
-	defaultLocale: string,
-): TModule {
+/**
+ * Return a view of a message module (or `createMessages` result) bound to a specific locale for SSR.
+ */
+export function bindLocale<TModule extends object>(mod: TModule, locale: string): TModule {
 	const result: Record<string, unknown> = {};
 	const record = mod as Record<string, unknown>;
 	for (const key of Object.keys(record)) {
 		result[key] = wrapEntry(
 			record[key],
 			() => record[key],
-			() => defaultLocale,
+			() => locale,
 		);
 	}
 	return result as TModule;
@@ -171,7 +167,7 @@ export function createMessages<TLocales extends Record<string, object>>(
 				}
 				return mod[key];
 			},
-			getLocale,
+			getExplicitLocale,
 		);
 	}
 
@@ -206,7 +202,7 @@ export function createAsyncMessages<TLoaders extends Record<string, () => Promis
 				new Error(`Locale "${locale}" is not registered in createAsyncMessages.`),
 			);
 		}
-		const promise = loaderFn().then((mod) => buildLocaleBoundModule(mod, locale));
+		const promise = loaderFn().then((mod) => bindLocale(mod, locale));
 		cache.set(locale, promise);
 		return promise as Promise<Awaited<ReturnType<TLoaders[TLocale]>>>;
 	}

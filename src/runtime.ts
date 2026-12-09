@@ -1,6 +1,6 @@
 import { FluentBundle, FluentResource, type FluentVariable } from "@fluent/bundle";
 
-import { getLocale } from "./locale.js";
+import { getExplicitLocale } from "./locale.js";
 
 export type { FluentVariable };
 
@@ -12,13 +12,23 @@ export interface FluentResourceHandle {
 	register(bundle: FluentBundle): void;
 }
 
+export const HAS_ARGS_SYMBOL = Symbol.for("fluent-content-mapper.hasArgs");
+
+export function markWithArgs<TFn extends object>(fn: TFn): TFn {
+	Object.defineProperty(fn, HAS_ARGS_SYMBOL, {
+		value: true,
+		enumerable: false,
+	});
+	return fn;
+}
+
 export interface FluentScope {
 	defineMessage(
 		id: string,
 		source: string,
 		deps?: readonly FluentResourceHandle[],
 	): (options?: FormatOptions) => string;
-	defineMessage<TArgs extends Record<string, FluentVariable>>(
+	defineMessageWithArgs<TArgs extends Record<string, FluentVariable>>(
 		id: string,
 		source: string,
 		deps?: readonly FluentResourceHandle[],
@@ -28,7 +38,7 @@ export interface FluentScope {
 		resource: FluentResourceHandle,
 		attributeName?: string,
 	): (options?: FormatOptions) => string;
-	defineMessageFromResource<TArgs extends Record<string, FluentVariable>>(
+	defineMessageFromResourceWithArgs<TArgs extends Record<string, FluentVariable>>(
 		id: string,
 		resource: FluentResourceHandle,
 		attributeName?: string,
@@ -111,44 +121,13 @@ export function defineLocaleTerm(
 				}
 			}
 			if (selected === undefined) {
-				selected = handlesByLocale.en ?? Object.values(handlesByLocale)[0];
+				selected = Object.values(handlesByLocale)[0];
 			}
 			if (selected !== undefined) {
 				selected.register(bundle);
 			}
 			registeredBundles.add(bundle);
 		},
-	};
-}
-
-function isPlainFormatOptions(value: object): value is FormatOptions {
-	const keys = Object.keys(value);
-	if (keys.length === 0) {
-		return true;
-	}
-	return keys.length === 1 && keys[0] === "locale";
-}
-
-export function extractCallArgs(
-	arg1: Record<string, FluentVariable> | FormatOptions | undefined,
-	arg2: FormatOptions | undefined,
-): { args: Record<string, FluentVariable> | undefined; locale: string } {
-	if (arg2 !== undefined) {
-		return {
-			args: arg1 as Record<string, FluentVariable> | undefined,
-			locale: arg2.locale ?? getLocale(),
-		};
-	}
-	if (arg1 !== undefined && typeof arg1 === "object" && isPlainFormatOptions(arg1)) {
-		const opts = arg1 as FormatOptions;
-		return {
-			args: undefined,
-			locale: typeof opts.locale === "string" ? opts.locale : getLocale(),
-		};
-	}
-	return {
-		args: arg1 as Record<string, FluentVariable> | undefined,
-		locale: getLocale(),
 	};
 }
 
@@ -184,9 +163,9 @@ function formatFromBundle(
 }
 
 /**
- * Create an isolated per-module Fluent scope supporting dynamic locales.
+ * Create an isolated per-module Fluent scope supporting dynamic locales and optional `defaultLocale`.
  */
-export function createFluentScope(): FluentScope {
+export function createFluentScope(defaultLocale?: string): FluentScope {
 	const bundles = new Map<string, FluentBundle>();
 
 	function getBundle(locale: string): FluentBundle {
@@ -198,58 +177,93 @@ export function createFluentScope(): FluentScope {
 		return bundle;
 	}
 
-	function scopeDefineMessage(
-		id: string,
-		source: string,
-		deps?: readonly FluentResourceHandle[],
-	): (options?: FormatOptions) => string;
-	function scopeDefineMessage<TArgs extends Record<string, FluentVariable>>(
-		id: string,
-		source: string,
-		deps?: readonly FluentResourceHandle[],
-	): (args: TArgs, options?: FormatOptions) => string;
+	function resolveLocale(options?: FormatOptions): string {
+		const candidate = options?.locale ?? getExplicitLocale() ?? defaultLocale;
+		if (candidate === undefined || candidate.length === 0) {
+			throw new Error(
+				"Fluent locale is not configured. Set defaultLocale, call setLocale() or setLocaleResolver(), or pass { locale }.",
+			);
+		}
+		return candidate;
+	}
+
 	function scopeDefineMessage(
 		id: string,
 		source: string,
 		deps: readonly FluentResourceHandle[] = [],
-	): (arg1?: Record<string, FluentVariable> | FormatOptions, arg2?: FormatOptions) => string {
+	): (options?: FormatOptions) => string {
 		const resource = defineResource(source, deps);
-		return function formatMessage(
-			arg1?: Record<string, FluentVariable> | FormatOptions,
-			arg2?: FormatOptions,
-		): string {
-			const { args, locale } = extractCallArgs(arg1, arg2);
-			return formatFromBundle(getBundle(locale), id, resource, undefined, args);
+		return function formatMessage(options?: FormatOptions): string {
+			return formatFromBundle(
+				getBundle(resolveLocale(options)),
+				id,
+				resource,
+				undefined,
+				undefined,
+			);
 		};
+	}
+
+	function scopeDefineMessageWithArgs<TArgs extends Record<string, FluentVariable>>(
+		id: string,
+		source: string,
+		deps: readonly FluentResourceHandle[] = [],
+	): (args: TArgs, options?: FormatOptions) => string {
+		const resource = defineResource(source, deps);
+		return markWithArgs(function formatMessageWithArgs(
+			args: TArgs,
+			options?: FormatOptions,
+		): string {
+			return formatFromBundle(
+				getBundle(resolveLocale(options)),
+				id,
+				resource,
+				undefined,
+				args,
+			);
+		});
 	}
 
 	function scopeDefineMessageFromResource(
 		id: string,
 		resource: FluentResourceHandle,
 		attributeName?: string,
-	): (options?: FormatOptions) => string;
-	function scopeDefineMessageFromResource<TArgs extends Record<string, FluentVariable>>(
-		id: string,
-		resource: FluentResourceHandle,
-		attributeName?: string,
-	): (args: TArgs, options?: FormatOptions) => string;
-	function scopeDefineMessageFromResource(
-		id: string,
-		resource: FluentResourceHandle,
-		attributeName?: string,
-	): (arg1?: Record<string, FluentVariable> | FormatOptions, arg2?: FormatOptions) => string {
-		return function formatMessage(
-			arg1?: Record<string, FluentVariable> | FormatOptions,
-			arg2?: FormatOptions,
-		): string {
-			const { args, locale } = extractCallArgs(arg1, arg2);
-			return formatFromBundle(getBundle(locale), id, resource, attributeName, args);
+	): (options?: FormatOptions) => string {
+		return function formatMessage(options?: FormatOptions): string {
+			return formatFromBundle(
+				getBundle(resolveLocale(options)),
+				id,
+				resource,
+				attributeName,
+				undefined,
+			);
 		};
+	}
+
+	function scopeDefineMessageFromResourceWithArgs<TArgs extends Record<string, FluentVariable>>(
+		id: string,
+		resource: FluentResourceHandle,
+		attributeName?: string,
+	): (args: TArgs, options?: FormatOptions) => string {
+		return markWithArgs(function formatMessageWithArgs(
+			args: TArgs,
+			options?: FormatOptions,
+		): string {
+			return formatFromBundle(
+				getBundle(resolveLocale(options)),
+				id,
+				resource,
+				attributeName,
+				args,
+			);
+		});
 	}
 
 	return {
 		defineMessage: scopeDefineMessage,
+		defineMessageWithArgs: scopeDefineMessageWithArgs,
 		defineMessageFromResource: scopeDefineMessageFromResource,
+		defineMessageFromResourceWithArgs: scopeDefineMessageFromResourceWithArgs,
 	};
 }
 

@@ -210,16 +210,29 @@ fn collect_shared_terms(
 
 #[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
 enum NodeKey {
-    Term(String),
-    Message(String),
+    TermValue(String),
+    TermAttr(String, String),
+    MessageValue(String),
+    MessageAttr(String, String),
 }
 
 impl NodeKey {
     fn label(&self) -> String {
         match self {
-            Self::Term(id) => format!("-{id}"),
-            Self::Message(id) => id.clone(),
+            Self::TermValue(id) => format!("-{id}"),
+            Self::TermAttr(id, attr) => format!("-{id}.{attr}"),
+            Self::MessageValue(id) => id.clone(),
+            Self::MessageAttr(id, attr) => format!("{id}.{attr}"),
         }
+    }
+}
+
+fn ref_to_node_key(r: &crate::pattern::ReferenceTarget) -> NodeKey {
+    match (&r.kind, &r.attribute) {
+        (RefKind::Term, None) => NodeKey::TermValue(r.id.clone()),
+        (RefKind::Term, Some(attr)) => NodeKey::TermAttr(r.id.clone(), attr.clone()),
+        (RefKind::Message, None) => NodeKey::MessageValue(r.id.clone()),
+        (RefKind::Message, Some(attr)) => NodeKey::MessageAttr(r.id.clone(), attr.clone()),
     }
 }
 
@@ -232,47 +245,42 @@ fn detect_cycles(
     let mut node_spans: HashMap<NodeKey, (u32, u32)> = HashMap::new();
 
     for (id, term) in terms {
-        let key = NodeKey::Term(id.clone());
+        let key = NodeKey::TermValue(id.clone());
         node_spans.insert(key.clone(), (term.id_utf16_start, term.id_utf16_len));
-        let mut edges = Vec::new();
-        for r in &term.value_pattern.references {
-            edges.push(match r.kind {
-                RefKind::Term => NodeKey::Term(r.id.clone()),
-                RefKind::Message => NodeKey::Message(r.id.clone()),
-            });
-        }
-        for pat in term.attribute_patterns.values() {
-            for r in &pat.references {
-                edges.push(match r.kind {
-                    RefKind::Term => NodeKey::Term(r.id.clone()),
-                    RefKind::Message => NodeKey::Message(r.id.clone()),
-                });
-            }
-        }
+        let edges: Vec<NodeKey> = term
+            .value_pattern
+            .references
+            .iter()
+            .map(ref_to_node_key)
+            .collect();
         adjacency.insert(key, edges);
+
+        for (attr_name, pat) in &term.attribute_patterns {
+            let attr_key = NodeKey::TermAttr(id.clone(), attr_name.clone());
+            node_spans.insert(attr_key.clone(), (term.id_utf16_start, term.id_utf16_len));
+            let attr_edges: Vec<NodeKey> = pat.references.iter().map(ref_to_node_key).collect();
+            adjacency.insert(attr_key, attr_edges);
+        }
     }
 
     for (id, msg) in messages {
-        let key = NodeKey::Message(id.clone());
-        node_spans.insert(key.clone(), (msg.id_utf16_start, msg.id_utf16_len));
-        let mut edges = Vec::new();
         if let Some(pat) = &msg.value_pattern {
-            for r in &pat.references {
-                edges.push(match r.kind {
-                    RefKind::Term => NodeKey::Term(r.id.clone()),
-                    RefKind::Message => NodeKey::Message(r.id.clone()),
-                });
-            }
+            let key = NodeKey::MessageValue(id.clone());
+            node_spans.insert(key.clone(), (msg.id_utf16_start, msg.id_utf16_len));
+            let edges: Vec<NodeKey> = pat.references.iter().map(ref_to_node_key).collect();
+            adjacency.insert(key, edges);
         }
         for attr in &msg.attributes {
-            for r in &attr.pattern.references {
-                edges.push(match r.kind {
-                    RefKind::Term => NodeKey::Term(r.id.clone()),
-                    RefKind::Message => NodeKey::Message(r.id.clone()),
-                });
-            }
+            let attr_key = NodeKey::MessageAttr(id.clone(), attr.name.clone());
+            node_spans.insert(attr_key.clone(), (attr.id_utf16_start, attr.id_utf16_len));
+            let attr_edges: Vec<NodeKey> = attr
+                .pattern
+                .references
+                .iter()
+                .map(ref_to_node_key)
+                .collect();
+            adjacency.insert(attr_key, attr_edges);
         }
-        adjacency.insert(key, edges);
     }
 
     #[derive(Clone, Copy, Eq, PartialEq)]
@@ -431,7 +439,6 @@ impl PatternResolver<'_> {
                 }
                 None => &def.value_pattern,
             };
-            merge_var_map(self.out_vars, &pattern.direct_vars);
             for nested in &pattern.references {
                 if let RefKind::Term = nested.kind {
                     self.resolve_shared_term(
@@ -446,14 +453,16 @@ impl PatternResolver<'_> {
         true
     }
 
-    fn resolve_pattern(&mut self, pattern: &AnalyzedPattern) {
-        merge_var_map(self.out_vars, &pattern.direct_vars);
+    fn resolve_pattern(&mut self, pattern: &AnalyzedPattern, in_term: bool) {
+        if !in_term {
+            merge_var_map(self.out_vars, &pattern.direct_vars);
+        }
 
         for r in &pattern.references {
             match r.kind {
                 RefKind::Term => {
                     if let Some(target_term) = self.ctx.terms.get(&r.id) {
-                        let target_pattern = match &r.attribute {
+                        let (target_pattern, key) = match &r.attribute {
                             Some(attr_name) => {
                                 let Some(pat) = target_term.attribute_patterns.get(attr_name)
                                 else {
@@ -468,16 +477,15 @@ impl PatternResolver<'_> {
                                     });
                                     continue;
                                 };
-                                pat
+                                (pat, NodeKey::TermAttr(r.id.clone(), attr_name.clone()))
                             }
-                            None => &target_term.value_pattern,
+                            None => (&target_term.value_pattern, NodeKey::TermValue(r.id.clone())),
                         };
                         self.out_term_deps.insert(r.id.clone());
-                        let key = NodeKey::Term(r.id.clone());
                         if self.ctx.cyclic_nodes.contains(&key) || !self.visited_local.insert(key) {
                             continue;
                         }
-                        self.resolve_pattern(target_pattern);
+                        self.resolve_pattern(target_pattern, true);
                     } else if !self.resolve_shared_term(
                         &r.id,
                         r.attribute.as_deref(),
@@ -502,7 +510,7 @@ impl PatternResolver<'_> {
                         });
                         continue;
                     };
-                    let target_pattern = match &r.attribute {
+                    let (target_pattern, key) = match &r.attribute {
                         Some(attr_name) => {
                             let Some(attr) =
                                 target_msg.attributes.iter().find(|a| a.name == *attr_name)
@@ -518,7 +526,10 @@ impl PatternResolver<'_> {
                                 });
                                 continue;
                             };
-                            &attr.pattern
+                            (
+                                &attr.pattern,
+                                NodeKey::MessageAttr(r.id.clone(), attr_name.clone()),
+                            )
                         }
                         None => {
                             let Some(val_pat) = &target_msg.value_pattern else {
@@ -533,16 +544,15 @@ impl PatternResolver<'_> {
                                 });
                                 continue;
                             };
-                            val_pat
+                            (val_pat, NodeKey::MessageValue(r.id.clone()))
                         }
                     };
                     self.referenced_messages.insert(r.id.clone());
                     self.out_message_deps.insert(r.id.clone());
-                    let key = NodeKey::Message(r.id.clone());
                     if self.ctx.cyclic_nodes.contains(&key) || !self.visited_local.insert(key) {
                         continue;
                     }
-                    self.resolve_pattern(target_pattern);
+                    self.resolve_pattern(target_pattern, in_term);
                 }
             }
         }
@@ -778,13 +788,27 @@ pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
                 out_message_deps: &mut m_deps,
                 out_shared_term_deps: &mut st_deps,
                 referenced_messages: &mut referenced_messages,
-                visited_local: HashSet::from([NodeKey::Term(term_id.clone())]),
+                visited_local: HashSet::from([NodeKey::TermValue(term_id.clone())]),
                 visited_shared: HashSet::new(),
                 diagnostics: &mut diagnostics,
             };
-            resolver.resolve_pattern(&term.value_pattern);
-            for pat in term.attribute_patterns.values() {
-                resolver.resolve_pattern(pat);
+            resolver.resolve_pattern(&term.value_pattern, true);
+            for (attr_name, pat) in &term.attribute_patterns {
+                let mut attr_resolver = PatternResolver {
+                    ctx: &ctx,
+                    out_vars: &mut dummy_vars,
+                    out_term_deps: &mut t_deps,
+                    out_message_deps: &mut m_deps,
+                    out_shared_term_deps: &mut st_deps,
+                    referenced_messages: &mut referenced_messages,
+                    visited_local: HashSet::from([NodeKey::TermAttr(
+                        term_id.clone(),
+                        attr_name.clone(),
+                    )]),
+                    visited_shared: HashSet::new(),
+                    diagnostics: &mut diagnostics,
+                };
+                attr_resolver.resolve_pattern(pat, true);
             }
         }
         if let Some(target) = terms.get_mut(&term_id) {
@@ -819,11 +843,11 @@ pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
                     out_message_deps: &mut val_m_deps,
                     out_shared_term_deps: &mut val_st_deps,
                     referenced_messages: &mut referenced_messages,
-                    visited_local: HashSet::from([NodeKey::Message(msg_id.clone())]),
+                    visited_local: HashSet::from([NodeKey::MessageValue(msg_id.clone())]),
                     visited_shared: HashSet::new(),
                     diagnostics: &mut diagnostics,
                 };
-                resolver.resolve_pattern(val_pat);
+                resolver.resolve_pattern(val_pat, false);
             }
             for attr in &mut resolved_attrs {
                 let mut resolver = PatternResolver {
@@ -833,11 +857,14 @@ pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
                     out_message_deps: &mut attr.message_deps,
                     out_shared_term_deps: &mut attr.shared_term_deps,
                     referenced_messages: &mut referenced_messages,
-                    visited_local: HashSet::from([NodeKey::Message(msg_id.clone())]),
+                    visited_local: HashSet::from([NodeKey::MessageAttr(
+                        msg_id.clone(),
+                        attr.name.clone(),
+                    )]),
                     visited_shared: HashSet::new(),
                     diagnostics: &mut diagnostics,
                 };
-                resolver.resolve_pattern(&attr.pattern);
+                resolver.resolve_pattern(&attr.pattern, false);
             }
         }
 

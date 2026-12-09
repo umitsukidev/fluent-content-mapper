@@ -180,6 +180,7 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 							package: "fluent-content-mapper",
 							extensions: [".ftl"],
 							options: {
+								defaultLocale: "ja",
 								sharedTerms: {
 									en: ["./src/locales/en/terms.ftl"],
 									ja: ["./src/locales/ja/terms.ftl"],
@@ -194,13 +195,22 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 			),
 		);
 
-		await writeFile(path.join(root, "src/locales/en/terms.ftl"), "-brand = Fluent Mapper\n");
-		await writeFile(path.join(root, "src/locales/ja/terms.ftl"), "-brand = Fluent Mapper\n");
+		await writeFile(
+			path.join(root, "src/locales/en/terms.ftl"),
+			"-brand = Fluent { $variant }\n",
+		);
+		await writeFile(
+			path.join(root, "src/locales/ja/terms.ftl"),
+			"-brand = Fluent { $variant }\n",
+		);
 
 		const enFtl = [
-			"app-title = { -brand } Portal",
+			'app-title = { -brand(variant: "Portal") }',
 			"save-button = Save",
 			"welcome = Welcome, { $name }!",
+			"language = Lang: { $locale }",
+			"button = { button.label }",
+			"    .label = Save",
 			"item-count = { NUMBER($count) } items",
 			"updated-at = Updated { DATETIME($date) }",
 			"login-input =",
@@ -211,9 +221,12 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 		].join("\n");
 
 		const jaFtl = [
-			"app-title = { -brand } ポータル",
+			'app-title = { -brand(variant: "ポータル") }',
 			"save-button = 保存",
 			"welcome = ようこそ、{ $name } さん！",
+			"language = 言語：{ $locale }",
+			"button = { button.label }",
+			"    .label = 保存",
 			"item-count = { NUMBER($count) } 件",
 			"updated-at = 更新 { DATETIME($date) }",
 			"login-input =",
@@ -229,10 +242,12 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 		await writeFile(
 			path.join(root, "src/main.ts"),
 			[
-				'import { createAsyncMessages, createMessages, setLocale } from "fluent-content-mapper";',
+				'import { bindLocale, createAsyncMessages, createMessages, setLocale, setLocaleResolver } from "fluent-content-mapper";',
 				"import {",
 				"  appTitle,",
+				"  button,",
 				"  itemCount,",
+				"  language,",
 				"  loginInput,",
 				"  saveButton,",
 				"  searchBox,",
@@ -251,18 +266,24 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				"const g: string = loginInput.ariaLabel();",
 				"const h: string = searchBox();",
 				"const i: string = searchBox.placeholder();",
+				"const btn: string = button();",
+				"const btnLabel: string = button.label();",
+				'const lang: string = language({ locale: "ja" });',
 				"",
 				"const t = createMessages({ en, ja });",
 				'setLocale("ja");',
+				"setLocaleResolver(() => undefined);",
 				'const j: string = t.welcome({ name: "太郎" });',
 				'const k: string = t.welcome({ name: "Alice" }, { locale: "en" });',
+				'const bound = bindLocale(t, "ja");',
+				'const l: string = bound.language({ locale: "en" });',
 				"",
 				"const loader = createAsyncMessages({",
 				'  en: () => import("./locales/en/messages.ftl"),',
 				'  ja: () => import("./locales/ja/messages.ftl"),',
 				"});",
 				"void loader;",
-				"void [a, b, c, d, e, f, g, h, i, j, k];",
+				"void [a, b, c, d, e, f, g, h, i, j, k, l, btn, btnLabel, lang];",
 				"",
 			].join("\n"),
 		);
