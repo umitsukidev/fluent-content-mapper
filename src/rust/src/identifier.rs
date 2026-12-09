@@ -135,8 +135,9 @@ pub fn shared_term_export_name(id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wasm_bindgen_test::wasm_bindgen_test;
 
-    #[test]
+    #[wasm_bindgen_test]
     fn camel_case_conversion() {
         assert_eq!(to_camel_case("save-button"), "saveButton");
         assert_eq!(to_camel_case("aria-label"), "ariaLabel");
@@ -144,7 +145,7 @@ mod tests {
         assert_eq!(to_camel_case("foo_bar-baz"), "fooBarBaz");
     }
 
-    #[test]
+    #[wasm_bindgen_test]
     fn export_identifier_validation() {
         assert!(is_valid_export_identifier("saveButton"));
         assert!(!is_valid_export_identifier("default"));
@@ -152,7 +153,7 @@ mod tests {
         assert!(is_valid_property_identifier("default"));
     }
 
-    #[test]
+    #[wasm_bindgen_test]
     fn shared_term_export_is_injective() {
         assert_ne!(
             shared_term_export_name("brand-name"),

@@ -61,8 +61,9 @@ pub fn generate_shared_terms_js_wasm(
 mod tests {
     use super::*;
     use types::{SharedTermFile, diag_code};
+    use wasm_bindgen_test::wasm_bindgen_test;
 
-    #[test]
+    #[wasm_bindgen_test]
     fn analyzes_messages_attributes_and_types() {
         let source = "\
 -brand = Fluent
@@ -124,7 +125,7 @@ brand-title = { -brand } App
         }
     }
 
-    #[test]
+    #[wasm_bindgen_test]
     fn detects_syntax_and_reference_errors_with_utf16_spans() {
         let source = "hello = こんにちは\nbad = { -missing }\ngarb@ge\n";
         let out = analyze_ftl(AnalyzeInput {
@@ -146,7 +147,7 @@ brand-title = { -brand } App
         );
     }
 
-    #[test]
+    #[wasm_bindgen_test]
     fn resolves_shared_terms_across_locales() {
         let out = analyze_ftl(AnalyzeInput {
             file_name: "app.ftl".to_string(),

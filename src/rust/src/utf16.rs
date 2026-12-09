@@ -51,8 +51,9 @@ pub fn utf16_len(text: &str) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wasm_bindgen_test::wasm_bindgen_test;
 
-    #[test]
+    #[wasm_bindgen_test]
     fn utf16_offsets_handle_multibyte_and_surrogate_pairs() {
         // 'あ' is 3 bytes UTF-8, 1 unit UTF-16; '😀' is 4 bytes UTF-8, 2 units UTF-16.
         let s = "あ😀x";
