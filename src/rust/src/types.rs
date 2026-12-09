@@ -1,25 +1,30 @@
 use serde::{Deserialize, Serialize};
+use tsify::Tsify;
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub struct SharedTermFile {
 	pub path: String,
 	pub source: String,
+	#[tsify(optional)]
 	pub locale: Option<String>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub struct AnalyzeInput {
 	pub file_name: String,
 	pub source: String,
 	#[serde(default)]
+	#[tsify(optional)]
 	pub shared_terms: Vec<SharedTermFile>,
+	#[tsify(optional)]
 	pub runtime_import: Option<String>,
+	#[tsify(optional)]
 	pub shared_terms_import: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub struct FtlDiagnostic {
 	pub message_text: String,
@@ -28,7 +33,7 @@ pub struct FtlDiagnostic {
 	pub code: i32,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub struct AnalyzeOutput {
 	pub ts_code: String,
@@ -38,14 +43,15 @@ pub struct AnalyzeOutput {
 	pub referenced_shared_terms: Vec<String>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub struct SharedTermsJsInput {
 	pub shared_terms: Vec<SharedTermFile>,
+	#[tsify(optional)]
 	pub runtime_import: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub struct SharedTermsJsOutput {
 	pub js_code: String,

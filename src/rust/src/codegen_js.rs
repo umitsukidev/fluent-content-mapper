@@ -121,7 +121,7 @@ pub fn emit_js_module(
 	runtime_import: &str,
 	shared_terms_import: &str,
 ) -> (String, Vec<String>) {
-	let mut used_consts = HashSet::new();
+	let mut used_consts = HashSet::from([String::from("_scope")]);
 	for msg in bundle.messages.values() {
 		if let Some(exp) = &msg.export_name {
 			used_consts.insert(exp.clone());
@@ -241,7 +241,7 @@ pub fn emit_js_module(
 			let attr_call = if let Some(sc) = shared_const {
 				uses_define_message_from_resource = true;
 				format!(
-					"defineMessageFromResource({}, {sc}, {})",
+					"_scope.defineMessageFromResource({}, {sc}, {})",
 					serde_json::to_string(&msg.id).expect("string serializes"),
 					serde_json::to_string(&attr.name).expect("string serializes"),
 				)
@@ -257,7 +257,7 @@ pub fn emit_js_module(
 				uses_define_message = true;
 				let synth_id = format!("f-attr--{}--{}", msg.id, attr.name);
 				format!(
-					"defineMessage({}, {}{deps_suffix})",
+					"_scope.defineMessage({}, {}{deps_suffix})",
 					serde_json::to_string(&synth_id).expect("string serializes"),
 					serde_json::to_string(&attr.standalone_snippet).expect("string serializes"),
 				)
@@ -287,14 +287,11 @@ pub fn emit_js_module(
 	}
 
 	let mut imports = Vec::new();
+	if uses_define_message || uses_define_message_from_resource {
+		imports.push("createFluentScope");
+	}
 	if uses_define_attr_group {
 		imports.push("defineAttributeGroup");
-	}
-	if uses_define_message {
-		imports.push("defineMessage");
-	}
-	if uses_define_message_from_resource {
-		imports.push("defineMessageFromResource");
 	}
 	if uses_define_msg_with_attrs {
 		imports.push("defineMessageWithAttributes");
@@ -330,6 +327,9 @@ pub fn emit_js_module(
 	if !header.is_empty() {
 		sections.push(header.join("\n"));
 	}
+	if uses_define_message || uses_define_message_from_resource {
+		sections.push(String::from("const _scope = /* @__PURE__ */ createFluentScope();"));
+	}
 	if !body_lines.is_empty() {
 		sections.push(body_lines.join("\n"));
 	}
@@ -354,7 +354,7 @@ fn build_value_call(
 	if let Some(sc) = shared_const {
 		*uses_define_message_from_resource = true;
 		Some(format!(
-			"defineMessageFromResource({}, {sc})",
+			"_scope.defineMessageFromResource({}, {sc})",
 			serde_json::to_string(&msg.id).expect("string serializes")
 		))
 	} else {
@@ -368,7 +368,7 @@ fn build_value_call(
 		);
 		*uses_define_message = true;
 		Some(format!(
-			"defineMessage({}, {}{deps_suffix})",
+			"_scope.defineMessage({}, {}{deps_suffix})",
 			serde_json::to_string(&msg.id).expect("string serializes"),
 			serde_json::to_string(snippet).expect("string serializes")
 		))
@@ -553,7 +553,7 @@ pub fn emit_shared_terms_js(input: &SharedTermsJsInput) -> SharedTermsJsOutput {
 		};
 	}
 
-	let mut used_consts = HashSet::new();
+	let mut used_consts = HashSet::from([String::from("_scope")]);
 	for id in &all_term_ids {
 		used_consts.insert(shared_term_export_name(id));
 	}
