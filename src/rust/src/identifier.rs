@@ -51,7 +51,7 @@ const JS_RESERVED_WORDS: &[&str] = &[
 
 pub fn to_camel_case(raw: &str) -> String {
     let segments: Vec<&str> = raw
-        .split(|c| c == '-' || c == '_')
+        .split(['-', '_'])
         .filter(|segment| !segment.is_empty())
         .collect();
 
