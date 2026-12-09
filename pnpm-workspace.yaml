@@ -1,5 +1,2 @@
-packages:
-  - packages/*
-
 cargo:
   enabled: true
