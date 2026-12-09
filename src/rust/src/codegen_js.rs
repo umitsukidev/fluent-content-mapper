@@ -1,14 +1,12 @@
+use crate::{
+    analyzer::{AnalyzedBundle, AnalyzedMessage},
+    identifier::{shared_term_export_name, to_internal_const_name},
+    pattern::{RefKind, analyze_pattern},
+    types::{FtlDiagnostic, SharedTermsJsInput, SharedTermsJsOutput, diag_code},
+    utf16::Utf16Index,
+};
+use fluent_syntax::{ast, parser, serializer};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-
-use fluent_syntax::ast;
-use fluent_syntax::parser;
-use fluent_syntax::serializer;
-
-use crate::analyzer::{AnalyzedBundle, AnalyzedMessage};
-use crate::identifier::{shared_term_export_name, to_internal_const_name};
-use crate::pattern::{RefKind, analyze_pattern};
-use crate::types::{FtlDiagnostic, SharedTermsJsInput, SharedTermsJsOutput, diag_code};
-use crate::utf16::Utf16Index;
 
 #[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
 enum ResourceKey {
