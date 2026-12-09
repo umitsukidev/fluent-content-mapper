@@ -1,2 +1,3 @@
 [workspace]
-member = ["packages/*/rust"]
+members = ["src/rust"]
+resolver = "2"

@@ -1,5 +1,6 @@
-packages:
-  - packages/*
-
 cargo:
   enabled: true
+
+allowBuilds:
+  lefthook: true
+  wasm-pack: true

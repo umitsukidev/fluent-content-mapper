@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest";
+
+import { analyzeFtl, generateSharedTermsJs } from "./wasm.js";
+
+describe("analyzeFtl (WASM)", () => {
+	it("generates TypeScript declarations, JSDoc, JS exports, and ordered UTF-16 mappings", () => {
+		const source = [
+			"-brand-name = Fluent Mapper",
+			"",
+			"app-title = { -brand-name } ポータル",
+			"",
+			"save-button = 保存",
+			"",
+			"# ログイン直後の挨拶",
+			"welcome = ようこそ、{ $name } さん！",
+			"",
+			"item-count = { NUMBER($count) } 件",
+			"",
+			"updated-at = { DATETIME($date) }",
+			"",
+			"login-input =",
+			"    .placeholder = メール",
+			"    .aria-label = メールアドレス",
+			"",
+			"search-box = 検索",
+			"    .placeholder = キーワード",
+			"",
+		].join("\n");
+
+		const result = analyzeFtl({
+			fileName: "messages.ftl",
+			source,
+		});
+
+		expect(result.diagnostics).toEqual([]);
+		expect(result.tsCode).toContain(
+			"export declare const appTitle: (options?: FormatOptions) => string;",
+		);
+		expect(result.tsCode).toContain(
+			"export declare const saveButton: (options?: FormatOptions) => string;",
+		);
+		expect(result.tsCode).toContain(
+			"export declare const welcome: (args: { readonly name: string | number }, options?: FormatOptions) => string;",
+		);
+		expect(result.tsCode).toContain("readonly count: number");
+		expect(result.tsCode).toContain("readonly date: Date | number");
+		expect(result.tsCode).toContain("export declare const loginInput: {");
+		expect(result.tsCode).toContain("readonly ariaLabel: (options?: FormatOptions) => string;");
+		expect(result.tsCode).toContain(
+			"export declare const searchBox: ((options?: FormatOptions) => string) & {",
+		);
+		expect(result.tsCode).toContain("ログイン直後の挨拶");
+		expect(result.tsCode).toContain("ようこそ、{ $name } さん！");
+
+		// Verify all mappings are ordered and disjoint in both virtual and original UTF-16 offsets.
+		expect(result.mappings.length).toBeGreaterThan(0);
+		for (let i = 0; i < result.mappings.length; i += 1) {
+			const [vStart, vLen, oStart, oLen, kind] = result.mappings[i]!;
+			expect(result.tsCode.slice(vStart, vStart + vLen).length).toBe(vLen);
+			const origSlice = source.slice(oStart, oStart + oLen);
+			if (kind === 0) {
+				expect(result.tsCode.slice(vStart, vStart + vLen)).toBe(origSlice);
+			}
+			if (i > 0) {
+				const prev = result.mappings[i - 1]!;
+				expect(prev[0] + prev[1]).toBeLessThanOrEqual(vStart);
+				expect(prev[2] + prev[3]).toBeLessThanOrEqual(oStart);
+			}
+		}
+	});
+
+	it("computes accurate UTF-16 offsets with Japanese and surrogate-pair characters", () => {
+		const source = "prefix = あ😀い\nbad = { -missing-term }\n";
+		const result = analyzeFtl({
+			fileName: "unicode.ftl",
+			source,
+		});
+
+		expect(result.diagnostics).toHaveLength(1);
+		const diag = result.diagnostics[0]!;
+		expect(diag.messageText).toContain("-missing-term");
+		expect(source.slice(diag.start, diag.start + diag.length)).toBe("missing-term");
+	});
+
+	it("reports syntax errors, circular references, and missing sharedTerms per locale", () => {
+		const syntaxRes = analyzeFtl({
+			fileName: "bad.ftl",
+			source: "ok = OK\ngarb@ge\n",
+		});
+		expect(syntaxRes.diagnostics.some((d) => d.code === 1001)).toBe(true);
+
+		const cycleRes = analyzeFtl({
+			fileName: "cycle.ftl",
+			source: "a = { b }\nb = { a }\n",
+		});
+		expect(cycleRes.diagnostics.some((d) => d.code === 1006)).toBe(true);
+
+		const missingLocaleRes = analyzeFtl({
+			fileName: "app.ftl",
+			source: "title = { -brand }\n",
+			sharedTerms: [
+				{ path: "en/terms.ftl", source: "-brand = Brand\n", locale: "en" },
+				{ path: "ja/terms.ftl", source: "-other = Other\n", locale: "ja" },
+			],
+		});
+		expect(missingLocaleRes.diagnostics.some((d) => d.code === 1007)).toBe(true);
+	});
+
+	it("generates shared terms JS for both common and per-locale definitions", () => {
+		const common = generateSharedTermsJs({
+			sharedTerms: [
+				{
+					path: "terms.ftl",
+					source: "-short = FM\n-brand = { -short } Pro\n",
+				},
+			],
+		});
+		expect(common.diagnostics).toEqual([]);
+		expect(common.jsCode).toContain("export const _st_short = /* @__PURE__ */ defineTerm");
+		expect(common.jsCode).toContain("export const _st_brand = /* @__PURE__ */ defineTerm");
+
+		const perLocale = generateSharedTermsJs({
+			sharedTerms: [
+				{ path: "en/terms.ftl", source: "-brand = Acme\n", locale: "en" },
+				{ path: "ja/terms.ftl", source: "-brand = アクメ\n", locale: "ja" },
+			],
+		});
+		expect(perLocale.diagnostics).toEqual([]);
+		expect(perLocale.jsCode).toContain("defineLocaleTerm");
+		expect(perLocale.jsCode).toContain("export const _st_brand");
+	});
+});
