@@ -276,92 +276,82 @@ fn detect_cycles(
     }
 
     #[derive(Clone, Copy, Eq, PartialEq)]
-    enum State {
+    enum VisitState {
         Visiting,
         Visited,
     }
 
-    let mut state: HashMap<NodeKey, State> = HashMap::new();
-    let mut stack: Vec<NodeKey> = Vec::new();
-    let mut cyclic_nodes: HashSet<NodeKey> = HashSet::new();
-    let mut reported_cycles: HashSet<String> = HashSet::new();
+    struct CycleDetector<'a> {
+        adjacency: &'a BTreeMap<NodeKey, Vec<NodeKey>>,
+        node_spans: &'a HashMap<NodeKey, (u32, u32)>,
+        state: HashMap<NodeKey, VisitState>,
+        stack: Vec<NodeKey>,
+        cyclic_nodes: HashSet<NodeKey>,
+        reported_cycles: HashSet<String>,
+        diagnostics: &'a mut Vec<FtlDiagnostic>,
+    }
 
-    fn visit(
-        node: &NodeKey,
-        adjacency: &BTreeMap<NodeKey, Vec<NodeKey>>,
-        node_spans: &HashMap<NodeKey, (u32, u32)>,
-        state: &mut HashMap<NodeKey, State>,
-        stack: &mut Vec<NodeKey>,
-        cyclic_nodes: &mut HashSet<NodeKey>,
-        reported_cycles: &mut HashSet<String>,
-        diagnostics: &mut Vec<FtlDiagnostic>,
-    ) {
-        match state.get(node).copied() {
-            Some(State::Visited) => return,
-            Some(State::Visiting) => {
-                if let Some(start_idx) = stack.iter().position(|n| n == node) {
-                    let mut cycle_nodes: Vec<NodeKey> = stack[start_idx..].to_vec();
-                    for n in &cycle_nodes {
-                        cyclic_nodes.insert(n.clone());
+    impl CycleDetector<'_> {
+        fn visit(&mut self, node: &NodeKey) {
+            match self.state.get(node).copied() {
+                Some(VisitState::Visited) => return,
+                Some(VisitState::Visiting) => {
+                    if let Some(start_idx) = self.stack.iter().position(|n| n == node) {
+                        let mut cycle_nodes: Vec<NodeKey> = self.stack[start_idx..].to_vec();
+                        for n in &cycle_nodes {
+                            self.cyclic_nodes.insert(n.clone());
+                        }
+                        cycle_nodes.push(node.clone());
+                        let cycle_str = cycle_nodes
+                            .iter()
+                            .map(NodeKey::label)
+                            .collect::<Vec<_>>()
+                            .join(" -> ");
+                        if self.reported_cycles.insert(cycle_str.clone()) {
+                            let (start, length) =
+                                self.node_spans.get(node).copied().unwrap_or((0, 0));
+                            self.diagnostics.push(FtlDiagnostic {
+                                message_text: format!(
+                                    "Circular Fluent reference detected: {cycle_str}"
+                                ),
+                                start,
+                                length,
+                                code: diag_code::CIRCULAR_REFERENCE,
+                            });
+                        }
                     }
-                    cycle_nodes.push(node.clone());
-                    let cycle_str = cycle_nodes
-                        .iter()
-                        .map(NodeKey::label)
-                        .collect::<Vec<_>>()
-                        .join(" -> ");
-                    if reported_cycles.insert(cycle_str.clone()) {
-                        let (start, length) = node_spans.get(node).copied().unwrap_or((0, 0));
-                        diagnostics.push(FtlDiagnostic {
-                            message_text: format!(
-                                "Circular Fluent reference detected: {cycle_str}"
-                            ),
-                            start,
-                            length,
-                            code: diag_code::CIRCULAR_REFERENCE,
-                        });
-                    }
+                    return;
                 }
-                return;
+                None => {}
             }
-            None => {}
-        }
 
-        state.insert(node.clone(), State::Visiting);
-        stack.push(node.clone());
-        if let Some(neighbors) = adjacency.get(node) {
-            for next in neighbors {
-                visit(
-                    next,
-                    adjacency,
-                    node_spans,
-                    state,
-                    stack,
-                    cyclic_nodes,
-                    reported_cycles,
-                    diagnostics,
-                );
+            self.state.insert(node.clone(), VisitState::Visiting);
+            self.stack.push(node.clone());
+            if let Some(neighbors) = self.adjacency.get(node) {
+                for next in neighbors {
+                    self.visit(next);
+                }
             }
+            self.stack.pop();
+            self.state.insert(node.clone(), VisitState::Visited);
         }
-        stack.pop();
-        state.insert(node.clone(), State::Visited);
     }
 
     let keys: Vec<NodeKey> = adjacency.keys().cloned().collect();
+    let mut detector = CycleDetector {
+        adjacency: &adjacency,
+        node_spans: &node_spans,
+        state: HashMap::new(),
+        stack: Vec::new(),
+        cyclic_nodes: HashSet::new(),
+        reported_cycles: HashSet::new(),
+        diagnostics,
+    };
     for key in &keys {
-        visit(
-            key,
-            &adjacency,
-            &node_spans,
-            &mut state,
-            &mut stack,
-            &mut cyclic_nodes,
-            &mut reported_cycles,
-            diagnostics,
-        );
+        detector.visit(key);
     }
 
-    cyclic_nodes
+    detector.cyclic_nodes
 }
 
 struct ResolveContext<'a> {
@@ -372,217 +362,188 @@ struct ResolveContext<'a> {
     cyclic_nodes: &'a HashSet<NodeKey>,
 }
 
-fn resolve_shared_term(
-    term_id: &str,
-    attr: Option<&str>,
-    ref_start: u32,
-    ref_len: u32,
-    ctx: &ResolveContext<'_>,
-    out_vars: &mut BTreeMap<String, VarType>,
-    out_shared_term_deps: &mut BTreeSet<String>,
-    visited_shared: &mut HashSet<String>,
-    diagnostics: &mut Vec<FtlDiagnostic>,
-) -> bool {
-    let Some(defs) = ctx.shared_terms.get(term_id) else {
-        return false;
-    };
+struct PatternResolver<'a> {
+    ctx: &'a ResolveContext<'a>,
+    out_vars: &'a mut BTreeMap<String, VarType>,
+    out_term_deps: &'a mut BTreeSet<String>,
+    out_message_deps: &'a mut BTreeSet<String>,
+    out_shared_term_deps: &'a mut BTreeSet<String>,
+    referenced_messages: &'a mut HashSet<String>,
+    visited_local: HashSet<NodeKey>,
+    visited_shared: HashSet<String>,
+    diagnostics: &'a mut Vec<FtlDiagnostic>,
+}
 
-    if !ctx.configured_locales.is_empty() {
-        for loc in ctx.configured_locales {
-            let has_for_loc = defs
-                .iter()
-                .any(|d| d.locale.as_deref() == Some(loc.as_str()));
-            if !has_for_loc {
-                diagnostics.push(FtlDiagnostic {
-                    message_text: format!(
-                        "Shared term \"-{term_id}\" is missing for locale \"{loc}\"."
-                    ),
-                    start: ref_start,
-                    length: ref_len,
-                    code: diag_code::SHARED_TERM_ERROR,
-                });
-            }
-        }
-    }
+impl PatternResolver<'_> {
+    fn resolve_shared_term(
+        &mut self,
+        term_id: &str,
+        attr: Option<&str>,
+        ref_start: u32,
+        ref_len: u32,
+    ) -> bool {
+        let Some(defs) = self.ctx.shared_terms.get(term_id) else {
+            return false;
+        };
 
-    out_shared_term_deps.insert(term_id.to_string());
-    let visit_key = match attr {
-        Some(a) => format!("{term_id}.{a}"),
-        None => term_id.to_string(),
-    };
-    if !visited_shared.insert(visit_key) {
-        return true;
-    }
-
-    for def in defs {
-        let pattern = match attr {
-            Some(attr_name) => {
-                let Some(pat) = def.attribute_patterns.get(attr_name) else {
-                    diagnostics.push(FtlDiagnostic {
+        if !self.ctx.configured_locales.is_empty() {
+            for loc in self.ctx.configured_locales {
+                let has_for_loc = defs
+                    .iter()
+                    .any(|d| d.locale.as_deref() == Some(loc.as_str()));
+                if !has_for_loc {
+                    self.diagnostics.push(FtlDiagnostic {
                         message_text: format!(
-                            "Undefined shared term attribute \"-{term_id}.{attr_name}\"."
+                            "Shared term \"-{term_id}\" is missing for locale \"{loc}\"."
                         ),
                         start: ref_start,
                         length: ref_len,
-                        code: diag_code::UNDEFINED_TERM,
+                        code: diag_code::SHARED_TERM_ERROR,
                     });
-                    continue;
-                };
-                pat
-            }
-            None => &def.value_pattern,
-        };
-        merge_var_map(out_vars, &pattern.direct_vars);
-        for nested in &pattern.references {
-            if let RefKind::Term = nested.kind {
-                resolve_shared_term(
-                    &nested.id,
-                    nested.attribute.as_deref(),
-                    ref_start,
-                    ref_len,
-                    ctx,
-                    out_vars,
-                    out_shared_term_deps,
-                    visited_shared,
-                    diagnostics,
-                );
+                }
             }
         }
+
+        self.out_shared_term_deps.insert(term_id.to_string());
+        let visit_key = match attr {
+            Some(a) => format!("{term_id}.{a}"),
+            None => term_id.to_string(),
+        };
+        if !self.visited_shared.insert(visit_key) {
+            return true;
+        }
+
+        for def in defs {
+            let pattern = match attr {
+                Some(attr_name) => {
+                    let Some(pat) = def.attribute_patterns.get(attr_name) else {
+                        self.diagnostics.push(FtlDiagnostic {
+                            message_text: format!(
+                                "Undefined shared term attribute \"-{term_id}.{attr_name}\"."
+                            ),
+                            start: ref_start,
+                            length: ref_len,
+                            code: diag_code::UNDEFINED_TERM,
+                        });
+                        continue;
+                    };
+                    pat
+                }
+                None => &def.value_pattern,
+            };
+            merge_var_map(self.out_vars, &pattern.direct_vars);
+            for nested in &pattern.references {
+                if let RefKind::Term = nested.kind {
+                    self.resolve_shared_term(
+                        &nested.id,
+                        nested.attribute.as_deref(),
+                        ref_start,
+                        ref_len,
+                    );
+                }
+            }
+        }
+        true
     }
-    true
-}
 
-fn validate_and_resolve_pattern(
-    pattern: &AnalyzedPattern,
-    ctx: &ResolveContext<'_>,
-    out_vars: &mut BTreeMap<String, VarType>,
-    out_term_deps: &mut BTreeSet<String>,
-    out_message_deps: &mut BTreeSet<String>,
-    out_shared_term_deps: &mut BTreeSet<String>,
-    referenced_messages: &mut HashSet<String>,
-    visited_local: &mut HashSet<NodeKey>,
-    visited_shared: &mut HashSet<String>,
-    diagnostics: &mut Vec<FtlDiagnostic>,
-) {
-    merge_var_map(out_vars, &pattern.direct_vars);
+    fn resolve_pattern(&mut self, pattern: &AnalyzedPattern) {
+        merge_var_map(self.out_vars, &pattern.direct_vars);
 
-    for r in &pattern.references {
-        match r.kind {
-            RefKind::Term => {
-                if let Some(target_term) = ctx.terms.get(&r.id) {
+        for r in &pattern.references {
+            match r.kind {
+                RefKind::Term => {
+                    if let Some(target_term) = self.ctx.terms.get(&r.id) {
+                        let target_pattern = match &r.attribute {
+                            Some(attr_name) => {
+                                let Some(pat) = target_term.attribute_patterns.get(attr_name)
+                                else {
+                                    self.diagnostics.push(FtlDiagnostic {
+                                        message_text: format!(
+                                            "Undefined term attribute \"-{}.{attr_name}\".",
+                                            r.id
+                                        ),
+                                        start: r.utf16_start,
+                                        length: r.utf16_len,
+                                        code: diag_code::UNDEFINED_TERM,
+                                    });
+                                    continue;
+                                };
+                                pat
+                            }
+                            None => &target_term.value_pattern,
+                        };
+                        self.out_term_deps.insert(r.id.clone());
+                        let key = NodeKey::Term(r.id.clone());
+                        if self.ctx.cyclic_nodes.contains(&key) || !self.visited_local.insert(key) {
+                            continue;
+                        }
+                        self.resolve_pattern(target_pattern);
+                    } else if !self.resolve_shared_term(
+                        &r.id,
+                        r.attribute.as_deref(),
+                        r.utf16_start,
+                        r.utf16_len,
+                    ) {
+                        self.diagnostics.push(FtlDiagnostic {
+                            message_text: format!("Undefined Fluent term \"-{}\".", r.id),
+                            start: r.utf16_start,
+                            length: r.utf16_len,
+                            code: diag_code::UNDEFINED_TERM,
+                        });
+                    }
+                }
+                RefKind::Message => {
+                    let Some(target_msg) = self.ctx.messages.get(&r.id) else {
+                        self.diagnostics.push(FtlDiagnostic {
+                            message_text: format!("Undefined Fluent message \"{}\".", r.id),
+                            start: r.utf16_start,
+                            length: r.utf16_len,
+                            code: diag_code::UNDEFINED_MESSAGE,
+                        });
+                        continue;
+                    };
                     let target_pattern = match &r.attribute {
                         Some(attr_name) => {
-                            let Some(pat) = target_term.attribute_patterns.get(attr_name) else {
-                                diagnostics.push(FtlDiagnostic {
+                            let Some(attr) =
+                                target_msg.attributes.iter().find(|a| a.name == *attr_name)
+                            else {
+                                self.diagnostics.push(FtlDiagnostic {
                                     message_text: format!(
-                                        "Undefined term attribute \"-{}.{attr_name}\".",
+                                        "Undefined message attribute \"{}.{attr_name}\".",
                                         r.id
                                     ),
                                     start: r.utf16_start,
                                     length: r.utf16_len,
-                                    code: diag_code::UNDEFINED_TERM,
+                                    code: diag_code::UNDEFINED_MESSAGE,
                                 });
                                 continue;
                             };
-                            pat
+                            &attr.pattern
                         }
-                        None => &target_term.value_pattern,
+                        None => {
+                            let Some(val_pat) = &target_msg.value_pattern else {
+                                self.diagnostics.push(FtlDiagnostic {
+                                    message_text: format!(
+                                        "Message \"{}\" has no value pattern.",
+                                        r.id
+                                    ),
+                                    start: r.utf16_start,
+                                    length: r.utf16_len,
+                                    code: diag_code::UNDEFINED_MESSAGE,
+                                });
+                                continue;
+                            };
+                            val_pat
+                        }
                     };
-                    out_term_deps.insert(r.id.clone());
-                    let key = NodeKey::Term(r.id.clone());
-                    if ctx.cyclic_nodes.contains(&key) || !visited_local.insert(key) {
+                    self.referenced_messages.insert(r.id.clone());
+                    self.out_message_deps.insert(r.id.clone());
+                    let key = NodeKey::Message(r.id.clone());
+                    if self.ctx.cyclic_nodes.contains(&key) || !self.visited_local.insert(key) {
                         continue;
                     }
-                    validate_and_resolve_pattern(
-                        target_pattern,
-                        ctx,
-                        out_vars,
-                        out_term_deps,
-                        out_message_deps,
-                        out_shared_term_deps,
-                        referenced_messages,
-                        visited_local,
-                        visited_shared,
-                        diagnostics,
-                    );
-                } else if !resolve_shared_term(
-                    &r.id,
-                    r.attribute.as_deref(),
-                    r.utf16_start,
-                    r.utf16_len,
-                    ctx,
-                    out_vars,
-                    out_shared_term_deps,
-                    visited_shared,
-                    diagnostics,
-                ) {
-                    diagnostics.push(FtlDiagnostic {
-                        message_text: format!("Undefined Fluent term \"-{}\".", r.id),
-                        start: r.utf16_start,
-                        length: r.utf16_len,
-                        code: diag_code::UNDEFINED_TERM,
-                    });
+                    self.resolve_pattern(target_pattern);
                 }
-            }
-            RefKind::Message => {
-                let Some(target_msg) = ctx.messages.get(&r.id) else {
-                    diagnostics.push(FtlDiagnostic {
-                        message_text: format!("Undefined Fluent message \"{}\".", r.id),
-                        start: r.utf16_start,
-                        length: r.utf16_len,
-                        code: diag_code::UNDEFINED_MESSAGE,
-                    });
-                    continue;
-                };
-                let target_pattern = match &r.attribute {
-                    Some(attr_name) => {
-                        let Some(attr) =
-                            target_msg.attributes.iter().find(|a| a.name == *attr_name)
-                        else {
-                            diagnostics.push(FtlDiagnostic {
-                                message_text: format!(
-                                    "Undefined message attribute \"{}.{attr_name}\".",
-                                    r.id
-                                ),
-                                start: r.utf16_start,
-                                length: r.utf16_len,
-                                code: diag_code::UNDEFINED_MESSAGE,
-                            });
-                            continue;
-                        };
-                        &attr.pattern
-                    }
-                    None => {
-                        let Some(val_pat) = &target_msg.value_pattern else {
-                            diagnostics.push(FtlDiagnostic {
-                                message_text: format!("Message \"{}\" has no value pattern.", r.id),
-                                start: r.utf16_start,
-                                length: r.utf16_len,
-                                code: diag_code::UNDEFINED_MESSAGE,
-                            });
-                            continue;
-                        };
-                        val_pat
-                    }
-                };
-                referenced_messages.insert(r.id.clone());
-                out_message_deps.insert(r.id.clone());
-                let key = NodeKey::Message(r.id.clone());
-                if ctx.cyclic_nodes.contains(&key) || !visited_local.insert(key) {
-                    continue;
-                }
-                validate_and_resolve_pattern(
-                    target_pattern,
-                    ctx,
-                    out_vars,
-                    out_term_deps,
-                    out_message_deps,
-                    out_shared_term_deps,
-                    referenced_messages,
-                    visited_local,
-                    visited_shared,
-                    diagnostics,
-                );
             }
         }
     }
@@ -802,8 +763,6 @@ pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
         let mut t_deps = BTreeSet::new();
         let mut m_deps = BTreeSet::new();
         let mut st_deps = BTreeSet::new();
-        let mut visited_local = HashSet::from([NodeKey::Term(term_id.clone())]);
-        let mut visited_shared = HashSet::new();
         {
             let ctx = ResolveContext {
                 terms: &terms,
@@ -812,31 +771,20 @@ pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
                 configured_locales: &configured_locales,
                 cyclic_nodes: &cyclic_nodes,
             };
-            validate_and_resolve_pattern(
-                &term.value_pattern,
-                &ctx,
-                &mut dummy_vars,
-                &mut t_deps,
-                &mut m_deps,
-                &mut st_deps,
-                &mut referenced_messages,
-                &mut visited_local,
-                &mut visited_shared,
-                &mut diagnostics,
-            );
+            let mut resolver = PatternResolver {
+                ctx: &ctx,
+                out_vars: &mut dummy_vars,
+                out_term_deps: &mut t_deps,
+                out_message_deps: &mut m_deps,
+                out_shared_term_deps: &mut st_deps,
+                referenced_messages: &mut referenced_messages,
+                visited_local: HashSet::from([NodeKey::Term(term_id.clone())]),
+                visited_shared: HashSet::new(),
+                diagnostics: &mut diagnostics,
+            };
+            resolver.resolve_pattern(&term.value_pattern);
             for pat in term.attribute_patterns.values() {
-                validate_and_resolve_pattern(
-                    pat,
-                    &ctx,
-                    &mut dummy_vars,
-                    &mut t_deps,
-                    &mut m_deps,
-                    &mut st_deps,
-                    &mut referenced_messages,
-                    &mut visited_local,
-                    &mut visited_shared,
-                    &mut diagnostics,
-                );
+                resolver.resolve_pattern(pat);
             }
         }
         if let Some(target) = terms.get_mut(&term_id) {
@@ -864,36 +812,32 @@ pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
                 cyclic_nodes: &cyclic_nodes,
             };
             if let Some(val_pat) = &msg.value_pattern {
-                let mut visited_local = HashSet::from([NodeKey::Message(msg_id.clone())]);
-                let mut visited_shared = HashSet::new();
-                validate_and_resolve_pattern(
-                    val_pat,
-                    &ctx,
-                    &mut val_vars,
-                    &mut val_t_deps,
-                    &mut val_m_deps,
-                    &mut val_st_deps,
-                    &mut referenced_messages,
-                    &mut visited_local,
-                    &mut visited_shared,
-                    &mut diagnostics,
-                );
+                let mut resolver = PatternResolver {
+                    ctx: &ctx,
+                    out_vars: &mut val_vars,
+                    out_term_deps: &mut val_t_deps,
+                    out_message_deps: &mut val_m_deps,
+                    out_shared_term_deps: &mut val_st_deps,
+                    referenced_messages: &mut referenced_messages,
+                    visited_local: HashSet::from([NodeKey::Message(msg_id.clone())]),
+                    visited_shared: HashSet::new(),
+                    diagnostics: &mut diagnostics,
+                };
+                resolver.resolve_pattern(val_pat);
             }
             for attr in &mut resolved_attrs {
-                let mut visited_local = HashSet::from([NodeKey::Message(msg_id.clone())]);
-                let mut visited_shared = HashSet::new();
-                validate_and_resolve_pattern(
-                    &attr.pattern,
-                    &ctx,
-                    &mut attr.resolved_vars,
-                    &mut attr.term_deps,
-                    &mut attr.message_deps,
-                    &mut attr.shared_term_deps,
-                    &mut referenced_messages,
-                    &mut visited_local,
-                    &mut visited_shared,
-                    &mut diagnostics,
-                );
+                let mut resolver = PatternResolver {
+                    ctx: &ctx,
+                    out_vars: &mut attr.resolved_vars,
+                    out_term_deps: &mut attr.term_deps,
+                    out_message_deps: &mut attr.message_deps,
+                    out_shared_term_deps: &mut attr.shared_term_deps,
+                    referenced_messages: &mut referenced_messages,
+                    visited_local: HashSet::from([NodeKey::Message(msg_id.clone())]),
+                    visited_shared: HashSet::new(),
+                    diagnostics: &mut diagnostics,
+                };
+                resolver.resolve_pattern(&attr.pattern);
             }
         }
 

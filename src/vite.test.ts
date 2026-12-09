@@ -73,7 +73,7 @@ describe("fluent Vite plugin", () => {
 					formats: ["es"],
 					fileName: () => "bundle.mjs",
 				},
-				rollupOptions: {
+				rolldownOptions: {
 					external: ["@fluent/bundle"],
 				},
 			},
@@ -175,7 +175,7 @@ describe("fluent Vite plugin", () => {
 					entry: path.join(root, "src/entry.ts"),
 					formats: ["es"],
 				},
-				rollupOptions: {
+				rolldownOptions: {
 					external: ["@fluent/bundle"],
 					output: {
 						entryFileNames: "entry.mjs",
@@ -250,7 +250,7 @@ describe("fluent Vite plugin", () => {
 					formats: ["es"],
 					fileName: () => "entry.mjs",
 				},
-				rollupOptions: {
+				rolldownOptions: {
 					external: ["@fluent/bundle"],
 				},
 			},
