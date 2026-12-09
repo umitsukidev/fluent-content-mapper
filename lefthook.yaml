@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/evilmartians/lefthook/master/schema.json
+
+pre-commit:
+  parallel: true
+  commands:
+    format-and-lint:
+      run: |
+        pnpm exec oxlint --fix --no-error-on-unmatched-pattern {staged_files} &&
+        pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    rustfmt:
+      glob: "*.rs"
+      run: pnpm exec rustfmt {staged_files}
+      stage_fixed: true
+    clippy:
+      run: pnpm exec cargo clippy --workspace --locked
+    check-branch:
+      run: pnpm exec node scripts/check-branch.ts
+pre-push:
+  parallel: true
+  commands:
+    format:
+      run: pnpm exec oxfmt --check --no-error-on-unmatched-pattern {push_files}
+    lint:
+      run: pnpm exec oxlint --no-error-on-unmatched-pattern --deny-warnings {push_files}
+    rustfmt:
+      glob: "*.rs"
+      run: pnpm exec rustfmt --check {push_files}
+    clippy:
+      run: pnpm exec cargo clippy --workspace --locked -- -D warnings
+    check-branch:
+      run: pnpm exec node scripts/check-branch.ts
