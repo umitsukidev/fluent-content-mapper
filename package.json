@@ -45,9 +45,9 @@
 		}
 	},
 	"scripts": {
-		"build:wasm": "cargo build --target wasm32-unknown-unknown --release",
+		"build:wasm": "wasm-pack build src/rust --target nodejs --out-dir ../generated/wasm",
 		"build:ts": "tsc -p tsconfig.build.json",
-		"build": "pnpm build:wasm && pnpm build:ts && node -e \"import('node:fs').then(fs => fs.copyFileSync('target/wasm32-unknown-unknown/release/fluent_content_mapper_core.wasm', 'dist/core.wasm'))\"",
+		"build": "pnpm build:wasm && pnpm build:ts && node -e \"import('node:fs').then(fs => fs.cpSync('src/generated/wasm', 'dist/generated/wasm', { recursive: true }))\"",
 		"check": "tsc --noEmit -p tsconfig.json",
 		"test": "vitest run",
 		"verify": "cargo test && pnpm build && pnpm check && pnpm test"
@@ -64,21 +64,22 @@
 	"devEngines": {
 		"packageManager": {
 			"name": "pnpm",
-			"version": "12.26.0",
+			"version": "12.28.0",
 			"onFail": "download"
 		},
 		"runtime": {
 			"name": "node",
-			"version": "26.14.0",
+			"version": "26.15.0",
 			"onFail": "download"
 		}
 	},
-	"packageManager": "pnpm@12.26.0",
+	"packageManager": "pnpm@12.28.0",
 	"devDependencies": {
 		"@fluent/bundle": "^0.19.1",
 		"@types/node": "^26.6.11",
 		"typescript": "7.1.1-rc",
 		"vite": "^8.4.2",
-		"vitest": "^5.1.2"
+		"vitest": "^5.1.2",
+		"wasm-pack": "^0.15.1"
 	}
 }

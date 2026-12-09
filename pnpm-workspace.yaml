@@ -1,2 +1,5 @@
 cargo:
   enabled: true
+
+allowBuilds:
+  wasm-pack: true
