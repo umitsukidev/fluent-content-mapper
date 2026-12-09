@@ -199,6 +199,7 @@ pub fn emit_js_module(
                     m_deps.extend(attr.message_deps.iter().cloned());
                     st_deps.extend(attr.shared_term_deps.iter().cloned());
                 }
+                m_deps.remove(&id);
                 let deps_suffix = format_deps_suffix(
                     &t_deps,
                     &m_deps,
