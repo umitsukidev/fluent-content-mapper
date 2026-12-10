@@ -12,7 +12,7 @@ A **TypeScript 7.1 Content Mapper** and **Vite Plugin** for [Project Fluent](htt
 ## Installation
 
 ```sh
-pnpm add fluent-content-mapper@alpha
+pnpm add fluent-content-mapper
 ```
 
 > [!NOTE]
