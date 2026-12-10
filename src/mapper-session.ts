@@ -1,0 +1,96 @@
+import path from "node:path";
+import process from "node:process";
+
+import {
+	computeConfigIdentity,
+	loadSharedTermsFromTsconfig,
+	readSharedTermFiles,
+	resolveSharedTermsOption,
+} from "./config.js";
+import { analyzeFtl, type FtlDiagnostic, type SharedTermFile } from "./wasm.js";
+
+interface OpenProjectParams {
+	configFileName: string;
+	projectHandle: string;
+	options?: {
+		sharedTerms?: unknown;
+	};
+	compilerOptions: unknown;
+}
+
+interface TransformParams {
+	fileName: string;
+	content: string;
+	projectHandle: string;
+}
+
+interface ProjectState {
+	sharedTermFiles: SharedTermFile[];
+}
+
+/** Create an in-memory TypeScript 7.1 Content Mapper session. */
+export function createMapperSession() {
+	const projects = new Map<string, ProjectState>();
+
+	function handleOpenProject(params: OpenProjectParams): {
+		configIdentity: string;
+		watchedFiles: string[];
+		optionDiagnostics?: Array<{
+			path: Array<string | number>;
+			messageText: string;
+			code: number;
+		}>;
+	} {
+		const baseDir = params.configFileName ? path.dirname(params.configFileName) : process.cwd();
+
+		const resolved =
+			params.options !== undefined
+				? resolveSharedTermsOption(params.options.sharedTerms, baseDir)
+				: params.configFileName
+					? loadSharedTermsFromTsconfig(params.configFileName)
+					: [];
+
+		const { files, watchedFiles, missingPaths } = readSharedTermFiles(resolved);
+		projects.set(params.projectHandle, { sharedTermFiles: files });
+
+		const optionDiagnostics = missingPaths.map((missingPath) => ({
+			path: ["sharedTerms"] as Array<string | number>,
+			messageText: `Shared term file not found: ${missingPath}`,
+			code: 1007,
+		}));
+
+		return {
+			configIdentity: computeConfigIdentity(files),
+			watchedFiles,
+			...(optionDiagnostics.length > 0 ? { optionDiagnostics } : {}),
+		};
+	}
+
+	function handleTransform(params: TransformParams): {
+		text: string;
+		extension: ".ts";
+		mappings: [number, number, number, number, number][];
+		diagnostics: FtlDiagnostic[];
+	} {
+		const project = projects.get(params.projectHandle);
+		const output = analyzeFtl({
+			fileName: params.fileName,
+			source: params.content,
+			sharedTerms: project?.sharedTermFiles ?? [],
+		});
+
+		return {
+			text: output.tsCode,
+			extension: ".ts",
+			mappings: output.mappings,
+			diagnostics: output.diagnostics,
+		};
+	}
+
+	function closeProject(projectHandle: string): null {
+		projects.delete(projectHandle);
+		return null;
+	}
+
+	return { openProject: handleOpenProject, transform: handleTransform, closeProject };
+}
