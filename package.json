@@ -55,6 +55,7 @@
 		"@changesets/cli": "^3.1.0",
 		"@fluent/bundle": "^0.19.1",
 		"@types/node": "^26.6.11",
+		"cargo-about": "gh-release:EmbarkStudios/cargo-about@0.9.3",
 		"gh": "aqua:cli/cli@^2.106.1",
 		"lefthook": "^2.3.2",
 		"oxfmt": "^0.82.0",
