@@ -6,7 +6,7 @@ use crate::{
     utf16::Utf16Index,
 };
 use fluent_syntax::{ast, parser, serializer};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 #[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
 enum ResourceKey {
@@ -14,77 +14,160 @@ enum ResourceKey {
     Msg(String),
 }
 
-fn collect_topological_order(bundle: &AnalyzedBundle) -> Vec<ResourceKey> {
-    let mut order = Vec::new();
-    let mut state: HashMap<ResourceKey, u8> = HashMap::new(); // 1 = visiting, 2 = visited
-
-    fn visit_term(
-        id: &str,
-        bundle: &AnalyzedBundle,
-        state: &mut HashMap<ResourceKey, u8>,
-        order: &mut Vec<ResourceKey>,
-    ) {
-        let key = ResourceKey::Term(id.to_string());
-        if state.contains_key(&key) {
-            return;
+impl ResourceKey {
+    fn id(&self) -> &str {
+        match self {
+            Self::Term(id) | Self::Msg(id) => id,
         }
-        let Some(term) = bundle.terms.get(id) else {
-            return;
-        };
-        state.insert(key.clone(), 1);
+    }
+}
+
+fn strongly_connected_components<K: Clone + Ord>(
+    adjacency: &BTreeMap<K, BTreeSet<K>>,
+) -> Vec<Vec<K>> {
+    struct Tarjan<'a, K: Clone + Ord> {
+        adjacency: &'a BTreeMap<K, BTreeSet<K>>,
+        next_index: usize,
+        indices: BTreeMap<K, usize>,
+        lowlink: BTreeMap<K, usize>,
+        stack: Vec<K>,
+        on_stack: BTreeSet<K>,
+        sccs: Vec<Vec<K>>,
+    }
+
+    impl<K: Clone + Ord> Tarjan<'_, K> {
+        fn strongconnect(&mut self, v: &K) {
+            let v_idx = self.next_index;
+            self.next_index += 1;
+            self.indices.insert(v.clone(), v_idx);
+            self.lowlink.insert(v.clone(), v_idx);
+            self.stack.push(v.clone());
+            self.on_stack.insert(v.clone());
+
+            if let Some(neighbors) = self.adjacency.get(v) {
+                for w in neighbors {
+                    if !self.adjacency.contains_key(w) {
+                        continue;
+                    }
+                    if let Some(&w_idx) = self.indices.get(w) {
+                        if self.on_stack.contains(w) {
+                            let v_low = self.lowlink[v];
+                            if w_idx < v_low {
+                                self.lowlink.insert(v.clone(), w_idx);
+                            }
+                        }
+                    } else {
+                        self.strongconnect(w);
+                        let w_low = self.lowlink[w];
+                        let v_low = self.lowlink[v];
+                        if w_low < v_low {
+                            self.lowlink.insert(v.clone(), w_low);
+                        }
+                    }
+                }
+            }
+
+            if self.lowlink[v] == v_idx {
+                let mut component = Vec::new();
+                while let Some(w) = self.stack.pop() {
+                    self.on_stack.remove(&w);
+                    let done = &w == v;
+                    component.push(w);
+                    if done {
+                        break;
+                    }
+                }
+                component.sort();
+                self.sccs.push(component);
+            }
+        }
+    }
+
+    let mut tarjan = Tarjan {
+        adjacency,
+        next_index: 0,
+        indices: BTreeMap::new(),
+        lowlink: BTreeMap::new(),
+        stack: Vec::new(),
+        on_stack: BTreeSet::new(),
+        sccs: Vec::new(),
+    };
+
+    for key in adjacency.keys() {
+        if !tarjan.indices.contains_key(key) {
+            tarjan.strongconnect(key);
+        }
+    }
+
+    tarjan.sccs
+}
+
+fn build_resource_adjacency(
+    bundle: &AnalyzedBundle,
+) -> BTreeMap<ResourceKey, BTreeSet<ResourceKey>> {
+    let mut valid_keys: BTreeSet<ResourceKey> = BTreeSet::new();
+    for id in bundle.terms.keys() {
+        valid_keys.insert(ResourceKey::Term(id.clone()));
+    }
+    for (id, msg) in &bundle.messages {
+        if msg.referenced_by_others {
+            valid_keys.insert(ResourceKey::Msg(id.clone()));
+        }
+    }
+
+    let mut adjacency: BTreeMap<ResourceKey, BTreeSet<ResourceKey>> = BTreeMap::new();
+    for (id, term) in &bundle.terms {
+        let mut deps = BTreeSet::new();
         for dep in &term.term_deps {
-            visit_term(dep, bundle, state, order);
+            let key = ResourceKey::Term(dep.clone());
+            if valid_keys.contains(&key) {
+                deps.insert(key);
+            }
         }
         for dep in &term.message_deps {
-            visit_msg(dep, bundle, state, order);
-        }
-        state.insert(key.clone(), 2);
-        order.push(key);
-    }
-
-    fn visit_msg(
-        id: &str,
-        bundle: &AnalyzedBundle,
-        state: &mut HashMap<ResourceKey, u8>,
-        order: &mut Vec<ResourceKey>,
-    ) {
-        let Some(msg) = bundle.messages.get(id) else {
-            return;
-        };
-        if !msg.referenced_by_others {
-            return;
-        }
-        let key = ResourceKey::Msg(id.to_string());
-        if state.contains_key(&key) {
-            return;
-        }
-        state.insert(key.clone(), 1);
-        let mut term_deps = msg.value_term_deps.clone();
-        let mut msg_deps = msg.value_message_deps.clone();
-        for attr in &msg.attributes {
-            term_deps.extend(attr.term_deps.iter().cloned());
-            msg_deps.extend(attr.message_deps.iter().cloned());
-        }
-        for dep in &term_deps {
-            visit_term(dep, bundle, state, order);
-        }
-        for dep in &msg_deps {
-            if dep == id {
-                continue;
+            let key = ResourceKey::Msg(dep.clone());
+            if valid_keys.contains(&key) {
+                deps.insert(key);
             }
-            visit_msg(dep, bundle, state, order);
         }
-        state.insert(key.clone(), 2);
-        order.push(key);
+        adjacency.insert(ResourceKey::Term(id.clone()), deps);
     }
 
-    for id in bundle.terms.keys() {
-        visit_term(id, bundle, &mut state, &mut order);
+    for (id, msg) in &bundle.messages {
+        if !msg.referenced_by_others {
+            continue;
+        }
+        let mut deps = BTreeSet::new();
+        for dep in &msg.value_term_deps {
+            let key = ResourceKey::Term(dep.clone());
+            if valid_keys.contains(&key) {
+                deps.insert(key);
+            }
+        }
+        for dep in &msg.value_message_deps {
+            let key = ResourceKey::Msg(dep.clone());
+            if valid_keys.contains(&key) {
+                deps.insert(key);
+            }
+        }
+        for attr in &msg.attributes {
+            for dep in &attr.term_deps {
+                let key = ResourceKey::Term(dep.clone());
+                if valid_keys.contains(&key) {
+                    deps.insert(key);
+                }
+            }
+            for dep in &attr.message_deps {
+                let key = ResourceKey::Msg(dep.clone());
+                if valid_keys.contains(&key) {
+                    deps.insert(key);
+                }
+            }
+        }
+        adjacency.insert(ResourceKey::Msg(id.clone()), deps);
     }
-    for id in bundle.messages.keys() {
-        visit_msg(id, bundle, &mut state, &mut order);
-    }
-    order
+
+    adjacency
 }
 
 fn format_deps_suffix(
@@ -96,19 +179,27 @@ fn format_deps_suffix(
     used_shared_terms: &mut BTreeSet<String>,
 ) -> String {
     let mut refs = Vec::new();
+    let mut seen = HashSet::new();
     for id in term_deps {
-        if let Some(name) = term_consts.get(id) {
+        if let Some(name) = term_consts.get(id)
+            && seen.insert(name.clone())
+        {
             refs.push(name.clone());
         }
     }
     for id in msg_deps {
-        if let Some(name) = msg_consts.get(id) {
+        if let Some(name) = msg_consts.get(id)
+            && seen.insert(name.clone())
+        {
             refs.push(name.clone());
         }
     }
     for id in shared_term_deps {
         used_shared_terms.insert(id.clone());
-        refs.push(shared_term_export_name(id));
+        let name = shared_term_export_name(id);
+        if seen.insert(name.clone()) {
+            refs.push(name);
+        }
     }
     if refs.is_empty() {
         String::new()
@@ -140,21 +231,32 @@ pub fn emit_js_module(
         used_consts.insert(shared_term_export_name(id));
     }
 
+    let adjacency = build_resource_adjacency(bundle);
+    let sccs = strongly_connected_components(&adjacency);
+
     let mut term_consts = BTreeMap::new();
-    for id in bundle.terms.keys() {
-        term_consts.insert(
-            id.clone(),
-            to_internal_const_name("term", id, &mut used_consts),
-        );
-    }
     let mut msg_consts = BTreeMap::new();
-    for (id, msg) in &bundle.messages {
-        if msg.referenced_by_others {
-            msg_consts.insert(
-                id.clone(),
-                to_internal_const_name("msg", id, &mut used_consts),
-            );
+    let mut scc_consts = Vec::with_capacity(sccs.len());
+    for scc in &sccs {
+        let const_name = if scc.len() == 1 {
+            match &scc[0] {
+                ResourceKey::Term(id) => to_internal_const_name("term", id, &mut used_consts),
+                ResourceKey::Msg(id) => to_internal_const_name("msg", id, &mut used_consts),
+            }
+        } else {
+            to_internal_const_name("scc", scc[0].id(), &mut used_consts)
+        };
+        for key in scc {
+            match key {
+                ResourceKey::Term(id) => {
+                    term_consts.insert(id.clone(), const_name.clone());
+                }
+                ResourceKey::Msg(id) => {
+                    msg_consts.insert(id.clone(), const_name.clone());
+                }
+            }
         }
+        scc_consts.push(const_name);
     }
 
     let mut used_shared_terms = BTreeSet::new();
@@ -165,54 +267,70 @@ pub fn emit_js_module(
     let mut uses_define_msg_with_attrs = false;
 
     let mut body_lines = Vec::new();
-    let resource_order = collect_topological_order(bundle);
-
-    for key in resource_order {
-        match key {
-            ResourceKey::Term(id) => {
-                let term = &bundle.terms[&id];
-                let const_name = &term_consts[&id];
-                let deps_suffix = format_deps_suffix(
-                    &term.term_deps,
-                    &term.message_deps,
-                    &term.shared_term_deps,
-                    &term_consts,
-                    &msg_consts,
-                    &mut used_shared_terms,
-                );
-                uses_define_term = true;
-                body_lines.push(format!(
-                    "const {const_name} = /* @__PURE__ */ defineTerm({}{deps_suffix});",
-                    serde_json::to_string(&term.snippet).expect("string serializes")
-                ));
-            }
-            ResourceKey::Msg(id) => {
-                let msg = &bundle.messages[&id];
-                let const_name = &msg_consts[&id];
-                let mut t_deps = msg.value_term_deps.clone();
-                let mut m_deps = msg.value_message_deps.clone();
-                let mut st_deps = msg.value_shared_term_deps.clone();
-                for attr in &msg.attributes {
-                    t_deps.extend(attr.term_deps.iter().cloned());
-                    m_deps.extend(attr.message_deps.iter().cloned());
-                    st_deps.extend(attr.shared_term_deps.iter().cloned());
+    for (scc, const_name) in sccs.iter().zip(scc_consts.iter()) {
+        let mut scc_terms = HashSet::new();
+        let mut scc_msgs = HashSet::new();
+        for key in scc {
+            match key {
+                ResourceKey::Term(id) => {
+                    scc_terms.insert(id.as_str());
                 }
-                m_deps.remove(&id);
-                let deps_suffix = format_deps_suffix(
-                    &t_deps,
-                    &m_deps,
-                    &st_deps,
-                    &term_consts,
-                    &msg_consts,
-                    &mut used_shared_terms,
-                );
-                uses_define_resource = true;
-                body_lines.push(format!(
-                    "const {const_name} = /* @__PURE__ */ defineResource({}{deps_suffix});",
-                    serde_json::to_string(&msg.full_snippet).expect("string serializes")
-                ));
+                ResourceKey::Msg(id) => {
+                    scc_msgs.insert(id.as_str());
+                }
             }
         }
+
+        let mut snippets = Vec::with_capacity(scc.len());
+        let mut t_deps = BTreeSet::new();
+        let mut m_deps = BTreeSet::new();
+        let mut st_deps = BTreeSet::new();
+        for key in scc {
+            match key {
+                ResourceKey::Term(id) => {
+                    let term = &bundle.terms[id];
+                    snippets.push(term.snippet.as_str());
+                    t_deps.extend(term.term_deps.iter().cloned());
+                    m_deps.extend(term.message_deps.iter().cloned());
+                    st_deps.extend(term.shared_term_deps.iter().cloned());
+                }
+                ResourceKey::Msg(id) => {
+                    let msg = &bundle.messages[id];
+                    snippets.push(msg.full_snippet.as_str());
+                    t_deps.extend(msg.value_term_deps.iter().cloned());
+                    m_deps.extend(msg.value_message_deps.iter().cloned());
+                    st_deps.extend(msg.value_shared_term_deps.iter().cloned());
+                    for attr in &msg.attributes {
+                        t_deps.extend(attr.term_deps.iter().cloned());
+                        m_deps.extend(attr.message_deps.iter().cloned());
+                        st_deps.extend(attr.shared_term_deps.iter().cloned());
+                    }
+                }
+            }
+        }
+        t_deps.retain(|dep| !scc_terms.contains(dep.as_str()));
+        m_deps.retain(|dep| !scc_msgs.contains(dep.as_str()));
+
+        let deps_suffix = format_deps_suffix(
+            &t_deps,
+            &m_deps,
+            &st_deps,
+            &term_consts,
+            &msg_consts,
+            &mut used_shared_terms,
+        );
+        let combined_snippet = snippets.join("\n\n");
+        let define_fn = if scc.iter().all(|k| matches!(k, ResourceKey::Term(_))) {
+            uses_define_term = true;
+            "defineTerm"
+        } else {
+            uses_define_resource = true;
+            "defineResource"
+        };
+        body_lines.push(format!(
+            "const {const_name} = /* @__PURE__ */ {define_fn}({}{deps_suffix});",
+            serde_json::to_string(&combined_snippet).expect("string serializes")
+        ));
     }
 
     if !body_lines.is_empty() && !bundle.message_order.is_empty() {
@@ -481,34 +599,50 @@ fn parse_locale_terms(
     map
 }
 
-fn topo_sort_terms(terms: &BTreeMap<String, ParsedTermEntry>) -> Vec<String> {
-    let mut order = Vec::new();
-    let mut state: HashMap<String, u8> = HashMap::new();
-
-    fn visit(
-        id: &str,
-        terms: &BTreeMap<String, ParsedTermEntry>,
-        state: &mut HashMap<String, u8>,
-        order: &mut Vec<String>,
-    ) {
-        if state.contains_key(id) {
-            return;
-        }
-        let Some(entry) = terms.get(id) else {
-            return;
-        };
-        state.insert(id.to_string(), 1);
-        for dep in &entry.term_deps {
-            visit(dep, terms, state, order);
-        }
-        state.insert(id.to_string(), 2);
-        order.push(id.to_string());
+fn build_shared_term_adjacency(
+    terms: &BTreeMap<String, ParsedTermEntry>,
+) -> BTreeMap<String, BTreeSet<String>> {
+    let mut adjacency = BTreeMap::new();
+    for (id, entry) in terms {
+        let deps = entry
+            .term_deps
+            .iter()
+            .filter(|dep| terms.contains_key(*dep))
+            .cloned()
+            .collect();
+        adjacency.insert(id.clone(), deps);
     }
+    adjacency
+}
 
-    for id in terms.keys() {
-        visit(id, terms, &mut state, &mut order);
+fn format_shared_term_deps_suffix(
+    scc: &[String],
+    terms: &BTreeMap<String, ParsedTermEntry>,
+    const_names: &BTreeMap<String, String>,
+) -> String {
+    let scc_set: HashSet<&str> = scc.iter().map(String::as_str).collect();
+    let mut external_deps = BTreeSet::new();
+    for id in scc {
+        for dep in &terms[id].term_deps {
+            if !scc_set.contains(dep.as_str()) {
+                external_deps.insert(dep.as_str());
+            }
+        }
     }
-    order
+    let mut refs = Vec::new();
+    let mut seen = HashSet::new();
+    for dep in external_deps {
+        if let Some(name) = const_names.get(dep)
+            && seen.insert(name.clone())
+        {
+            refs.push(name.clone());
+        }
+    }
+    if refs.is_empty() {
+        String::new()
+    } else {
+        format!(", [{}]", refs.join(", "))
+    }
 }
 
 pub fn emit_shared_terms_js(input: &SharedTermsJsInput) -> SharedTermsJsOutput {
@@ -532,30 +666,56 @@ pub fn emit_shared_terms_js(input: &SharedTermsJsInput) -> SharedTermsJsOutput {
                 diagnostics,
             };
         }
-        let order = topo_sort_terms(&terms);
+
+        let adjacency = build_shared_term_adjacency(&terms);
+        let sccs = strongly_connected_components(&adjacency);
+        let mut used_consts = HashSet::from([String::from("_scope")]);
+        for id in terms.keys() {
+            used_consts.insert(shared_term_export_name(id));
+        }
+
+        let mut term_consts = BTreeMap::new();
+        let mut scc_consts = Vec::with_capacity(sccs.len());
+        for scc in &sccs {
+            let const_name = if scc.len() == 1 {
+                shared_term_export_name(&scc[0])
+            } else {
+                to_internal_const_name("scc", &scc[0], &mut used_consts)
+            };
+            for id in scc {
+                term_consts.insert(id.clone(), const_name.clone());
+            }
+            scc_consts.push(const_name);
+        }
+
         let mut lines = vec![format!(
             "import {{ defineTerm }} from {};",
             serde_json::to_string(runtime_import).expect("string serializes")
         )];
         lines.push(String::new());
-        for id in order {
-            let entry = &terms[&id];
-            let export_name = shared_term_export_name(&id);
-            let deps: Vec<String> = entry
-                .term_deps
-                .iter()
-                .filter(|dep| terms.contains_key(*dep))
-                .map(|dep| shared_term_export_name(dep))
-                .collect();
-            let deps_suffix = if deps.is_empty() {
-                String::new()
+        for (scc, const_name) in sccs.iter().zip(scc_consts.iter()) {
+            let deps_suffix = format_shared_term_deps_suffix(scc, &terms, &term_consts);
+            if scc.len() == 1 {
+                let entry = &terms[&scc[0]];
+                lines.push(format!(
+                    "export const {const_name} = /* @__PURE__ */ defineTerm({}{deps_suffix});",
+                    serde_json::to_string(&entry.snippet).expect("string serializes")
+                ));
             } else {
-                format!(", [{}]", deps.join(", "))
-            };
-            lines.push(format!(
-                "export const {export_name} = /* @__PURE__ */ defineTerm({}{deps_suffix});",
-                serde_json::to_string(&entry.snippet).expect("string serializes")
-            ));
+                let combined_snippet = scc
+                    .iter()
+                    .map(|id| terms[id].snippet.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n\n");
+                lines.push(format!(
+                    "const {const_name} = /* @__PURE__ */ defineTerm({}{deps_suffix});",
+                    serde_json::to_string(&combined_snippet).expect("string serializes")
+                ));
+                for id in scc {
+                    let export_name = shared_term_export_name(id);
+                    lines.push(format!("export const {export_name} = {const_name};"));
+                }
+            }
         }
         lines.push(String::new());
         return SharedTermsJsOutput {
@@ -604,30 +764,32 @@ pub fn emit_shared_terms_js(input: &SharedTermsJsInput) -> SharedTermsJsOutput {
 
     let mut locale_term_consts: BTreeMap<(String, String), String> = BTreeMap::new();
     for (loc, terms) in &parsed_by_locale {
-        let order = topo_sort_terms(terms);
+        let adjacency = build_shared_term_adjacency(terms);
+        let sccs = strongly_connected_components(&adjacency);
         let mut const_names_for_loc = BTreeMap::new();
-        for id in &order {
-            let const_name = to_internal_const_name(&format!("loc_{loc}"), id, &mut used_consts);
-            const_names_for_loc.insert(id.clone(), const_name);
+        let mut scc_consts = Vec::with_capacity(sccs.len());
+        for scc in &sccs {
+            let const_name =
+                to_internal_const_name(&format!("loc_{loc}"), &scc[0], &mut used_consts);
+            for id in scc {
+                const_names_for_loc.insert(id.clone(), const_name.clone());
+            }
+            scc_consts.push(const_name);
         }
-        for id in order {
-            let entry = &terms[&id];
-            let const_name = &const_names_for_loc[&id];
-            let deps: Vec<String> = entry
-                .term_deps
+        for (scc, const_name) in sccs.iter().zip(scc_consts.iter()) {
+            let deps_suffix = format_shared_term_deps_suffix(scc, terms, &const_names_for_loc);
+            let combined_snippet = scc
                 .iter()
-                .filter_map(|dep| const_names_for_loc.get(dep).cloned())
-                .collect();
-            let deps_suffix = if deps.is_empty() {
-                String::new()
-            } else {
-                format!(", [{}]", deps.join(", "))
-            };
+                .map(|id| terms[id].snippet.as_str())
+                .collect::<Vec<_>>()
+                .join("\n\n");
             lines.push(format!(
                 "const {const_name} = /* @__PURE__ */ defineTerm({}{deps_suffix});",
-                serde_json::to_string(&entry.snippet).expect("string serializes")
+                serde_json::to_string(&combined_snippet).expect("string serializes")
             ));
-            locale_term_consts.insert((loc.clone(), id), const_name.clone());
+            for id in scc {
+                locale_term_consts.insert((loc.clone(), id.clone()), const_name.clone());
+            }
         }
     }
 
