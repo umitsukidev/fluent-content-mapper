@@ -24,6 +24,8 @@ pub struct AnalyzeInput {
     pub shared_terms_import: Option<String>,
     #[tsify(optional)]
     pub default_locale: Option<String>,
+    #[tsify(optional)]
+    pub use_isolating: Option<bool>,
 }
 
 #[derive(Clone, Debug, Serialize, Tsify)]

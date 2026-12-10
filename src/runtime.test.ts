@@ -153,8 +153,8 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(greet({ locale: "fr" })).toBe("こんにちは");
 
 		const mod = createTestEnModule();
-		expect(mod.brandGreeting({ locale: "fr" })).toBe("Example FR!");
-		expect(mod.brandGreeting({ locale: "de" })).toBe("Example FR!");
+		expect(mod.brandGreeting({ locale: "fr" })).toBe("\u2068Example FR\u2069!");
+		expect(mod.brandGreeting({ locale: "de" })).toBe("\u2068Example FR\u2069!");
 	});
 
 	it("disambiguates $locale variable args from FormatOptions", () => {
@@ -163,27 +163,27 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		const t = createMessages({ ja, en });
 
 		setLocale("ja");
-		expect(ja.language({ locale: "en" })).toBe("言語：en");
-		expect(ja.language({ locale: "ja" }, { locale: "en" })).toBe("言語：ja");
-		expect(t.language({ locale: "en" })).toBe("言語：en");
-		expect(t.language({ locale: "ja" }, { locale: "en" })).toBe("Lang: ja");
+		expect(ja.language({ locale: "en" })).toBe("言語：\u2068en\u2069");
+		expect(ja.language({ locale: "ja" }, { locale: "en" })).toBe("言語：\u2068ja\u2069");
+		expect(t.language({ locale: "en" })).toBe("言語：\u2068en\u2069");
+		expect(t.language({ locale: "ja" }, { locale: "en" })).toBe("Lang: \u2068ja\u2069");
 	});
 
 	it("formats standalone messages, attributes, value+attributes, NUMBER, and DATETIME", () => {
 		setLocale("en");
 		const mod = createTestEnModule();
 		expect(getLocale()).toBe("en");
-		expect(mod.appTitle()).toBe("Fluent Mapper Portal");
+		expect(mod.appTitle()).toBe("\u2068Fluent Mapper\u2069 Portal");
 		expect(mod.saveButton()).toBe("Save");
-		expect(mod.welcome({ name: "Alice" })).toBe("Welcome, Alice!");
-		expect(mod.itemCount({ count: 1200 })).toBe("1,200 items");
+		expect(mod.welcome({ name: "Alice" })).toBe("Welcome, \u2068Alice\u2069!");
+		expect(mod.itemCount({ count: 1200 })).toBe("\u20681,200\u2069 items");
 		expect(mod.updatedAt({ date: new Date(Date.UTC(2026, 0, 1)) })).toContain("2026");
 		expect(mod.loginInput.placeholder()).toBe("Enter email");
 		expect(mod.loginInput.ariaLabel()).toBe("Email address");
 		expect(mod.searchBox()).toBe("Search");
 		expect(mod.searchBox.placeholder()).toBe("Type a keyword...");
-		expect(mod.brandGreeting()).toBe("Example FR!");
-		expect(mod.brandGreeting({ locale: "ja" })).toBe("サンプル JA!");
+		expect(mod.brandGreeting()).toBe("\u2068Example FR\u2069!");
+		expect(mod.brandGreeting({ locale: "ja" })).toBe("\u2068サンプル JA\u2069!");
 	});
 
 	it("avoids message ID collisions across independent Fluent scopes", () => {
@@ -207,22 +207,22 @@ describe("Fluent runtime and multi-locale helpers", () => {
 			(args: { readonly name: string | number }, options?: FormatOptions) => string
 		>();
 
-		expect(t.welcome({ name: "Alice" })).toBe("Welcome, Alice!");
+		expect(t.welcome({ name: "Alice" })).toBe("Welcome, \u2068Alice\u2069!");
 		expect(t.saveButton()).toBe("Save");
 		expect(t.searchBox()).toBe("Search");
 		expect(t.searchBox.placeholder()).toBe("Type a keyword...");
 		expect(t.loginInput.ariaLabel()).toBe("Email address");
 
 		setLocale("ja");
-		expect(t.welcome({ name: "太郎" })).toBe("ようこそ、太郎 さん！");
+		expect(t.welcome({ name: "太郎" })).toBe("ようこそ、\u2068太郎\u2069 さん！");
 		expect(t.saveButton()).toBe("保存");
 		expect(t.searchBox()).toBe("検索");
 		expect(t.searchBox.placeholder()).toBe("キーワード...");
 		expect(t.loginInput.ariaLabel()).toBe("メールアドレス");
-		expect(t.brandGreeting()).toBe("サンプル JA！");
+		expect(t.brandGreeting()).toBe("\u2068サンプル JA\u2069！");
 
 		// Per-call override
-		expect(t.welcome({ name: "Alice" }, { locale: "en" })).toBe("Welcome, Alice!");
+		expect(t.welcome({ name: "Alice" }, { locale: "en" })).toBe("Welcome, \u2068Alice\u2069!");
 		expect(t.saveButton({ locale: "en" })).toBe("Save");
 	});
 
@@ -246,13 +246,13 @@ describe("Fluent runtime and multi-locale helpers", () => {
 			}),
 		]);
 
-		expect(resJa).toBe("ja:ようこそ、太郎 さん！");
-		expect(resEn).toBe("en:Welcome, Alice!");
+		expect(resJa).toBe("ja:ようこそ、\u2068太郎\u2069 さん！");
+		expect(resEn).toBe("en:Welcome, \u2068Alice\u2069!");
 
 		setLocaleResolver(null);
 		const boundJa = bindLocale(t, "ja");
-		expect(boundJa.welcome({ name: "花子" })).toBe("ようこそ、花子 さん！");
-		expect(boundJa.language({ locale: "en" })).toBe("言語：en");
+		expect(boundJa.welcome({ name: "花子" })).toBe("ようこそ、\u2068花子\u2069 さん！");
+		expect(boundJa.language({ locale: "en" })).toBe("言語：\u2068en\u2069");
 		expect(boundJa.saveButton()).toBe("保存");
 	});
 
@@ -277,10 +277,10 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(jaLoads).toBe(1);
 		expect(enLoads).toBe(0);
 		expect(tJa).toBe(tJaAgain);
-		expect(tJa.welcome({ name: "太郎" })).toBe("ようこそ、太郎 さん！");
+		expect(tJa.welcome({ name: "太郎" })).toBe("ようこそ、\u2068太郎\u2069 さん！");
 		expect(tJa.loginInput.placeholder()).toBe("メールを入力");
 		expect(tJa.searchBox()).toBe("検索");
 		expect(tJa.searchBox.placeholder()).toBe("キーワード...");
-		expect(tJa.brandGreeting()).toBe("サンプル JA！");
+		expect(tJa.brandGreeting()).toBe("\u2068サンプル JA\u2069！");
 	});
 });

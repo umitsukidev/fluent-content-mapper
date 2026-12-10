@@ -165,13 +165,16 @@ function formatFromBundle(
 /**
  * Create an isolated per-module Fluent scope supporting dynamic locales and optional `defaultLocale`.
  */
-export function createFluentScope(defaultLocale?: string): FluentScope {
+export function createFluentScope(
+	defaultLocale?: string,
+	options?: { useIsolating?: boolean },
+): FluentScope {
 	const bundles = new Map<string, FluentBundle>();
 
 	function getBundle(locale: string): FluentBundle {
 		let bundle = bundles.get(locale);
 		if (bundle === undefined) {
-			bundle = new FluentBundle(locale, { useIsolating: false });
+			bundle = new FluentBundle(locale, options);
 			bundles.set(locale, bundle);
 		}
 		return bundle;

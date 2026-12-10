@@ -25,6 +25,7 @@ brand-title = { -brand } App
         runtime_import: None,
         shared_terms_import: None,
         default_locale: Some("ja".to_string()),
+        use_isolating: None,
     });
 
     assert!(
@@ -76,6 +77,7 @@ fn detects_syntax_and_reference_errors_with_utf16_spans() {
         runtime_import: None,
         shared_terms_import: None,
         default_locale: None,
+        use_isolating: None,
     });
     assert!(
         out.diagnostics
@@ -109,6 +111,7 @@ fn resolves_shared_terms_across_locales() {
         runtime_import: None,
         shared_terms_import: None,
         default_locale: None,
+        use_isolating: None,
     });
     assert!(
         out.diagnostics.is_empty(),
@@ -157,6 +160,7 @@ shared-title = { -shared-brand(kind: \"Pro\") }
         runtime_import: None,
         shared_terms_import: None,
         default_locale: None,
+        use_isolating: None,
     });
     assert!(
         out.diagnostics.is_empty(),
@@ -193,6 +197,7 @@ button = { button.label }
         runtime_import: None,
         shared_terms_import: None,
         default_locale: None,
+        use_isolating: None,
     });
     assert!(
         valid_out.diagnostics.is_empty(),
@@ -217,6 +222,7 @@ bad = { bad.label }
         runtime_import: None,
         shared_terms_import: None,
         default_locale: None,
+        use_isolating: None,
     });
     assert!(
         cyclic_out
@@ -242,6 +248,7 @@ c = { a } { b }
         runtime_import: None,
         shared_terms_import: None,
         default_locale: None,
+        use_isolating: None,
     });
     assert!(
         out.diagnostics.is_empty(),
@@ -295,6 +302,7 @@ out = { -t1 } { -self }
         runtime_import: None,
         shared_terms_import: None,
         default_locale: None,
+        use_isolating: None,
     });
     assert!(
         term_out.diagnostics.is_empty(),
@@ -332,6 +340,7 @@ entry = { -t } { m }
         runtime_import: None,
         shared_terms_import: None,
         default_locale: None,
+        use_isolating: None,
     });
     assert!(
         mixed_out.diagnostics.is_empty(),

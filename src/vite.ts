@@ -18,6 +18,7 @@ export interface FluentPluginOptions {
 	tsconfig?: string;
 	sharedTerms?: SharedTermsOption;
 	defaultLocale?: string;
+	useIsolating?: boolean;
 }
 
 function offsetToLineColumn(source: string, utf16Offset: number): { line: number; column: number } {
@@ -64,6 +65,7 @@ export default function fluent(options?: FluentPluginOptions): Plugin {
 	let tsconfigPath = path.resolve(projectRoot, options?.tsconfig ?? "tsconfig.json");
 	let resolvedSharedTerms: ResolvedSharedTermEntry[] = [];
 	let resolvedDefaultLocale: string | undefined = options?.defaultLocale;
+	let resolvedUseIsolating: boolean | undefined = options?.useIsolating;
 
 	function refreshConfig(): void {
 		const tsConfig = loadFluentConfigFromTsconfig(tsconfigPath);
@@ -72,6 +74,7 @@ export default function fluent(options?: FluentPluginOptions): Plugin {
 				? resolveSharedTermsOption(options.sharedTerms, projectRoot)
 				: tsConfig.sharedTerms;
 		resolvedDefaultLocale = options?.defaultLocale ?? tsConfig.defaultLocale;
+		resolvedUseIsolating = options?.useIsolating ?? tsConfig.useIsolating;
 	}
 
 	return {
@@ -120,6 +123,9 @@ export default function fluent(options?: FluentPluginOptions): Plugin {
 				fileName: cleanId,
 				source: code,
 				sharedTerms: files,
+				...(resolvedUseIsolating !== undefined
+					? { useIsolating: resolvedUseIsolating }
+					: {}),
 				...(resolvedDefaultLocale !== undefined
 					? { defaultLocale: resolvedDefaultLocale }
 					: {}),
@@ -134,7 +140,11 @@ export default function fluent(options?: FluentPluginOptions): Plugin {
 			};
 		},
 		configureServer(server) {
-			if (options?.sharedTerms === undefined || options?.defaultLocale === undefined) {
+			if (
+				options?.sharedTerms === undefined ||
+				options?.defaultLocale === undefined ||
+				options?.useIsolating === undefined
+			) {
 				server.watcher.add(tsconfigPath);
 			}
 			for (const entry of resolvedSharedTerms) {
@@ -144,7 +154,9 @@ export default function fluent(options?: FluentPluginOptions): Plugin {
 			function handleSharedChange(changedPath: string): void {
 				const resolvedChanged = path.resolve(changedPath);
 				const isTsconfig =
-					(options?.sharedTerms === undefined || options?.defaultLocale === undefined) &&
+					(options?.sharedTerms === undefined ||
+						options?.defaultLocale === undefined ||
+						options?.useIsolating === undefined) &&
 					resolvedChanged === tsconfigPath;
 				const isSharedTerm = resolvedSharedTerms.some(
 					(entry) => entry.path === resolvedChanged,
