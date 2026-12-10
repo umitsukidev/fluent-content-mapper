@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/action-setup@v6.1.1
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - run: pnpm pack:check
       - run: pnpm fmt:check
       - run: pnpm lint
       - run: pnpm typecheck

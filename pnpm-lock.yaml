@@ -201,6 +201,9 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
+      cargo-about:
+        specifier: gh-release:EmbarkStudios/cargo-about@0.9.3
+        version: gh-release:EmbarkStudios/cargo-about@0.9.3
       gh:
         specifier: aqua:cli/cli@^2.106.1
         version: cli@aqua:cli/cli@2.106.1
@@ -921,6 +924,69 @@ packages:
   cac@7.1.1:
     resolution: {integrity: sha512-8zc+h51HxpodKsA7L4PpBNd+9qlrfuUcyUDE5a793BJfN4NZgwk7v9NmrY3ptZ+Sk0+ToigxSzkb47AsEgyizw==}
     engines: {node: '>=20.19.0'}
+
+  cargo-about@gh-release:EmbarkStudios/cargo-about@0.9.3:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: tarball
+            bin:
+              cargo-about: cargo-about
+            integrity: sha256-OtHpTqHmPWnRlh9PsVzLvpV12QYRH5bSy03ObfSPcbQ=
+            type: binary
+            url: https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.3/cargo-about-0.9.3-x86_64-unknown-linux-musl.tar.gz
+          targets:
+            - cpu: x64
+              os: linux
+            - cpu: x64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              cargo-about: cargo-about
+            integrity: sha256-602f9uvSUYFSqDCHKUMaBLODbnHSvV6teupp+RpxFi4=
+            type: binary
+            url: https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.3/cargo-about-0.9.3-aarch64-unknown-linux-musl.tar.gz
+          targets:
+            - cpu: arm64
+              os: linux
+            - cpu: arm64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              cargo-about: cargo-about
+            integrity: sha256-RVIN+GgJeKbnxAI6zg4/MRxz78IIzWjlp/TtSCL6A0k=
+            type: binary
+            url: https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.3/cargo-about-0.9.3-aarch64-apple-darwin.tar.gz
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: tarball
+            bin:
+              cargo-about: cargo-about.exe
+            integrity: sha256-nilCUz7xxZLEpwvbOEyuFVCj9fya5AN5tmYuPS8W/gI=
+            type: binary
+            url: https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.3/cargo-about-0.9.3-x86_64-pc-windows-msvc.tar.gz
+          targets:
+            - cpu: x64
+              os: win32
+        - resolution:
+            archive: tarball
+            bin:
+              cargo-about: cargo-about.exe
+            integrity: sha256-8Fp5w47v+kUJgJH2MlaC7wgBoQeLTnBuAkWF+iv7ZBs=
+            type: binary
+            url: https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.3/cargo-about-0.9.3-aarch64-pc-windows-msvc.tar.gz
+          targets:
+            - cpu: arm64
+              os: win32
+    version: 0.9.3
+    hasBin: true
 
   chai@6.3.0:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
@@ -2124,6 +2190,8 @@ snapshots:
   assertion-error@2.0.1: {}
 
   cac@7.1.1: {}
+
+  cargo-about@gh-release:EmbarkStudios/cargo-about@0.9.3: {}
 
   chai@6.3.0: {}
 
