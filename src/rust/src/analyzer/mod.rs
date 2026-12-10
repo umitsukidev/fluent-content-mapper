@@ -1,0 +1,103 @@
+mod cycle;
+mod format;
+mod parse;
+mod resolve;
+
+use crate::{
+    pattern::AnalyzedPattern,
+    types::{AnalyzeInput, FtlDiagnostic, VarType},
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Clone, Debug)]
+pub struct AnalyzedAttribute {
+    pub name: String,
+    pub export_name: String,
+    pub id_utf16_start: u32,
+    pub id_utf16_len: u32,
+    pub preview: String,
+    pub standalone_snippet: String,
+    pub pattern: AnalyzedPattern,
+    pub resolved_vars: BTreeMap<String, VarType>,
+    pub term_deps: BTreeSet<String>,
+    pub message_deps: BTreeSet<String>,
+    pub shared_term_deps: BTreeSet<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct AnalyzedMessage {
+    pub id: String,
+    pub export_name: Option<String>,
+    pub id_utf16_start: u32,
+    pub id_utf16_len: u32,
+    pub comment: Option<String>,
+    pub value_preview: Option<String>,
+    pub value_snippet: Option<String>,
+    pub full_snippet: String,
+    pub value_pattern: Option<AnalyzedPattern>,
+    pub resolved_value_vars: BTreeMap<String, VarType>,
+    pub value_term_deps: BTreeSet<String>,
+    pub value_message_deps: BTreeSet<String>,
+    pub value_shared_term_deps: BTreeSet<String>,
+    pub attributes: Vec<AnalyzedAttribute>,
+    pub referenced_by_others: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct AnalyzedTerm {
+    pub id: String,
+    pub id_utf16_start: u32,
+    pub id_utf16_len: u32,
+    pub snippet: String,
+    pub value_pattern: AnalyzedPattern,
+    pub attribute_patterns: BTreeMap<String, AnalyzedPattern>,
+    pub term_deps: BTreeSet<String>,
+    pub message_deps: BTreeSet<String>,
+    pub shared_term_deps: BTreeSet<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct SharedTermDef {
+    pub locale: Option<String>,
+    pub snippet: String,
+    pub value_pattern: AnalyzedPattern,
+    pub attribute_patterns: BTreeMap<String, AnalyzedPattern>,
+}
+
+#[derive(Clone, Debug)]
+pub struct AnalyzedBundle {
+    pub terms: BTreeMap<String, AnalyzedTerm>,
+    pub messages: BTreeMap<String, AnalyzedMessage>,
+    pub message_order: Vec<String>,
+    pub shared_term_defs: BTreeMap<String, Vec<SharedTermDef>>,
+    pub configured_locales: BTreeSet<String>,
+    pub diagnostics: Vec<FtlDiagnostic>,
+}
+
+pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
+    let mut diagnostics = Vec::new();
+    let (shared_term_defs, configured_locales) =
+        parse::collect_shared_terms(&input.shared_terms, &mut diagnostics);
+
+    let mut entries = parse::parse_resource_entries(&input.source, &mut diagnostics);
+    let cyclic_nodes = cycle::detect_cycles(&entries.terms, &entries.messages, &mut diagnostics);
+
+    resolve::resolve_bundle_references(
+        &mut entries.terms,
+        &mut entries.messages,
+        &entries.message_order,
+        &shared_term_defs,
+        &configured_locales,
+        &cyclic_nodes,
+        &mut diagnostics,
+    );
+
+    AnalyzedBundle {
+        terms: entries.terms,
+        messages: entries.messages,
+        message_order: entries.message_order,
+        shared_term_defs,
+        configured_locales,
+        diagnostics,
+    }
+}
