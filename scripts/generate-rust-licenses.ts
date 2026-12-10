@@ -22,14 +22,6 @@ export function licenseRequirements(packages: CargoPackage[]): string[] {
 	return [...requirements].sort();
 }
 
-interface License {
-	name: string;
-	id: string;
-	text: string;
-	source_path: string | null;
-	used_by: { crate: { name: string; version: string } }[];
-}
-
 const execFileAsync = promisify(execFile);
 const manifest = "src/rust/Cargo.toml";
 const target = "wasm32-unknown-unknown";
@@ -56,9 +48,12 @@ async function main(): Promise<void> {
 		config,
 		`accepted = ${JSON.stringify(licenseRequirements(packages))}\n${await readFile("about.toml", "utf8")}`,
 	);
-	const { stdout, stderr } = await execFileAsync(
+	await mkdir("dist", { recursive: true });
+	const { stderr } = await execFileAsync(
 		"cargo-about",
 		[
+			"-L",
+			"debug",
 			"generate",
 			"--config",
 			config,
@@ -68,31 +63,13 @@ async function main(): Promise<void> {
 			target,
 			"--locked",
 			"--fail",
-			"--format",
-			"json",
+			"--output-file",
+			"dist/THIRD_PARTY_LICENSES.txt",
+			"about.hbs",
 		],
 		{ maxBuffer: 64 * 1024 * 1024 },
 	);
 	if (stderr) process.stderr.write(stderr);
-	const { licenses } = JSON.parse(stdout) as { licenses: License[] };
-	const sections = licenses.map((license) => {
-		const crates = license.used_by.map(({ crate }) => `${crate.name} ${crate.version}`);
-		if (!license.source_path)
-			console.warn(`cargo-about used generic ${license.id} text for: ${crates.join(", ")}`);
-		return [
-			"=".repeat(70),
-			`${license.name} (${license.id})`,
-			"Used by:",
-			...crates.map((name) => `- ${name}`),
-			"",
-			license.text,
-		].join("\n");
-	});
-	await mkdir("dist", { recursive: true });
-	await writeFile(
-		"dist/THIRD_PARTY_LICENSES.txt",
-		`Third-party Rust licenses\n\n${sections.join("\n\n")}\n`,
-	);
 }
 
 if (import.meta.main) await main();
