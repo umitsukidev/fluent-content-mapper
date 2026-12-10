@@ -121,8 +121,8 @@ describe("analyzeFtl (WASM)", () => {
 
 		const perLocale = generateSharedTermsJs({
 			sharedTerms: [
-				{ path: "en/terms.ftl", source: "-brand = Acme\n", locale: "en" },
-				{ path: "ja/terms.ftl", source: "-brand = アクメ\n", locale: "ja" },
+				{ path: "en/terms.ftl", source: "-brand = Example\n", locale: "en" },
+				{ path: "ja/terms.ftl", source: "-brand = サンプル\n", locale: "ja" },
 			],
 		});
 		expect(perLocale.diagnostics).toEqual([]);

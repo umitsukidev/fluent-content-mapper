@@ -130,11 +130,11 @@ describe("fluent Vite plugin", () => {
 
 		await writeFile(
 			path.join(root, "src/locales/en/terms.ftl"),
-			"-brand = Acme EN\n-unused-term = UNUSED_SHARED_TERM_999\n",
+			"-brand = Example EN\n-unused-term = UNUSED_SHARED_TERM_999\n",
 		);
 		await writeFile(
 			path.join(root, "src/locales/ja/terms.ftl"),
-			"-brand = アクメ JA\n-unused-term = UNUSED_SHARED_TERM_JA_999\n",
+			"-brand = サンプル JA\n-unused-term = UNUSED_SHARED_TERM_JA_999\n",
 		);
 
 		await writeFile(
@@ -205,9 +205,9 @@ describe("fluent Vite plugin", () => {
 			run: () => Promise<{ enText: string; jaOverride: string; asyncJaText: string }>;
 		};
 		expect(await mod.run()).toEqual({
-			enText: "Acme EN: Hello, Alice!",
-			jaOverride: "アクメ JA: こんにちは、太郎 さん！",
-			asyncJaText: "アクメ JA: こんにちは、花子 さん！",
+			enText: "Example EN: Hello, Alice!",
+			jaOverride: "サンプル JA: こんにちは、太郎 さん！",
+			asyncJaText: "サンプル JA: こんにちは、花子 さん！",
 		});
 	});
 
