@@ -97,12 +97,12 @@ fn resolves_shared_terms_across_locales() {
         shared_terms: vec![
             SharedTermFile {
                 path: "en/terms.ftl".to_string(),
-                source: "-brand = Acme\n".to_string(),
+                source: "-brand = Example\n".to_string(),
                 locale: Some("en".to_string()),
             },
             SharedTermFile {
                 path: "ja/terms.ftl".to_string(),
-                source: "-brand = アクメ\n".to_string(),
+                source: "-brand = サンプル\n".to_string(),
                 locale: Some("ja".to_string()),
             },
         ],
@@ -122,12 +122,12 @@ fn resolves_shared_terms_across_locales() {
         shared_terms: vec![
             SharedTermFile {
                 path: "en/terms.ftl".to_string(),
-                source: "-brand = Acme\n".to_string(),
+                source: "-brand = Example\n".to_string(),
                 locale: Some("en".to_string()),
             },
             SharedTermFile {
                 path: "ja/terms.ftl".to_string(),
-                source: "-brand = アクメ\n".to_string(),
+                source: "-brand = サンプル\n".to_string(),
                 locale: Some("ja".to_string()),
             },
         ],

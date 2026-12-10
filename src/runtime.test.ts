@@ -24,8 +24,8 @@ function createTestEnModule() {
 	const scope = createFluentScope();
 	const brand = defineTerm("-brand = Fluent Mapper");
 	const sharedBrand = defineLocaleTerm({
-		fr: defineTerm("-shared-brand = Acme FR"),
-		ja: defineTerm("-shared-brand = アクメ JA"),
+		fr: defineTerm("-shared-brand = Example FR"),
+		ja: defineTerm("-shared-brand = サンプル JA"),
 	});
 	const titleRes = defineResource("app-title = { -brand } Portal", [brand]);
 
@@ -79,8 +79,8 @@ function createTestJaModule() {
 	const scope = createFluentScope();
 	const brand = defineTerm("-brand = Fluent Mapper");
 	const sharedBrand = defineLocaleTerm({
-		fr: defineTerm("-shared-brand = Acme FR"),
-		ja: defineTerm("-shared-brand = アクメ JA"),
+		fr: defineTerm("-shared-brand = Example FR"),
+		ja: defineTerm("-shared-brand = サンプル JA"),
 	});
 	const titleRes = defineResource("app-title = { -brand } ポータル", [brand]);
 
@@ -153,8 +153,8 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(greet({ locale: "fr" })).toBe("こんにちは");
 
 		const mod = createTestEnModule();
-		expect(mod.brandGreeting({ locale: "fr" })).toBe("Acme FR!");
-		expect(mod.brandGreeting({ locale: "de" })).toBe("Acme FR!");
+		expect(mod.brandGreeting({ locale: "fr" })).toBe("Example FR!");
+		expect(mod.brandGreeting({ locale: "de" })).toBe("Example FR!");
 	});
 
 	it("disambiguates $locale variable args from FormatOptions", () => {
@@ -182,8 +182,8 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(mod.loginInput.ariaLabel()).toBe("Email address");
 		expect(mod.searchBox()).toBe("Search");
 		expect(mod.searchBox.placeholder()).toBe("Type a keyword...");
-		expect(mod.brandGreeting()).toBe("Acme FR!");
-		expect(mod.brandGreeting({ locale: "ja" })).toBe("アクメ JA!");
+		expect(mod.brandGreeting()).toBe("Example FR!");
+		expect(mod.brandGreeting({ locale: "ja" })).toBe("サンプル JA!");
 	});
 
 	it("avoids message ID collisions across independent Fluent scopes", () => {
@@ -219,7 +219,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(t.searchBox()).toBe("検索");
 		expect(t.searchBox.placeholder()).toBe("キーワード...");
 		expect(t.loginInput.ariaLabel()).toBe("メールアドレス");
-		expect(t.brandGreeting()).toBe("アクメ JA！");
+		expect(t.brandGreeting()).toBe("サンプル JA！");
 
 		// Per-call override
 		expect(t.welcome({ name: "Alice" }, { locale: "en" })).toBe("Welcome, Alice!");
@@ -281,6 +281,6 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(tJa.loginInput.placeholder()).toBe("メールを入力");
 		expect(tJa.searchBox()).toBe("検索");
 		expect(tJa.searchBox.placeholder()).toBe("キーワード...");
-		expect(tJa.brandGreeting()).toBe("アクメ JA！");
+		expect(tJa.brandGreeting()).toBe("サンプル JA！");
 	});
 });
