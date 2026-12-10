@@ -1,6 +1,6 @@
 {
 	"name": "fluent-content-mapper",
-	"version": "0.1.0-alpha.2",
+	"version": "0.1.0",
 	"private": false,
 	"description": "TypeScript 7.1 Content Mapper and Vite plugin for Project Fluent (.ftl)",
 	"keywords": [
