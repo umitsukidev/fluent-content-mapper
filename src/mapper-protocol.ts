@@ -27,7 +27,10 @@ function validId(value: unknown): value is string | number {
 function validatingReader(reader: MessageReader, writer: StreamMessageWriter): MessageReader {
 	function respond(code: number, message: string, id: string | number | null): void {
 		const response: ResponseMessage = { jsonrpc: "2.0", id, error: { code, message } };
-		void writer.write(response);
+		void writer.write(response).catch((error: unknown) => {
+			console.error("JSON-RPC write error:", error);
+			process.exit(1);
+		});
 	}
 
 	reader.onError((error) => {
@@ -55,6 +58,13 @@ function validatingReader(reader: MessageReader, writer: StreamMessageWriter): M
 				) {
 					const id = isRecord(value) && validId(value.id) ? value.id : null;
 					respond(ErrorCodes.InvalidRequest, "Invalid Request", id);
+					return;
+				}
+				if (
+					value.method === "$/cancelRequest" &&
+					!("id" in value) &&
+					(!isRecord(value.params) || !validId(value.params.id))
+				) {
 					return;
 				}
 				callback(message);

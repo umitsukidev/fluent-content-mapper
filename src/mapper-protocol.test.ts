@@ -106,6 +106,35 @@ describe("mapper JSON-RPC transport", () => {
 		}
 	});
 
+	it("ignores malformed cancellation notifications and continues processing", async () => {
+		const { child, receive } = startMapper();
+		try {
+			child.stdin.write(
+				Buffer.concat([
+					frame({ jsonrpc: "2.0", method: "$/cancelRequest" }),
+					frame({ jsonrpc: "2.0", method: "$/cancelRequest", params: null }),
+					frame({ jsonrpc: "2.0", method: "$/cancelRequest", params: {} }),
+					frame({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: null } }),
+					frame({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 50 } }),
+					request(51, "initialize"),
+				]),
+			);
+			const messages = await receive(1);
+			expect(messages).toEqual([
+				{
+					jsonrpc: "2.0",
+					id: 51,
+					result: {
+						positionEncoding: "utf-16",
+						diagnosticSource: "fluent-content-mapper",
+					},
+				},
+			]);
+		} finally {
+			child.kill();
+		}
+	});
+
 	it("rejects invalid parameters before changing project state and ignores notifications", async () => {
 		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "mapper-rpc-"));
 		const terms = path.join(tmp.path, "terms.ftl");
