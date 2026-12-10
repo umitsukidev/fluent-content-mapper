@@ -37,7 +37,7 @@
 		}
 	},
 	"scripts": {
-		"build:wasm": "wasm-pack build src/rust --target nodejs --out-dir ../generated/wasm",
+		"build:wasm": "wasm-pack build src/rust --target nodejs --out-dir ../generated/wasm -- --locked",
 		"build": "pnpm build:wasm && tsdown",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.script.json",
 		"test": "vitest run && wasm-pack test --node src/rust",
@@ -45,7 +45,11 @@
 		"fmt:check": "oxfmt --check && cargo fmt --all --check",
 		"lint": "oxlint && cargo clippy --workspace --locked",
 		"verify": "pnpm fmt:check && pnpm lint && pnpm test",
-		"prepare": "lefthook install"
+		"prepare": "lefthook install",
+		"generate:licenses:rust": "node scripts/generate-rust-licenses.ts",
+		"prepack": "pnpm build && pnpm generate:licenses:rust",
+		"pack:check": "node scripts/check-package.ts",
+		"postpack": "node scripts/check-packed-artifacts.ts"
 	},
 	"dependencies": {
 		"vscode-jsonrpc": "^10.0.2"
