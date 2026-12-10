@@ -3,7 +3,6 @@
 [![NPM License](https://img.shields.io/npm/l/fluent-content-mapper)](https://github.com/umitsukidev/fluent-content-mapper/blob/main/LICENSE)
 [![NPM Version (with dist tag)](https://img.shields.io/npm/v/fluent-content-mapper/latest)](https://www.npmjs.com/package/fluent-content-mapper)
 
-
 A **TypeScript 7.1 Content Mapper** and **Vite Plugin** for [Project Fluent](https://projectfluent.org/) that lets you import `.ftl` files directly from anywhere in your codebase with full type safety—without generating `.ts` or `.d.ts` files on disk.
 
 - **Zero Disk Codegen**: Uses TypeScript 7.1 Content Mappers to provide type definitions and source mappings in memory without generating `.ts` or `.d.ts` files on disk.
