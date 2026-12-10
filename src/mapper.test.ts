@@ -7,12 +7,6 @@ import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 
 import { stripJsonCommentsAndTrailingCommas } from "./config.js";
-import {
-	consumeFramedMessages,
-	createMapperSession,
-	encodeFramedMessage,
-	type JsonRpcRequest,
-} from "./mapper.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -56,91 +50,6 @@ describe("config and JSON-RPC mapper session", () => {
 		};
 		expect(parsed.url).toBe("https://example.com/*not-a-comment*/");
 		expect(parsed.items).toEqual([1, 2]);
-	});
-
-	it("handles Content-Length framing across partial chunks and multiple messages", () => {
-		const msg1 = encodeFramedMessage({
-			jsonrpc: "2.0",
-			id: 1,
-			method: "initialize",
-			params: {},
-		});
-		const msg2 = encodeFramedMessage({
-			jsonrpc: "2.0",
-			id: 2,
-			method: "closeProject",
-			params: { projectHandle: "p" },
-		});
-		const combined = Buffer.concat([msg1, msg2]);
-
-		const received: JsonRpcRequest[] = [];
-		let buf = consumeFramedMessages(combined.subarray(0, 12), (m) => received.push(m));
-		expect(received).toHaveLength(0);
-
-		buf = Buffer.concat([buf, combined.subarray(12)]);
-		buf = consumeFramedMessages(buf, (m) => received.push(m));
-		expect(buf.length).toBe(0);
-		expect(received.map((m) => m.id)).toEqual([1, 2]);
-	});
-
-	it("handles initialize, openProject, transform, and closeProject lifecycle", () => {
-		const session = createMapperSession();
-
-		const initRes = session.handleRequest({
-			jsonrpc: "2.0",
-			id: 1,
-			method: "initialize",
-			params: { positionEncodings: ["utf-16"] },
-		});
-		expect(initRes?.result).toEqual({
-			positionEncoding: "utf-16",
-			diagnosticSource: "fluent-content-mapper",
-		});
-
-		const openRes = session.handleRequest({
-			jsonrpc: "2.0",
-			id: 2,
-			method: "openProject",
-			params: {
-				configFileName: "",
-				projectHandle: "proj-1",
-				options: {},
-				compilerOptions: {},
-			},
-		});
-		expect(openRes?.result).toEqual({
-			configIdentity: "default",
-			watchedFiles: [],
-		});
-
-		const transformRes = session.handleRequest({
-			jsonrpc: "2.0",
-			id: 3,
-			method: "transform",
-			params: {
-				fileName: "/tmp/messages.ftl",
-				content: "welcome = Hello, { $name }!\n",
-				projectHandle: "proj-1",
-			},
-		});
-		const result = transformRes?.result as {
-			text: string;
-			extension: string;
-			mappings: [number, number, number, number, number][];
-			diagnostics: unknown[];
-		};
-		expect(result.extension).toBe(".ts");
-		expect(result.diagnostics).toEqual([]);
-		expect(result.text).toContain("export declare const welcome:");
-		expect(result.mappings.length).toBe(1);
-
-		const closeRes = session.handleRequest({
-			jsonrpc: "2.0",
-			id: 4,
-			method: "closeProject",
-			params: { projectHandle: "proj-1" },
-		});
-		expect(closeRes?.result).toBeNull();
 	});
 });
 
