@@ -1,5 +1,11 @@
 # fluent-content-mapper
 
+## 0.1.0-alpha.2
+
+### Patch Changes
+
+- [#13](https://github.com/umitsukidev/fluent-content-mapper/pull/13) [`7a838c3`](https://github.com/umitsukidev/fluent-content-mapper/commit/7a838c3f6371b7500d47b16a7f937d03663685e5) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Bug fixes of strongly connected component
+
 ## 0.1.0-alpha.1
 
 ### Patch Changes
