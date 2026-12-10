@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { build } from "vite";
+import { build, createServer } from "vite";
 import { describe, expect, it } from "vitest";
 
 import fluent from "./vite.js";
@@ -91,16 +91,107 @@ describe("fluent Vite plugin", () => {
 			run: () => Record<string, string>;
 		};
 		expect(mod.run()).toEqual({
-			appTitle: "Fluent Mapper Portal",
-			welcome: "Welcome, Alice!",
-			language: "Lang: ja",
+			appTitle: "\u2068Fluent Mapper\u2069 Portal",
+			welcome: "Welcome, \u2068Alice\u2069!",
+			language: "Lang: \u2068ja\u2069",
 			button: "Save",
-			itemCount: "1,500 items",
+			itemCount: "\u20681,500\u2069 items",
 			placeholder: "Enter email",
 			ariaLabel: "Email address",
 			searchValue: "Search",
 			searchPlaceholder: "Type...",
 		});
+	});
+
+	it.each([
+		{
+			name: "default",
+			config: undefined,
+			vite: undefined,
+			expected: "Hello, \u2068Alice\u2069!",
+		},
+		{ name: "tsconfig false", config: false, vite: undefined, expected: "Hello, Alice!" },
+		{
+			name: "vite false overrides tsconfig true",
+			config: true,
+			vite: false,
+			expected: "Hello, Alice!",
+		},
+		{
+			name: "vite true overrides tsconfig false",
+			config: false,
+			vite: true,
+			expected: "Hello, \u2068Alice\u2069!",
+		},
+	])("applies isolation setting: $name", async ({ config, vite, expected }) => {
+		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-vite-isolation-"));
+		const root = tmp.path;
+		await linkDependencies(root);
+		await writeFile(
+			path.join(root, "tsconfig.json"),
+			JSON.stringify({
+				contentMappers: [
+					{
+						package: "fluent-content-mapper",
+						options: { defaultLocale: "en", useIsolating: config },
+					},
+				],
+			}),
+		);
+		await writeFile(path.join(root, "messages.ftl"), "hello = Hello, { $name }!\n");
+		await writeFile(
+			path.join(root, "entry.ts"),
+			'import { hello } from "./messages.ftl"; export const run = () => hello({ name: "Alice" });',
+		);
+		await build({
+			root,
+			logLevel: "silent",
+			plugins: [fluent({ useIsolating: vite })],
+			build: {
+				outDir: "out",
+				lib: {
+					entry: path.join(root, "entry.ts"),
+					formats: ["es"],
+					fileName: () => "entry.mjs",
+				},
+				rolldownOptions: { external: ["@fluent/bundle"] },
+			},
+		});
+		const mod = (await import(pathToFileURL(path.join(root, "out/entry.mjs")).href)) as {
+			run: () => string;
+		};
+		expect(mod.run()).toBe(expected);
+	});
+
+	it("refreshes isolation from tsconfig when it changes", async () => {
+		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-vite-refresh-"));
+		const root = tmp.path;
+		const configPath = path.join(root, "tsconfig.json");
+		const config = (useIsolating: boolean) =>
+			JSON.stringify({
+				contentMappers: [{ package: "fluent-content-mapper", options: { useIsolating } }],
+			});
+		await linkDependencies(root);
+		await writeFile(configPath, config(false));
+		await writeFile(path.join(root, "messages.ftl"), "hello = Hello, { $name }!\n");
+		const server = await createServer({
+			root,
+			logLevel: "silent",
+			plugins: [fluent({ sharedTerms: [], defaultLocale: "en" })],
+			server: { middlewareMode: true },
+		});
+		try {
+			expect((await server.transformRequest("/messages.ftl"))?.code).toContain(
+				"useIsolating: false",
+			);
+			await writeFile(configPath, config(true));
+			server.watcher.emit("change", path.join(server.config.root, "tsconfig.json"));
+			expect((await server.transformRequest("/messages.ftl"))?.code).toContain(
+				"useIsolating: true",
+			);
+		} finally {
+			await server.close();
+		}
 	});
 
 	it("auto-loads sharedTerms from tsconfig.json (per-locale), tree-shakes unused terms, and runs createMessages/createAsyncMessages", async () => {
@@ -205,9 +296,9 @@ describe("fluent Vite plugin", () => {
 			run: () => Promise<{ enText: string; jaOverride: string; asyncJaText: string }>;
 		};
 		expect(await mod.run()).toEqual({
-			enText: "Example EN: Hello, Alice!",
-			jaOverride: "サンプル JA: こんにちは、太郎 さん！",
-			asyncJaText: "サンプル JA: こんにちは、花子 さん！",
+			enText: "\u2068Example EN\u2069: Hello, \u2068Alice\u2069!",
+			jaOverride: "\u2068サンプル JA\u2069: こんにちは、\u2068太郎\u2069 さん！",
+			asyncJaText: "\u2068サンプル JA\u2069: こんにちは、\u2068花子\u2069 さん！",
 		});
 	});
 
@@ -267,7 +358,7 @@ describe("fluent Vite plugin", () => {
 		const mod = (await import(pathToFileURL(path.join(root, "out/entry.mjs")).href)) as {
 			run: () => string;
 		};
-		expect(mod.run()).toBe("FM Pro Docs");
+		expect(mod.run()).toBe("\u2068\u2068FM\u2069 Pro\u2069 Docs");
 	});
 
 	it("executes mutually referencing message/term attributes and shared terms without TDZ while tree-shaking unused cycles", async () => {
@@ -401,8 +492,8 @@ describe("fluent Vite plugin", () => {
 			aLabel: "A",
 			b: "A",
 			bLabel: "B",
-			termPair: "T1 / Self",
-			sharedPair: "Shared A / Shared B",
+			termPair: "\u2068T1\u2069 / \u2068Self\u2069",
+			sharedPair: "\u2068Shared A\u2069 / \u2068Shared B\u2069",
 		});
 	});
 });

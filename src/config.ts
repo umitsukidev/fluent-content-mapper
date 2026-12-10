@@ -148,10 +148,11 @@ export function resolveSharedTermsOption(
 export interface LoadedFluentConfig {
 	sharedTerms: ResolvedSharedTermEntry[];
 	defaultLocale?: string;
+	useIsolating?: boolean;
 }
 
 /**
- * Load `contentMappers[].options` (`sharedTerms` and `defaultLocale`) for `fluent-content-mapper` from a `tsconfig.json`.
+ * Load `contentMappers[].options` (`sharedTerms`, `defaultLocale`, and `useIsolating`) for `fluent-content-mapper` from a `tsconfig.json`.
  */
 export function loadFluentConfigFromTsconfig(tsconfigPath: string): LoadedFluentConfig {
 	if (!existsSync(tsconfigPath)) {
@@ -161,7 +162,7 @@ export function loadFluentConfigFromTsconfig(tsconfigPath: string): LoadedFluent
 	const parsed = JSON.parse(stripJsonCommentsAndTrailingCommas(raw)) as {
 		contentMappers?: Array<{
 			package?: unknown;
-			options?: { sharedTerms?: unknown; defaultLocale?: unknown };
+			options?: { sharedTerms?: unknown; defaultLocale?: unknown; useIsolating?: unknown };
 		}>;
 	};
 
@@ -178,7 +179,12 @@ export function loadFluentConfigFromTsconfig(tsconfigPath: string): LoadedFluent
 				typeof rawDefaultLocale === "string" && rawDefaultLocale.length > 0
 					? rawDefaultLocale
 					: undefined;
-			return defaultLocale !== undefined ? { sharedTerms, defaultLocale } : { sharedTerms };
+			const rawUseIsolating = entry.options?.useIsolating;
+			return {
+				sharedTerms,
+				...(defaultLocale !== undefined ? { defaultLocale } : {}),
+				...(typeof rawUseIsolating === "boolean" ? { useIsolating: rawUseIsolating } : {}),
+			};
 		}
 	}
 

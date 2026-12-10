@@ -391,7 +391,7 @@ fn build_export_lines(
 fn assemble_js_module(
     runtime_import: &str,
     shared_terms_import: &str,
-    default_locale: Option<&str>,
+    scope_options: (Option<&str>, Option<bool>),
     used_shared_terms: &BTreeSet<String>,
     flags: &ImportFlags,
     body_lines: Vec<String>,
@@ -439,12 +439,19 @@ fn assemble_js_module(
         sections.push(header.join("\n"));
     }
     if flags.uses_scope {
-        let scope_init = match default_locale {
-            Some(loc) => format!(
+        let scope_init = match scope_options {
+            (locale, Some(isolating)) => format!(
+                "const _scope = /* @__PURE__ */ createFluentScope({}, {{ useIsolating: {} }});",
+                locale
+                    .map(|loc| serde_json::to_string(loc).expect("string serializes"))
+                    .unwrap_or_else(|| String::from("undefined")),
+                isolating
+            ),
+            (Some(loc), None) => format!(
                 "const _scope = /* @__PURE__ */ createFluentScope({});",
                 serde_json::to_string(loc).expect("string serializes")
             ),
-            None => String::from("const _scope = /* @__PURE__ */ createFluentScope();"),
+            (None, None) => String::from("const _scope = /* @__PURE__ */ createFluentScope();"),
         };
         sections.push(scope_init);
     }
@@ -463,6 +470,7 @@ pub fn emit_js_module(
     runtime_import: &str,
     shared_terms_import: &str,
     default_locale: Option<&str>,
+    use_isolating: Option<bool>,
 ) -> (String, Vec<String>) {
     let mut used_consts = HashSet::from([String::from("_scope")]);
     for msg in bundle.messages.values() {
@@ -504,7 +512,7 @@ pub fn emit_js_module(
     let js_code = assemble_js_module(
         runtime_import,
         shared_terms_import,
-        default_locale,
+        (default_locale, use_isolating),
         &used_shared_terms,
         &flags,
         body_lines,

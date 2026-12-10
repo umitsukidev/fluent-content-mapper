@@ -33,6 +33,7 @@ pub fn analyze_ftl(input: AnalyzeInput) -> AnalyzeOutput {
         runtime_import,
         shared_terms_import,
         input.default_locale.as_deref(),
+        input.use_isolating,
     );
 
     AnalyzeOutput {
