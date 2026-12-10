@@ -291,4 +291,222 @@ bad = { bad.label }
                 .any(|d| d.code == diag_code::CIRCULAR_REFERENCE)
         );
     }
+
+    #[wasm_bindgen_test]
+    fn condenses_mutual_message_attribute_cycle_into_single_resource() {
+        let source = "\
+a = { b.label }
+    .label = A
+b = { a.label }
+    .label = B
+c = { a } { b }
+";
+        let out = analyze_ftl(AnalyzeInput {
+            file_name: "mutual_msg.ftl".to_string(),
+            source: source.to_string(),
+            shared_terms: vec![],
+            runtime_import: None,
+            shared_terms_import: None,
+            default_locale: None,
+        });
+        assert!(
+            out.diagnostics.is_empty(),
+            "diagnostics: {:?}",
+            out.diagnostics
+        );
+        assert_eq!(out.js_code.matches("defineResource(").count(), 1);
+        assert!(
+            out.js_code
+                .contains("const _scc_a = /* @__PURE__ */ defineResource(")
+        );
+        assert!(!out.js_code.contains("_scc_a, _scc_a"));
+        assert!(
+            out.js_code
+                .contains("_scope.defineMessageFromResource(\"a\", _scc_a)")
+        );
+        assert!(
+            out.js_code
+                .contains("_scope.defineMessageFromResource(\"b\", _scc_a)")
+        );
+        assert!(
+            out.js_code
+                .contains("export const c = /* @__PURE__ */ _scope.defineMessage(\"c\", \"c = { a } { b }\", [_scc_a]);")
+        );
+    }
+
+    #[wasm_bindgen_test]
+    fn condenses_term_and_mixed_resource_cycles() {
+        let term_source = "\
+-t1 = { -t2.kind ->
+    [x] T1
+   *[other] T1-other
+}
+    .kind = x
+-t2 = { -t1.kind ->
+    [x] T2
+   *[other] T2-other
+}
+    .kind = x
+-self = { -self.kind ->
+    [x] Self
+   *[other] Self-other
+}
+    .kind = x
+out = { -t1 } { -self }
+";
+        let term_out = analyze_ftl(AnalyzeInput {
+            file_name: "mutual_terms.ftl".to_string(),
+            source: term_source.to_string(),
+            shared_terms: vec![],
+            runtime_import: None,
+            shared_terms_import: None,
+            default_locale: None,
+        });
+        assert!(
+            term_out.diagnostics.is_empty(),
+            "diagnostics: {:?}",
+            term_out.diagnostics
+        );
+        assert_eq!(term_out.js_code.matches("defineTerm(").count(), 2);
+        assert!(
+            term_out
+                .js_code
+                .contains("const _scc_t1 = /* @__PURE__ */ defineTerm(")
+        );
+        assert!(
+            term_out
+                .js_code
+                .contains("const _term_self = /* @__PURE__ */ defineTerm(")
+        );
+        assert!(!term_out.js_code.contains("[_term_self]"));
+        assert!(!term_out.js_code.contains("[_scc_t1]"));
+
+        let mixed_source = "\
+-t = { m.label }
+    .attr = x
+m = { -t.attr ->
+    [x] M
+   *[other] M-other
+}
+    .label = T
+entry = { -t } { m }
+";
+        let mixed_out = analyze_ftl(AnalyzeInput {
+            file_name: "mixed_cycle.ftl".to_string(),
+            source: mixed_source.to_string(),
+            shared_terms: vec![],
+            runtime_import: None,
+            shared_terms_import: None,
+            default_locale: None,
+        });
+        assert!(
+            mixed_out.diagnostics.is_empty(),
+            "diagnostics: {:?}",
+            mixed_out.diagnostics
+        );
+        assert_eq!(mixed_out.js_code.matches("defineResource(").count(), 1);
+        assert_eq!(mixed_out.js_code.matches("defineTerm(").count(), 0);
+        assert!(
+            mixed_out
+                .js_code
+                .contains("const _scc_t = /* @__PURE__ */ defineResource(")
+        );
+        assert!(
+            mixed_out
+                .js_code
+                .contains("_scope.defineMessageFromResource(\"m\", _scc_t)")
+        );
+        assert!(
+            mixed_out
+                .js_code
+                .contains("_scope.defineMessage(\"entry\", \"entry = { -t } { m }\", [_scc_t]);")
+        );
+    }
+
+    #[wasm_bindgen_test]
+    fn condenses_shared_term_sccs_for_common_and_per_locale_modes() {
+        let common = generate_shared_terms_js(SharedTermsJsInput {
+            shared_terms: vec![SharedTermFile {
+                path: "terms.ftl".to_string(),
+                source: "\
+-a = { -b.kind ->
+    [x] A
+   *[other] A-other
+}
+    .kind = x
+-b = { -a.kind ->
+    [x] B
+   *[other] B-other
+}
+    .kind = x
+-user = { -a } { -b }
+"
+                .to_string(),
+                locale: None,
+            }],
+            runtime_import: None,
+        });
+        assert!(
+            common.diagnostics.is_empty(),
+            "diagnostics: {:?}",
+            common.diagnostics
+        );
+        assert_eq!(common.js_code.matches("defineTerm(").count(), 2);
+        assert!(
+            common
+                .js_code
+                .contains("const _scc_a = /* @__PURE__ */ defineTerm(")
+        );
+        assert!(common.js_code.contains("export const _st_a = _scc_a;"));
+        assert!(common.js_code.contains("export const _st_b = _scc_a;"));
+        assert!(
+            common
+                .js_code
+                .contains("export const _st_user = /* @__PURE__ */ defineTerm(\"-user = { -a } { -b }\", [_scc_a]);")
+        );
+
+        let per_locale = generate_shared_terms_js(SharedTermsJsInput {
+            shared_terms: vec![
+                SharedTermFile {
+                    path: "en/terms.ftl".to_string(),
+                    source: "-a = { -b.kind ->\n    [x] A\n   *[other] A-other\n}\n    .kind = x\n-b = { -a.kind ->\n    [x] B\n   *[other] B-other\n}\n    .kind = x\n"
+                        .to_string(),
+                    locale: Some("en".to_string()),
+                },
+                SharedTermFile {
+                    path: "ja/terms.ftl".to_string(),
+                    source: "-a = { -b.kind ->\n    [x] あ\n   *[other] あ他\n}\n    .kind = x\n-b = { -a.kind ->\n    [x] い\n   *[other] い他\n}\n    .kind = x\n"
+                        .to_string(),
+                    locale: Some("ja".to_string()),
+                },
+            ],
+            runtime_import: None,
+        });
+        assert!(
+            per_locale.diagnostics.is_empty(),
+            "diagnostics: {:?}",
+            per_locale.diagnostics
+        );
+        assert_eq!(per_locale.js_code.matches("defineTerm(").count(), 2);
+        assert!(
+            per_locale
+                .js_code
+                .contains("const _loc_en_a = /* @__PURE__ */ defineTerm(")
+        );
+        assert!(
+            per_locale
+                .js_code
+                .contains("const _loc_ja_a = /* @__PURE__ */ defineTerm(")
+        );
+        assert!(
+            per_locale
+                .js_code
+                .contains("export const _st_a = /* @__PURE__ */ defineLocaleTerm({ \"en\": _loc_en_a, \"ja\": _loc_ja_a });")
+        );
+        assert!(
+            per_locale
+                .js_code
+                .contains("export const _st_b = /* @__PURE__ */ defineLocaleTerm({ \"en\": _loc_en_a, \"ja\": _loc_ja_a });")
+        );
+    }
 }

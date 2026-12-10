@@ -269,4 +269,140 @@ describe("fluent Vite plugin", () => {
 		};
 		expect(mod.run()).toBe("FM Pro Docs");
 	});
+
+	it("executes mutually referencing message/term attributes and shared terms without TDZ while tree-shaking unused cycles", async () => {
+		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-vite-scc-"));
+		const root = tmp.path;
+		await linkDependencies(root);
+		await mkdir(path.join(root, "src"), { recursive: true });
+
+		await writeFile(
+			path.join(root, "tsconfig.json"),
+			JSON.stringify({
+				contentMappers: [
+					{
+						package: "fluent-content-mapper",
+						extensions: [".ftl"],
+						options: {
+							defaultLocale: "en",
+							sharedTerms: ["./src/terms.ftl"],
+						},
+					},
+				],
+			}),
+		);
+
+		await writeFile(
+			path.join(root, "src/terms.ftl"),
+			[
+				"-shared-a = { -shared-b.kind ->",
+				"    [x] Shared A",
+				"   *[other] Shared A-other",
+				"}",
+				"    .kind = x",
+				"-shared-b = { -shared-a.kind ->",
+				"    [x] Shared B",
+				"   *[other] Shared B-other",
+				"}",
+				"    .kind = x",
+				"-unused-shared-a = { -unused-shared-b.kind ->",
+				"    [x] UNUSED_SHARED_CYCLE_A",
+				"   *[other] UNUSED_SHARED_CYCLE_A_OTHER",
+				"}",
+				"    .kind = x",
+				"-unused-shared-b = { -unused-shared-a.kind ->",
+				"    [x] UNUSED_SHARED_CYCLE_B",
+				"   *[other] UNUSED_SHARED_CYCLE_B_OTHER",
+				"}",
+				"    .kind = x",
+				"",
+			].join("\n"),
+		);
+
+		await writeFile(
+			path.join(root, "src/messages.ftl"),
+			[
+				"-t1 = { -t2.kind ->",
+				"    [x] T1",
+				"   *[other] T1-other",
+				"}",
+				"    .kind = x",
+				"-t2 = { -t1.kind ->",
+				"    [x] T2",
+				"   *[other] T2-other",
+				"}",
+				"    .kind = x",
+				"-self = { -self.kind ->",
+				"    [x] Self",
+				"   *[other] Self-other",
+				"}",
+				"    .kind = x",
+				"a = { b.label }",
+				"    .label = A",
+				"b = { a.label }",
+				"    .label = B",
+				"term-pair = { -t1 } / { -self }",
+				"shared-pair = { -shared-a } / { -shared-b }",
+				"unused-a = { unused-b.label }",
+				"    .label = UNUSED_CYCLE_A_999",
+				"unused-b = { unused-a.label }",
+				"    .label = UNUSED_CYCLE_B_999",
+				"",
+			].join("\n"),
+		);
+
+		await writeFile(
+			path.join(root, "src/entry.ts"),
+			[
+				'import { a, b, sharedPair, termPair } from "./messages.ftl";',
+				"export function run() {",
+				"  return {",
+				"    a: a(),",
+				"    aLabel: a.label(),",
+				"    b: b(),",
+				"    bLabel: b.label(),",
+				"    termPair: termPair(),",
+				"    sharedPair: sharedPair(),",
+				"  };",
+				"}",
+				"",
+			].join("\n"),
+		);
+
+		await build({
+			root,
+			logLevel: "silent",
+			plugins: [fluent({ defaultLocale: "en" })],
+			build: {
+				outDir: "out",
+				minify: false,
+				lib: {
+					entry: path.join(root, "src/entry.ts"),
+					formats: ["es"],
+					fileName: () => "entry.mjs",
+				},
+				rolldownOptions: {
+					external: ["@fluent/bundle"],
+				},
+			},
+		});
+
+		const bundleCode = await readFile(path.join(root, "out/entry.mjs"), "utf8");
+		expect(bundleCode).not.toContain("UNUSED_CYCLE_A_999");
+		expect(bundleCode).not.toContain("UNUSED_CYCLE_B_999");
+		expect(bundleCode).not.toContain("UNUSED_SHARED_CYCLE_A");
+		expect(bundleCode).not.toContain("UNUSED_SHARED_CYCLE_B");
+
+		const mod = (await import(pathToFileURL(path.join(root, "out/entry.mjs")).href)) as {
+			run: () => Record<string, string>;
+		};
+		expect(mod.run()).toEqual({
+			a: "B",
+			aLabel: "A",
+			b: "A",
+			bLabel: "B",
+			termPair: "T1 / Self",
+			sharedPair: "Shared A / Shared B",
+		});
+	});
 });
