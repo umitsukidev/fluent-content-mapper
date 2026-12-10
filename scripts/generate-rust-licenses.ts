@@ -65,7 +65,7 @@ async function main(): Promise<void> {
 			"--fail",
 			"--output-file",
 			"dist/THIRD_PARTY_LICENSES.txt",
-			"about.hbs",
+			"scripts/assets/rust-licenses.hbs",
 		],
 		{ maxBuffer: 64 * 1024 * 1024 },
 	);
