@@ -39,7 +39,7 @@
 	"scripts": {
 		"build:wasm": "wasm-pack build src/rust --target nodejs --out-dir ../generated/wasm",
 		"build": "pnpm build:wasm && tsdown",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
+		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.script.json",
 		"test": "vitest run && wasm-pack test --node src/rust",
 		"fmt": "oxfmt && cargo fmt --all",
 		"fmt:check": "oxfmt --check && cargo fmt --all --check",
