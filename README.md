@@ -314,3 +314,15 @@ The Content Mapper translates `.ftl` files into virtual TypeScript modules with 
 | `fluent-content-mapper/unplugin`                                            | Unified `unplugin` instance                                                                                |
 | `fluent-content-mapper/node`                                                | `registerFluentHooks` programmatic Node.js `registerHooks` loader                                          |
 | `fluent-content-mapper/node/register`                                       | Zero-config preload entry for `node --import fluent-content-mapper/node/register`                          |
+
+## Acknowledgements
+
+This project builds upon the foundations and insights provided by the following projects, their creators, and their contributors:
+
+- [Project Fluent](https://projectfluent.org/) — for its expressive, declarative language for human-readable text.
+- [Paraglide JS](https://paraglidejs.com/) — for inspiring the API design of this project.
+- [TypeScript](https://github.com/microsoft/TypeScript) — for introducing Content Mappers and opening up new possibilities for language integration.
+- [unplugin](https://github.com/unjs/unplugin) — for making bundler-agnostic integration possible.
+- [wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen) — for enabling seamless interoperability between Rust and JavaScript.
+
+Special thanks to the maintainers and contributors who make these projects possible.
