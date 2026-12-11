@@ -39,6 +39,10 @@
 			"types": "./dist/runtime.d.ts",
 			"import": "./dist/runtime.js"
 		},
+		"./compiler": {
+			"types": "./dist/compiler.d.ts",
+			"import": "./dist/compiler.js"
+		},
 		"./unplugin": {
 			"types": "./dist/unplugin.d.ts",
 			"import": "./dist/unplugin.js"
