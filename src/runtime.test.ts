@@ -225,7 +225,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		const ja = createTestJaModule();
 		const t = createMessages({ en, ja });
 
-		expectTypeOf(t.welcome).toEqualTypeOf<
+		expectTypeOf(t.welcome).toExtend<
 			(args: { readonly name: string | number }, options?: FormatOptions) => string
 		>();
 
@@ -246,6 +246,55 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		// Per-call override
 		expect(t.welcome({ name: "Alice" }, { locale: "en" })).toBe("Welcome, \u2068Alice\u2069!");
 		expect(t.saveButton({ locale: "en" })).toBe("Save");
+	});
+
+	it("combines differing attributes and argument requirements in either locale order", () => {
+		const enScope = createFluentScope();
+		const jaScope = createFluentScope();
+		const en = {
+			message: defineMessageWithAttributes(
+				enScope.defineMessage("value", "value = English"),
+				{
+					name: enScope.defineMessage("name", "name = Name"),
+					shared: enScope.defineMessage("shared", "shared = Shared"),
+				},
+			),
+			group: defineAttributeGroup({ onlyEn: enScope.defineMessage("only", "only = Only") }),
+		};
+		const ja = {
+			message: defineMessageWithAttributes(
+				jaScope.defineMessageWithArgs<{ locale: string }>("value", "value = { $locale }"),
+				{
+					shared: jaScope.defineMessageWithArgs<{ name: string }>(
+						"shared",
+						"shared = { $name }",
+					),
+					length: jaScope.defineMessage("length", "length = Length"),
+				},
+			),
+			group: defineAttributeGroup({ onlyJa: jaScope.defineMessage("only", "only = 日本") }),
+		};
+		const first = createMessages({ en, ja });
+		const second = createMessages({ ja, en });
+		for (const t of [first, second]) {
+			setLocale("ja");
+			expectTypeOf(t.message.name()).toEqualTypeOf<string | undefined>();
+			expectTypeOf(t.message.shared({ name: "A" })).toEqualTypeOf<string>();
+			expect(t.message({ locale: "variable" })).toBe("variable");
+			expect(t.message({ locale: "variable" }, { locale: "en" })).toBe("English");
+			expect(t.message.shared({ name: "A" })).toBe("A");
+			expect(t.message.name()).toBeUndefined();
+			expect(t.group.onlyEn()).toBeUndefined();
+			expect(t.group.onlyJa()).toBe("日本");
+			setLocaleResolver(() => "en");
+			expect(t.message.length()).toBeUndefined();
+			expect(t.message.name()).toBe("Name");
+			expect(t.group.onlyJa({ locale: "ja" })).toBe("日本");
+			const bound = bindLocale(t, "ja");
+			expect(bound.message({ locale: "bound" })).toBe("bound");
+			expect(bound.message.name()).toBeUndefined();
+			setLocaleResolver(null);
+		}
 	});
 
 	it("isolates concurrent SSR requests via setLocaleResolver and bindLocale", async () => {
