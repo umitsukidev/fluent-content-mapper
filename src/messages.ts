@@ -111,7 +111,7 @@ function wrapEntry(
 				)
 			: (options?: FormatOptions) => invoke(undefined, options);
 		const attrs = wrapAttributes(samples, resolveTarget, fallbackLocale);
-		return defineMessageWithAttributes(fn as (...args: never[]) => string, attrs);
+		return defineMessageWithAttributes(fn, attrs);
 	}
 	if (sample !== null && typeof sample === "object") {
 		return wrapAttributes(samples, resolveTarget, fallbackLocale);
