@@ -4,6 +4,7 @@ export default defineConfig({
 	entry: {
 		index: "src/runtime/index.ts",
 		runtime: "src/runtime/runtime.ts",
+		compiler: "src/compiler/core/index.ts",
 		mapper: "src/mapper/index.ts",
 		unplugin: "src/bundler/unplugin.ts",
 		vite: "src/bundler/vite.ts",

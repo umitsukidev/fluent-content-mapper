@@ -7,7 +7,7 @@ import {
 	readSharedTermFiles,
 	resolveSharedTermsOption,
 } from "#compiler/config.js";
-import { compileFtlToTs, type FtlDiagnostic, type SharedTermFile } from "#wasm/index.js";
+import { compileFtlToTs, type FtlDiagnostic, type SharedTermFile } from "#compiler/core/index.js";
 
 interface OpenProjectParams {
 	configFileName: string;

@@ -1,8 +1,6 @@
 import { realpathSync } from "node:fs";
 import path from "node:path";
 
-import { compileFtlToJs, type FtlDiagnostic, generateSharedTermsJs } from "#wasm/index.js";
-
 import {
 	loadFluentConfigFromTsconfig,
 	readSharedTermFiles,
@@ -11,6 +9,7 @@ import {
 	resolveSharedTermsOption,
 	type SharedTermsOption,
 } from "./config.js";
+import { compileFtlToJs, type FtlDiagnostic, generateSharedTermsJs } from "./core/index.js";
 
 export const VIRTUAL_SHARED_TERMS_ID = "virtual:fluent-content-mapper/shared-terms";
 

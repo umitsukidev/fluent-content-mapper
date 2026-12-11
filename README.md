@@ -283,6 +283,68 @@ The Content Mapper translates `.ftl` files into virtual TypeScript modules with 
 
 ---
 
+## Compiler API
+
+`fluent-content-mapper/compiler` directly exposes the low-level compiler API for Fluent analysis and TypeScript / JavaScript code generation. Use it when you want to use only the Content Mapper functionality without depending on this package's standard runtime, or when building custom build integrations and runtime implementations.
+
+Common use cases:
+
+- **Use only the Content Mapper with a custom runtime**:
+  Rely on the Content Mapper for type information while implementing your own runtime that conforms to the same type contract—either by overriding `runtimeImport` in `compileFtlToJs` or with your own code generation.
+- **Custom bundlers, build systems, and static analysis tools**:
+  Build integrations without `unplugin`, or create tools that inspect `.ftl` diagnostics (syntax errors, undefined references, circular references, etc.).
+- **TypeScript versions without Content Mapper support**:
+  Even on TypeScript versions earlier than 7.1, you can use `compileFtlToTs` to generate TypeScript code (type information) from `.ftl` files and share the same type contract.
+
+### Exported Functions
+
+- `compileFtlToTs(input: AnalyzeInput): CompileTsOutput` — Parses and analyzes `.ftl` source and returns `{ tsCode, mappings, diagnostics }`.
+- `compileFtlToJs(input: AnalyzeInput): CompileJsOutput` — Parses and analyzes `.ftl` source and returns `{ jsCode, diagnostics }`.
+- `generateSharedTermsJs(input: SharedTermsJsInput): SharedTermsJsOutput` — Generates the shared-terms ES module and returns `{ jsCode, diagnostics }`.
+
+```ts
+import {
+    compileFtlToJs,
+    compileFtlToTs,
+    generateSharedTermsJs,
+} from "fluent-content-mapper/compiler";
+
+const source = "welcome = Welcome, { $name }!\n";
+
+// Emit TypeScript code, source mappings, and diagnostics
+const tsResult = compileFtlToTs({
+    fileName: "messages.ftl",
+    source,
+});
+// => {
+//   tsCode: `export declare const welcome: (args: { readonly name: string | number }, options?: FormatOptions) => string; ...`,
+//   mappings: [[...], ...],
+//   diagnostics: [],
+// }
+
+// Emit a tree-shakeable ES module (with an optional custom runtime)
+const jsResult = compileFtlToJs({
+    fileName: "messages.ftl",
+    source,
+    runtimeImport: "./my-fluent-runtime",
+});
+// => {
+//   jsCode: `import { ... } from "./my-fluent-runtime"; ...`,
+//   diagnostics: [],
+// }
+
+// Emit the shared-terms ES module
+const sharedTermsResult = generateSharedTermsJs({
+    sharedTerms: [{ path: "terms.ftl", source: "-brand = Fluent Mapper\n" }],
+});
+// => {
+//   jsCode: `import { defineTerm } from "fluent-content-mapper/runtime"; ...`,
+//   diagnostics: [],
+// }
+```
+
+---
+
 ## Conventions & API Summary
 
 ### Export Naming
@@ -308,6 +370,7 @@ The Content Mapper translates `.ftl` files into virtual TypeScript modules with 
 | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `fluent-content-mapper`                                                     | `createMessages`, `createAsyncMessages`, `bindLocale`, `setLocale`, `setLocaleResolver`, `getLocale`, etc. |
 | `fluent-content-mapper/runtime`                                             | `@fluent/bundle` wrapper and runtime primitives used by compiled modules                                   |
+| `fluent-content-mapper/compiler`                                            | Low-level compiler API (`compileFtlToTs`, `compileFtlToJs`, `generateSharedTermsJs`) and types             |
 | `fluent-content-mapper/vite`                                                | Default export (`fluent`) plugin for Vite                                                                  |
 | `fluent-content-mapper/rollup` / `/rolldown`                                | Default export (`fluent`) plugins for Rollup and Rolldown                                                  |
 | `fluent-content-mapper/webpack` / `/rspack` / `/esbuild` / `/farm` / `/bun` | Default export (`fluent`) plugins for each `unplugin` target                                               |
