@@ -1,5 +1,11 @@
 # fluent-content-mapper
 
+## 0.4.2
+
+### Patch Changes
+
+- [#60](https://github.com/umitsukidev/fluent-content-mapper/pull/60) [`dd20339`](https://github.com/umitsukidev/fluent-content-mapper/commit/dd2033928b41e1461db3f64f47701068613464ac) Thanks [@umitsukidev](https://github.com/umitsukidev)! - fix: bundled `rolldown.d.ts` was too large
+
 ## 0.4.1
 
 ### Patch Changes
