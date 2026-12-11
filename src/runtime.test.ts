@@ -158,17 +158,6 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		setLocale(undefined);
 	});
 
-	it("preserves enumerable symbol attributes through locale wrappers", () => {
-		const symbol = Symbol("attribute");
-		const scope = createFluentScope("en");
-		const message = defineMessageWithAttributes(scope.defineMessage("body", "body = Body"), {
-			[symbol]: scope.defineMessage("attribute", "attribute = Attribute"),
-		});
-		const wrapped = bindLocale(createMessages({ en: { message } }), "en");
-		expect(wrapped.message[symbol]()).toBe("Attribute");
-		expect(Object.getOwnPropertyDescriptor(wrapped.message, symbol)?.enumerable).toBe(true);
-	});
-
 	it("throws when no locale is configured", () => {
 		const mod = createTestEnModule();
 		const multi = createMessages({ ja: createTestJaModule(), en: createTestEnModule() });

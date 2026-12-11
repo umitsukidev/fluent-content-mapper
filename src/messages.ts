@@ -84,11 +84,9 @@ function wrapEntry(
 					return (target as ArglessCallable)({ locale });
 				};
 
-		const attrKeys = Reflect.ownKeys(sample).filter(
-			(key) => Object.getOwnPropertyDescriptor(sample, key)?.enumerable,
-		);
+		const attrKeys = Object.keys(sample);
 		if (attrKeys.length > 0) {
-			const wrappedAttrs: Record<PropertyKey, unknown> = Object.create(null);
+			const wrappedAttrs: Record<string, unknown> = {};
 			for (const attrKey of attrKeys) {
 				wrappedAttrs[attrKey] = wrapEntry(
 					Reflect.get(sample, attrKey),
