@@ -14,6 +14,8 @@ export default defineConfig({
 		esbuild: "src/bundler/esbuild.ts",
 		farm: "src/bundler/farm.ts",
 		bun: "src/bundler/bun.ts",
+		"node/index": "src/node/index.ts",
+		"node/register": "src/node/register.ts",
 	},
 	format: "esm",
 	platform: "node",

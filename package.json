@@ -21,7 +21,9 @@
 		"dist"
 	],
 	"type": "module",
-	"sideEffects": false,
+	"sideEffects": [
+		"./dist/node/register.js"
+	],
 	"imports": {
 		"#/*": "./src/*"
 	},
@@ -69,6 +71,14 @@
 		"./bun": {
 			"types": "./dist/bun.d.ts",
 			"import": "./dist/bun.js"
+		},
+		"./node": {
+			"types": "./dist/node/index.d.ts",
+			"import": "./dist/node/index.js"
+		},
+		"./node/register": {
+			"types": "./dist/node/register.d.ts",
+			"import": "./dist/node/register.js"
 		}
 	},
 	"scripts": {
