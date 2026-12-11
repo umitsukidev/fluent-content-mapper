@@ -34,7 +34,7 @@ The single source of truth from Fluent syntax parsing to output emission.
 
 - Parses `.ftl` syntax, resolves message, term, and variable references, and extracts diagnostics such as cycles and undefined references.
 - Computes strongly connected components (SCCs) over the internal reference graph to safely group mutually referencing definitions.
-- Emits both type-checking virtual TypeScript (with UTF-16 source maps) and execution ES modules (including shared-term modules) from the exact same analysis pass.
+- Emits both type-checking virtual TypeScript (with UTF-16 source maps) and execution ES modules (including shared-term modules) from the same analysis implementation.
 
 ### Type-Checking Integration (TypeScript 7.1 Content Mapper)
 
@@ -88,7 +88,7 @@ The lightweight, environment-agnostic runtime invoked by compiled ES modules.
 2. **Zero Disk Codegen**
    No generated `.ts` or `.d.ts` files are written to disk. Type information and source maps flow in memory via the Content Mapper, and executable modules flow in memory via bundlers or the Node.js loader.
 3. **Single Analysis Core for Type and Runtime Consistency**
-   Export naming (`camelCase` conversion rules), argument type inference, and diagnostics are derived from one unified Rust/WASM analysis pass, preventing drift between TypeScript signatures and runtime behavior.
+   Export naming (`camelCase` conversion rules), argument type inference, and diagnostics are derived from the same Rust/WASM analysis implementation, preventing drift between TypeScript signatures and runtime behavior.
 4. **Tree-Shaking and Lazy Registration**
    Generated modules separate definitions by message and attribute, grouping cyclic internal dependencies as SCC-level lazy resource handles. Bundlers can eliminate unused exports, and remaining messages register only their required dependencies on first use.
 5. **Separation of Cache Ownership and Invalidation Triggers**
