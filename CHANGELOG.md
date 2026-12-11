@@ -1,5 +1,11 @@
 # fluent-content-mapper
 
+## 0.4.1
+
+### Patch Changes
+
+- [#56](https://github.com/umitsukidev/fluent-content-mapper/pull/56) [`27ebb74`](https://github.com/umitsukidev/fluent-content-mapper/commit/27ebb7484f3d1a13e0251cf38739dbba65df9500) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Expose the low-level compiler API (`compileFtlToTs`, `compileFtlToJs`, `generateSharedTermsJs`, and associated types) via the `fluent-content-mapper/compiler` entry point.
+
 ## 0.4.0
 
 ### Minor Changes
