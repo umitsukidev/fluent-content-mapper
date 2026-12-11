@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import path from "node:path";
 
 import { compileFtlToJs, type FtlDiagnostic, generateSharedTermsJs } from "#/wasm/index.js";
@@ -20,6 +21,10 @@ export interface FluentPluginOptions {
 	useIsolating?: boolean;
 }
 
+export interface FluentCompilerDeps {
+	readSharedTerms?: (entries: readonly ResolvedSharedTermEntry[]) => ReadSharedTermsResult;
+}
+
 export interface FileChangeResult {
 	isTsconfig: boolean;
 	isSharedTerm: boolean;
@@ -28,6 +33,7 @@ export interface FileChangeResult {
 export interface FluentCompiler {
 	setProjectRoot(root: string): void;
 	refreshConfig(): void;
+	invalidateSharedTerms(): void;
 	usesTsconfig(): boolean;
 	getTsconfigPath(): string;
 	getSharedTermPaths(): string[];
@@ -86,20 +92,42 @@ export function isTargetFtlId(id: string): string | null {
 	return cleanId;
 }
 
+function canonicalizePath(targetPath: string): string {
+	const resolved = path.resolve(targetPath);
+	try {
+		return realpathSync(resolved);
+	} catch {
+		try {
+			return path.join(realpathSync(path.dirname(resolved)), path.basename(resolved));
+		} catch {
+			return resolved;
+		}
+	}
+}
+
 /**
- * Create a shared Fluent compiler managing configuration, diagnostics, and compilation.
+ * Create a shared Fluent compiler managing configuration, diagnostics, shared-term caching, and compilation.
  */
-export function createFluentCompiler(options?: FluentPluginOptions): FluentCompiler {
+export function createFluentCompiler(
+	options?: FluentPluginOptions,
+	deps?: FluentCompilerDeps,
+): FluentCompiler {
+	const readSharedTerms = deps?.readSharedTerms ?? readSharedTermFiles;
 	let projectRoot = process.cwd();
 	let tsconfigPath = path.resolve(projectRoot, options?.tsconfig ?? "tsconfig.json");
 	let resolvedSharedTerms: ResolvedSharedTermEntry[] = [];
 	let resolvedDefaultLocale: string | undefined = options?.defaultLocale;
 	let resolvedUseIsolating: boolean | undefined = options?.useIsolating;
+	let cachedSharedTerms: ReadSharedTermsResult | null = null;
 
 	const usesTsconfigConfig =
 		options?.sharedTerms === undefined ||
 		options?.defaultLocale === undefined ||
 		options?.useIsolating === undefined;
+
+	function invalidateSharedTerms(): void {
+		cachedSharedTerms = null;
+	}
 
 	function refreshConfig(): void {
 		const tsConfig = loadFluentConfigFromTsconfig(tsconfigPath);
@@ -109,6 +137,7 @@ export function createFluentCompiler(options?: FluentPluginOptions): FluentCompi
 				: tsConfig.sharedTerms;
 		resolvedDefaultLocale = options?.defaultLocale ?? tsConfig.defaultLocale;
 		resolvedUseIsolating = options?.useIsolating ?? tsConfig.useIsolating;
+		invalidateSharedTerms();
 	}
 
 	refreshConfig();
@@ -120,7 +149,14 @@ export function createFluentCompiler(options?: FluentPluginOptions): FluentCompi
 	}
 
 	function getSharedTermFiles(): ReadSharedTermsResult {
-		return readSharedTermFiles(resolvedSharedTerms);
+		if (cachedSharedTerms !== null) {
+			return cachedSharedTerms;
+		}
+		const result = readSharedTerms(resolvedSharedTerms);
+		if (result.missingPaths.length === 0) {
+			cachedSharedTerms = result;
+		}
+		return result;
 	}
 
 	function getSharedTermPaths(): string[] {
@@ -147,9 +183,11 @@ export function createFluentCompiler(options?: FluentPluginOptions): FluentCompi
 	}
 
 	function classifyPath(changedPath: string): FileChangeResult {
-		const resolvedChanged = path.resolve(changedPath);
-		const isTsconfig = usesTsconfigConfig && resolvedChanged === tsconfigPath;
-		const isSharedTerm = resolvedSharedTerms.some((entry) => entry.path === resolvedChanged);
+		const resolvedChanged = canonicalizePath(changedPath);
+		const isTsconfig = usesTsconfigConfig && resolvedChanged === canonicalizePath(tsconfigPath);
+		const isSharedTerm = resolvedSharedTerms.some(
+			(entry) => canonicalizePath(entry.path) === resolvedChanged,
+		);
 		return { isTsconfig, isSharedTerm };
 	}
 
@@ -162,6 +200,8 @@ export function createFluentCompiler(options?: FluentPluginOptions): FluentCompi
 		const status = classifyPath(changedPath);
 		if (status.isTsconfig) {
 			refreshConfig();
+		} else if (status.isSharedTerm) {
+			invalidateSharedTerms();
 		}
 		return status;
 	}
@@ -205,6 +245,7 @@ export function createFluentCompiler(options?: FluentPluginOptions): FluentCompi
 	return {
 		setProjectRoot,
 		refreshConfig,
+		invalidateSharedTerms,
 		usesTsconfig: () => usesTsconfigConfig,
 		getTsconfigPath: () => tsconfigPath,
 		getSharedTermPaths,

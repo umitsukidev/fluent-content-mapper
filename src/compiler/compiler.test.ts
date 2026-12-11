@@ -2,8 +2,9 @@ import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { readSharedTermFiles } from "./config.js";
 import {
 	createFluentCompiler,
 	formatDiagnosticsError,
@@ -101,5 +102,104 @@ describe("shared Fluent compiler", () => {
 		expect(() =>
 			cleanCompiler.compileFtl(path.join(tmp.path, "bad.ftl"), "bad = { -missing }\n"),
 		).toThrow("[fluent]");
+	});
+
+	it("caches shared term reads across compilations and invalidates on file or config changes", async () => {
+		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-compiler-cache-"));
+		const root = tmp.path;
+		await mkdir(path.join(root, "src"), { recursive: true });
+		const termsPath = path.join(root, "src/terms.ftl");
+		const tsconfigPath = path.join(root, "tsconfig.json");
+
+		await writeFile(termsPath, "-brand = Brand V1\n");
+		await writeFile(
+			tsconfigPath,
+			JSON.stringify({
+				contentMappers: [
+					{
+						package: "fluent-content-mapper",
+						options: { sharedTerms: ["./src/terms.ftl"], defaultLocale: "en" },
+					},
+				],
+			}),
+		);
+
+		const readSpy = vi.fn(readSharedTermFiles);
+		const compiler = createFluentCompiler(undefined, { readSharedTerms: readSpy });
+		compiler.setProjectRoot(root);
+
+		expect(readSpy).not.toHaveBeenCalled();
+
+		expect(compiler.loadSharedTermsModule()).toContain("Brand V1");
+		expect(readSpy).toHaveBeenCalledTimes(1);
+
+		expect(compiler.compileFtl(path.join(root, "src/a.ftl"), "a = { -brand }\n")).toContain(
+			"_st_brand",
+		);
+		expect(compiler.compileFtl(path.join(root, "src/b.ftl"), "b = { -brand }\n")).toContain(
+			"_st_brand",
+		);
+		expect(readSpy).toHaveBeenCalledTimes(1);
+
+		// Unrelated path changes keep the cache intact.
+		expect(compiler.handleFileChange(path.join(root, "src/a.ftl"))).toEqual({
+			isTsconfig: false,
+			isSharedTerm: false,
+		});
+		expect(compiler.loadSharedTermsModule()).toContain("Brand V1");
+		expect(readSpy).toHaveBeenCalledTimes(1);
+
+		// Shared term change invalidates the cache.
+		await writeFile(termsPath, "-brand = Brand V2\n");
+		expect(compiler.handleFileChange(termsPath)).toEqual({
+			isTsconfig: false,
+			isSharedTerm: true,
+		});
+		expect(compiler.loadSharedTermsModule()).toContain("Brand V2");
+		expect(readSpy).toHaveBeenCalledTimes(2);
+
+		// tsconfig.json change refreshes configuration and invalidates the cache.
+		const nextTermsPath = path.join(root, "src/terms-v3.ftl");
+		await writeFile(nextTermsPath, "-brand = Brand V3\n");
+		await writeFile(
+			tsconfigPath,
+			JSON.stringify({
+				contentMappers: [
+					{
+						package: "fluent-content-mapper",
+						options: { sharedTerms: ["./src/terms-v3.ftl"], defaultLocale: "ja" },
+					},
+				],
+			}),
+		);
+		expect(compiler.handleFileChange(tsconfigPath)).toEqual({
+			isTsconfig: true,
+			isSharedTerm: false,
+		});
+		expect(compiler.loadSharedTermsModule()).toContain("Brand V3");
+		expect(readSpy).toHaveBeenCalledTimes(3);
+	});
+
+	it("does not cache missing shared term error states so newly created files recover immediately", async () => {
+		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-compiler-miss-"));
+		const missingPath = path.join(tmp.path, "terms.ftl");
+		const readSpy = vi.fn(readSharedTermFiles);
+		const compiler = createFluentCompiler(
+			{ sharedTerms: [missingPath], defaultLocale: "en" },
+			{ readSharedTerms: readSpy },
+		);
+
+		expect(() => compiler.loadSharedTermsModule()).toThrow(
+			`[fluent] Shared term file not found: ${missingPath}`,
+		);
+		expect(readSpy).toHaveBeenCalledTimes(1);
+
+		await writeFile(missingPath, "-brand = Recovered\n");
+		expect(compiler.loadSharedTermsModule()).toContain("Recovered");
+		expect(readSpy).toHaveBeenCalledTimes(2);
+
+		// Subsequent call uses the newly populated cache.
+		expect(compiler.loadSharedTermsModule()).toContain("Recovered");
+		expect(readSpy).toHaveBeenCalledTimes(2);
 	});
 });

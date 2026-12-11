@@ -2,6 +2,7 @@ import { createUnplugin, type UnpluginInstance, type UnpluginOptions } from "unp
 
 import {
 	createFluentCompiler,
+	type FluentCompiler,
 	type FluentPluginOptions,
 	isTargetFtlId,
 	VIRTUAL_SHARED_TERMS_ID,
@@ -15,26 +16,41 @@ const FTL_ID_PATTERN = /^[^\0]+\.ftl(?:\?.*)?$/;
 const VIRTUAL_SPECIFIER_PATTERN = /^virtual:fluent-content-mapper\/shared-terms$/;
 const ROLLUP_VIRTUAL_PATTERN = /^\0fluent-content-mapper:shared-terms$/;
 
-function createSideEffectFreeRollupHooks(
-	compiler: ReturnType<typeof createFluentCompiler>,
-	resolvedVirtualId: string,
-) {
+interface WatchAwareContext {
+	addWatchFile?: (id: string) => void;
+}
+
+function registerWatchTargets(
+	context: WatchAwareContext | undefined,
+	compiler: FluentCompiler,
+): void {
+	if (typeof context?.addWatchFile !== "function") {
+		return;
+	}
+	for (const target of compiler.getWatchTargets()) {
+		context.addWatchFile(target);
+	}
+}
+
+function createSideEffectFreeRollupHooks(compiler: FluentCompiler, resolvedVirtualId: string) {
 	return {
-		load(id: string) {
+		load(this: WatchAwareContext, id: string) {
 			if (id !== resolvedVirtualId) {
 				return null;
 			}
+			registerWatchTargets(this, compiler);
 			return {
 				code: compiler.loadSharedTermsModule(),
 				map: null,
 				moduleSideEffects: false,
 			};
 		},
-		transform(code: string, id: string) {
+		transform(this: WatchAwareContext, code: string, id: string) {
 			const cleanId = isTargetFtlId(id);
 			if (cleanId === null) {
 				return null;
 			}
+			registerWatchTargets(this, compiler);
 			return {
 				code: compiler.compileFtl(cleanId, code),
 				map: null,
@@ -61,6 +77,14 @@ export const unplugin: UnpluginInstance<FluentPluginOptions | undefined, false> 
 
 	return {
 		name: "fluent-content-mapper",
+		buildStart() {
+			if (meta.framework !== "esbuild") {
+				registerWatchTargets(this, compiler);
+			}
+		},
+		watchChange(id) {
+			compiler.handleFileChange(id);
+		},
 		resolveId: {
 			filter: { id: VIRTUAL_SPECIFIER_PATTERN },
 			handler(id) {
@@ -76,6 +100,7 @@ export const unplugin: UnpluginInstance<FluentPluginOptions | undefined, false> 
 				if (id !== resolvedVirtualId) {
 					return null;
 				}
+				registerWatchTargets(this, compiler);
 				return {
 					code: compiler.loadSharedTermsModule(),
 					map: null,
@@ -89,6 +114,7 @@ export const unplugin: UnpluginInstance<FluentPluginOptions | undefined, false> 
 				if (cleanId === null) {
 					return null;
 				}
+				registerWatchTargets(this, compiler);
 				return {
 					code: compiler.compileFtl(cleanId, code),
 					map: null,
