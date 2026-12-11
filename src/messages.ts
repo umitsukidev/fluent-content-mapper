@@ -202,7 +202,13 @@ export function createAsyncMessages<TLoaders extends Record<string, () => Promis
 				new Error(`Locale "${locale}" is not registered in createAsyncMessages.`),
 			);
 		}
-		const promise = loaderFn().then((mod) => bindLocale(mod, locale));
+		const promise = Promise.resolve()
+			.then(loaderFn)
+			.then((mod) => bindLocale(mod, locale))
+			.catch((error: unknown) => {
+				cache.delete(locale);
+				throw error;
+			});
 		cache.set(locale, promise);
 		return promise as Promise<Awaited<ReturnType<TLoaders[TLocale]>>>;
 	}

@@ -305,4 +305,28 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(tJa.searchBox.placeholder()).toBe("キーワード...");
 		expect(tJa.brandGreeting()).toBe("\u2068サンプル JA\u2069！");
 	});
+
+	it("retries failed concurrent loads and keeps successful locales cached", async () => {
+		let attempts = 0;
+		const failure = new Error("load failed");
+		const loader = createAsyncMessages({
+			en: () => {
+				attempts += 1;
+				if (attempts === 1) throw failure;
+				return Promise.resolve(createTestEnModule());
+			},
+		});
+		const first = loader.load("en");
+		expect(loader.load("en")).toBe(first);
+		const results = await Promise.allSettled([first, loader.load("en")]);
+		expect(results).toEqual([
+			{ status: "rejected", reason: failure },
+			{ status: "rejected", reason: failure },
+		]);
+		await loader.preload("en");
+		const loaded = await loader.load("en");
+		expect(await loader.load("en")).toBe(loaded);
+		expect(loaded.saveButton()).toBe("Save");
+		expect(attempts).toBe(2);
+	});
 });
