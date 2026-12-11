@@ -100,11 +100,11 @@ The lightweight, environment-agnostic runtime invoked by compiled ES modules.
 
 ## 4. Module Map
 
-| Area / Directory          | Responsibility                                                                                                                                            |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/rust/` & `src/wasm/` | `.ftl` parsing, reference/SCC resolution, virtual TS + source map emission, tree-shakeable JS emission, shared-terms module generation, and WASM bindings |
-| `src/mapper/`             | TypeScript 7.1 JSON-RPC Content Mapper server, project state tracking, and dynamic configuration watching                                                 |
-| `src/runtime/`            | Universal runtime (`.`, `./runtime`): `@fluent/bundle` wrapper, lazy scopes, locale resolution, multi-locale composition, and SSR helpers                 |
-| `src/compiler/`           | Configuration merging (`tsconfig.json` + explicit options), diagnostic formatting, shared compilation entry, and shared-term caching & invalidation       |
-| `src/bundler/`            | `unplugin`-based bundler integration (`vite`, `rollup`, `rolldown`, `webpack`, `rspack`, `esbuild`, `farm`, `bun`, `unplugin`) and watch integration      |
-| `src/node/`               | Node.js `registerHooks` direct execution loader (`node`, `node/register`)                                                                                 |
+| Area / Directory                   | Responsibility                                                                                                                                                                      |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/rust/` & `src/compiler/core/` | `.ftl` parsing, reference/SCC resolution, virtual TS + source map emission, tree-shakeable JS emission, shared-terms module generation, and WASM bindings (exposed as `./compiler`) |
+| `src/mapper/`                      | TypeScript 7.1 JSON-RPC Content Mapper server, project state tracking, and dynamic configuration watching                                                                           |
+| `src/runtime/`                     | Universal runtime (`.`, `./runtime`): `@fluent/bundle` wrapper, lazy scopes, locale resolution, multi-locale composition, and SSR helpers                                           |
+| `src/compiler/`                    | Configuration merging (`tsconfig.json` + explicit options), diagnostic formatting, shared compilation entry, and shared-term caching & invalidation                                 |
+| `src/bundler/`                     | `unplugin`-based bundler integration (`vite`, `rollup`, `rolldown`, `webpack`, `rspack`, `esbuild`, `farm`, `bun`, `unplugin`) and watch integration                                |
+| `src/node/`                        | Node.js `registerHooks` direct execution loader (`node`, `node/register`)                                                                                                           |
