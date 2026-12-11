@@ -13,10 +13,26 @@ use analyzer::analyze_resource;
 use codegen_js::{emit_js_module, emit_shared_terms_js};
 use codegen_ts::emit_ts_module;
 use tsify::{Ts, Tsify};
-use types::{AnalyzeInput, AnalyzeOutput, SharedTermsJsInput, SharedTermsJsOutput};
+use types::{
+    AnalyzeInput, CompileJsOutput, CompileTsOutput, SharedTermsJsInput, SharedTermsJsOutput,
+};
 use wasm_bindgen::{JsError, prelude::wasm_bindgen};
 
-pub fn analyze_ftl(input: AnalyzeInput) -> AnalyzeOutput {
+pub fn compile_ftl_to_ts(input: AnalyzeInput) -> CompileTsOutput {
+    let runtime_import = input
+        .runtime_import
+        .as_deref()
+        .unwrap_or("fluent-content-mapper/runtime");
+    let bundle = analyze_resource(&input);
+    let ts = emit_ts_module(&bundle, runtime_import);
+    CompileTsOutput {
+        ts_code: ts.ts_code,
+        mappings: ts.mappings,
+        diagnostics: bundle.diagnostics,
+    }
+}
+
+pub fn compile_ftl_to_js(input: AnalyzeInput) -> CompileJsOutput {
     let runtime_import = input
         .runtime_import
         .as_deref()
@@ -27,8 +43,7 @@ pub fn analyze_ftl(input: AnalyzeInput) -> AnalyzeOutput {
         .unwrap_or("virtual:fluent-content-mapper/shared-terms");
 
     let bundle = analyze_resource(&input);
-    let ts = emit_ts_module(&bundle, runtime_import);
-    let (js_code, referenced_shared_terms) = emit_js_module(
+    let js_code = emit_js_module(
         &bundle,
         runtime_import,
         shared_terms_import,
@@ -36,12 +51,9 @@ pub fn analyze_ftl(input: AnalyzeInput) -> AnalyzeOutput {
         input.use_isolating,
     );
 
-    AnalyzeOutput {
-        ts_code: ts.ts_code,
+    CompileJsOutput {
         js_code,
-        mappings: ts.mappings,
         diagnostics: bundle.diagnostics,
-        referenced_shared_terms,
     }
 }
 
@@ -49,10 +61,17 @@ pub fn generate_shared_terms_js(input: SharedTermsJsInput) -> SharedTermsJsOutpu
     emit_shared_terms_js(&input)
 }
 
-#[wasm_bindgen(js_name = analyzeFtl)]
-pub fn analyze_ftl_wasm(input: Ts<AnalyzeInput>) -> Result<Ts<AnalyzeOutput>, JsError> {
+#[wasm_bindgen(js_name = compileFtlToTs)]
+pub fn compile_ftl_to_ts_wasm(input: Ts<AnalyzeInput>) -> Result<Ts<CompileTsOutput>, JsError> {
     let parsed = input.to_rust()?;
-    let output = analyze_ftl(parsed);
+    let output = compile_ftl_to_ts(parsed);
+    Ok(output.into_ts()?)
+}
+
+#[wasm_bindgen(js_name = compileFtlToJs)]
+pub fn compile_ftl_to_js_wasm(input: Ts<AnalyzeInput>) -> Result<Ts<CompileJsOutput>, JsError> {
+    let parsed = input.to_rust()?;
+    let output = compile_ftl_to_js(parsed);
     Ok(output.into_ts()?)
 }
 

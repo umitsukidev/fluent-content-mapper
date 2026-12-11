@@ -1,8 +1,10 @@
 export {
-	analyzeFtl,
+	compileFtlToJs,
+	compileFtlToTs,
 	generateSharedTermsJs,
 	type AnalyzeInput,
-	type AnalyzeOutput,
+	type CompileJsOutput,
+	type CompileTsOutput,
 	type FtlDiagnostic,
 	type SharedTermFile,
 	type SharedTermsJsInput,

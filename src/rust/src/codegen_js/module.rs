@@ -471,7 +471,7 @@ pub fn emit_js_module(
     shared_terms_import: &str,
     default_locale: Option<&str>,
     use_isolating: Option<bool>,
-) -> (String, Vec<String>) {
+) -> String {
     let mut used_consts = HashSet::from([String::from("_scope")]);
     for msg in bundle.messages.values() {
         if let Some(exp) = &msg.export_name {
@@ -506,10 +506,10 @@ pub fn emit_js_module(
     );
 
     if export_lines.is_empty() {
-        return (String::from("export {};\n"), Vec::new());
+        return String::from("export {};\n");
     }
 
-    let js_code = assemble_js_module(
+    assemble_js_module(
         runtime_import,
         shared_terms_import,
         (default_locale, use_isolating),
@@ -517,7 +517,5 @@ pub fn emit_js_module(
         &flags,
         body_lines,
         export_lines,
-    );
-
-    (js_code, used_shared_terms.into_iter().collect())
+    )
 }

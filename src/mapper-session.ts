@@ -7,7 +7,7 @@ import {
 	readSharedTermFiles,
 	resolveSharedTermsOption,
 } from "./config.js";
-import { analyzeFtl, type FtlDiagnostic, type SharedTermFile } from "./wasm.js";
+import { compileFtlToTs, type FtlDiagnostic, type SharedTermFile } from "./wasm.js";
 
 interface OpenProjectParams {
 	configFileName: string;
@@ -73,7 +73,7 @@ export function createMapperSession() {
 		diagnostics: FtlDiagnostic[];
 	} {
 		const project = projects.get(params.projectHandle);
-		const output = analyzeFtl({
+		const output = compileFtlToTs({
 			fileName: params.fileName,
 			source: params.content,
 			sharedTerms: project?.sharedTermFiles ?? [],

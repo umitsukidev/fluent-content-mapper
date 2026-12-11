@@ -1,6 +1,25 @@
 use super::*;
-use types::{SharedTermFile, diag_code};
+use types::{FtlDiagnostic, SharedTermFile, diag_code};
 use wasm_bindgen_test::wasm_bindgen_test;
+
+struct TestOutput {
+    ts_code: String,
+    js_code: String,
+    mappings: Vec<[u32; 5]>,
+    diagnostics: Vec<FtlDiagnostic>,
+}
+
+fn compile_both(input: AnalyzeInput) -> TestOutput {
+    let ts = compile_ftl_to_ts(input.clone());
+    let js = compile_ftl_to_js(input);
+    assert_eq!(ts.diagnostics, js.diagnostics);
+    TestOutput {
+        ts_code: ts.ts_code,
+        js_code: js.js_code,
+        mappings: ts.mappings,
+        diagnostics: ts.diagnostics,
+    }
+}
 
 #[wasm_bindgen_test]
 fn analyzes_messages_attributes_and_types() {
@@ -18,7 +37,7 @@ search-box = Search
     .placeholder = Type...
 brand-title = { -brand } App
 ";
-    let out = analyze_ftl(AnalyzeInput {
+    let out = compile_both(AnalyzeInput {
         file_name: "messages.ftl".to_string(),
         source: source.to_string(),
         shared_terms: vec![],
@@ -70,7 +89,7 @@ brand-title = { -brand } App
 #[wasm_bindgen_test]
 fn detects_syntax_and_reference_errors_with_utf16_spans() {
     let source = "hello = こんにちは\nbad = { -missing }\ngarb@ge\n";
-    let out = analyze_ftl(AnalyzeInput {
+    let out = compile_both(AnalyzeInput {
         file_name: "err.ftl".to_string(),
         source: source.to_string(),
         shared_terms: vec![],
@@ -93,7 +112,7 @@ fn detects_syntax_and_reference_errors_with_utf16_spans() {
 
 #[wasm_bindgen_test]
 fn resolves_shared_terms_across_locales() {
-    let out = analyze_ftl(AnalyzeInput {
+    let out = compile_both(AnalyzeInput {
         file_name: "app.ftl".to_string(),
         source: "title = { -brand } Portal\n".to_string(),
         shared_terms: vec![
@@ -118,8 +137,10 @@ fn resolves_shared_terms_across_locales() {
         "diagnostics: {:?}",
         out.diagnostics
     );
-    assert_eq!(out.referenced_shared_terms, vec!["brand"]);
-    assert!(out.js_code.contains("_st_brand"));
+    assert!(
+        out.js_code
+            .contains("import { _st_brand } from \"virtual:fluent-content-mapper/shared-terms\";")
+    );
 
     let shared_js = generate_shared_terms_js(SharedTermsJsInput {
         shared_terms: vec![
@@ -149,7 +170,7 @@ title = { -brand(variant: \"Example\") }
 dynamic-title = { -brand(variant: \"Example\") } { $v }
 shared-title = { -shared-brand(kind: \"Pro\") }
 ";
-    let out = analyze_ftl(AnalyzeInput {
+    let out = compile_both(AnalyzeInput {
         file_name: "terms.ftl".to_string(),
         source: source.to_string(),
         shared_terms: vec![SharedTermFile {
@@ -190,7 +211,7 @@ fn detects_cycles_at_pattern_granularity() {
 button = { button.label }
     .label = Save
 ";
-    let valid_out = analyze_ftl(AnalyzeInput {
+    let valid_out = compile_both(AnalyzeInput {
         file_name: "button.ftl".to_string(),
         source: valid_source.to_string(),
         shared_terms: vec![],
@@ -215,7 +236,7 @@ button = { button.label }
 bad = { bad.label }
     .label = { bad }
 ";
-    let cyclic_out = analyze_ftl(AnalyzeInput {
+    let cyclic_out = compile_both(AnalyzeInput {
         file_name: "cyclic.ftl".to_string(),
         source: cyclic_source.to_string(),
         shared_terms: vec![],
@@ -241,7 +262,7 @@ b = { a.label }
     .label = B
 c = { a } { b }
 ";
-    let out = analyze_ftl(AnalyzeInput {
+    let out = compile_both(AnalyzeInput {
         file_name: "mutual_msg.ftl".to_string(),
         source: source.to_string(),
         shared_terms: vec![],
@@ -295,7 +316,7 @@ fn condenses_term_and_mixed_resource_cycles() {
     .kind = x
 out = { -t1 } { -self }
 ";
-    let term_out = analyze_ftl(AnalyzeInput {
+    let term_out = compile_both(AnalyzeInput {
         file_name: "mutual_terms.ftl".to_string(),
         source: term_source.to_string(),
         shared_terms: vec![],
@@ -333,7 +354,7 @@ m = { -t.attr ->
     .label = T
 entry = { -t } { m }
 ";
-    let mixed_out = analyze_ftl(AnalyzeInput {
+    let mixed_out = compile_both(AnalyzeInput {
         file_name: "mixed_cycle.ftl".to_string(),
         source: mixed_source.to_string(),
         shared_terms: vec![],
