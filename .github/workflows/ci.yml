@@ -21,7 +21,12 @@ jobs:
       - uses: pnpm/action-setup@v6.1.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm pack:check
-      - run: pnpm fmt:check
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
+      - parallel:
+          - name: fmt:check
+            run: pnpm fmt:check
+          - name: lint
+            run: pnpm lint
+          - name: typecheck
+            run: pnpm typecheck
+          - name: test
+            run: pnpm test
