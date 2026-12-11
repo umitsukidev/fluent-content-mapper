@@ -52,6 +52,7 @@
 		"postpack": "node scripts/check-packed-artifacts.ts"
 	},
 	"dependencies": {
+		"unplugin": "^3.7.0",
 		"vscode-jsonrpc": "^10.0.2"
 	},
 	"devDependencies": {
