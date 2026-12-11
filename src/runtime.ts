@@ -196,7 +196,7 @@ export function createFluentScope(
 		deps: readonly FluentResourceHandle[] = [],
 	): (options?: FormatOptions) => string {
 		const resource = defineResource(source, deps);
-		return function formatMessage(options?: FormatOptions): string {
+		return (options?: FormatOptions): string => {
 			return formatFromBundle(
 				getBundle(resolveLocale(options)),
 				id,
@@ -213,10 +213,7 @@ export function createFluentScope(
 		deps: readonly FluentResourceHandle[] = [],
 	): (args: TArgs, options?: FormatOptions) => string {
 		const resource = defineResource(source, deps);
-		return markWithArgs(function formatMessageWithArgs(
-			args: TArgs,
-			options?: FormatOptions,
-		): string {
+		return markWithArgs((args: TArgs, options?: FormatOptions): string => {
 			return formatFromBundle(
 				getBundle(resolveLocale(options)),
 				id,
@@ -232,7 +229,7 @@ export function createFluentScope(
 		resource: FluentResourceHandle,
 		attributeName?: string,
 	): (options?: FormatOptions) => string {
-		return function formatMessage(options?: FormatOptions): string {
+		return (options?: FormatOptions): string => {
 			return formatFromBundle(
 				getBundle(resolveLocale(options)),
 				id,
@@ -248,10 +245,7 @@ export function createFluentScope(
 		resource: FluentResourceHandle,
 		attributeName?: string,
 	): (args: TArgs, options?: FormatOptions) => string {
-		return markWithArgs(function formatMessageWithArgs(
-			args: TArgs,
-			options?: FormatOptions,
-		): string {
+		return markWithArgs((args: TArgs, options?: FormatOptions): string => {
 			return formatFromBundle(
 				getBundle(resolveLocale(options)),
 				id,
@@ -286,5 +280,15 @@ export function defineMessageWithAttributes<
 	TFn extends (...args: never[]) => string,
 	TAttrs extends Record<string, unknown>,
 >(fn: TFn, attrs: TAttrs): TFn & TAttrs {
-	return Object.assign(fn, attrs);
+	for (const key of Reflect.ownKeys(attrs)) {
+		if (Object.getOwnPropertyDescriptor(attrs, key)?.enumerable) {
+			Object.defineProperty(fn, key, {
+				value: Reflect.get(attrs, key),
+				enumerable: true,
+				writable: true,
+				configurable: true,
+			});
+		}
+	}
+	return fn as TFn & TAttrs;
 }

@@ -131,9 +131,42 @@ function createTestJaModule() {
 }
 
 describe("Fluent runtime and multi-locale helpers", () => {
+	it("copies enumerable symbol attributes and gives collisions writable configurable descriptors", () => {
+		const symbol = Symbol("attribute");
+		const hidden = Symbol("hidden");
+		const scope = createFluentScope("en");
+		const attrs = { name: scope.defineMessage("name", "name = Name"), [symbol]: "symbol" };
+		Object.defineProperty(attrs, hidden, { value: "hidden" });
+		const message = defineMessageWithAttributes(
+			scope.defineMessage("body", "body = Body"),
+			attrs,
+		);
+		expect(message()).toBe("Body");
+		expect(message.name()).toBe("Name");
+		expect(message[symbol]).toBe("symbol");
+		expect(Reflect.has(message, hidden)).toBe(false);
+		expect(Object.getOwnPropertyDescriptor(message, "name")).toEqual({
+			value: attrs.name,
+			enumerable: true,
+			writable: true,
+			configurable: true,
+		});
+	});
+
 	beforeEach(() => {
 		setLocaleResolver(null);
 		setLocale(undefined);
+	});
+
+	it("preserves enumerable symbol attributes through locale wrappers", () => {
+		const symbol = Symbol("attribute");
+		const scope = createFluentScope("en");
+		const message = defineMessageWithAttributes(scope.defineMessage("body", "body = Body"), {
+			[symbol]: scope.defineMessage("attribute", "attribute = Attribute"),
+		});
+		const wrapped = bindLocale(createMessages({ en: { message } }), "en");
+		expect(wrapped.message[symbol]()).toBe("Attribute");
+		expect(Object.getOwnPropertyDescriptor(wrapped.message, symbol)?.enumerable).toBe(true);
 	});
 
 	it("throws when no locale is configured", () => {
