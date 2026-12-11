@@ -103,6 +103,78 @@ describe("fluent Vite plugin", () => {
 		});
 	});
 
+	it("supports function property names as message attributes across locale wrappers", async () => {
+		await using tmp = await mkdtempDisposable(
+			path.join(os.tmpdir(), "fluent-vite-attributes-"),
+		);
+		const root = tmp.path;
+		await linkDependencies(root);
+		for (const locale of ["en", "ja"]) {
+			await writeFile(
+				path.join(root, `${locale}.ftl`),
+				[
+					`profile = ${locale} body { $user }`,
+					`    .name = ${locale} name { $user }`,
+					`    .length = ${locale} length`,
+					`    .prototype = ${locale} prototype`,
+					`    .call = ${locale} call`,
+					`    .bind = ${locale} bind`,
+					`    .this = ${locale} this`,
+					"",
+				].join("\n"),
+			);
+		}
+		await writeFile(
+			path.join(root, "entry.ts"),
+			[
+				'import { bindLocale, createMessages } from "fluent-content-mapper";',
+				'import * as en from "./en.ftl";',
+				'import * as ja from "./ja.ftl";',
+				"const messages = createMessages({ en, ja });",
+				'const bound = bindLocale(messages, "ja");',
+				"function read(profile, options) {",
+				"  return [profile({ user: 'Ada' }, options), profile.name({ user: 'Ada' }, options),",
+				"    profile.length(options), profile.prototype(options), profile.call(options),",
+				"    profile.bind(options), profile.this(options), Object.keys(profile).sort()];",
+				"}",
+				"export function run() {",
+				"  return [read(en.profile), read(messages.profile, { locale: 'en' }),",
+				"    read(bound.profile), read(bound.profile, { locale: 'en' })];",
+				"}",
+			].join("\n"),
+		);
+		await build({
+			root,
+			logLevel: "silent",
+			plugins: [fluent({ defaultLocale: "en", useIsolating: false })],
+			build: {
+				outDir: "out",
+				lib: {
+					entry: path.join(root, "entry.ts"),
+					formats: ["es"],
+					fileName: () => "entry.mjs",
+				},
+				rolldownOptions: { external: ["@fluent/bundle"] },
+			},
+		});
+		const mod = (await import(pathToFileURL(path.join(root, "out/entry.mjs")).href)) as {
+			run: () => unknown[];
+		};
+		function expected(locale: string): unknown[] {
+			return [
+				`${locale} body Ada`,
+				`${locale} name Ada`,
+				`${locale} length`,
+				`${locale} prototype`,
+				`${locale} call`,
+				`${locale} bind`,
+				`${locale} this`,
+				["bind", "call", "length", "name", "prototype", "this"],
+			];
+		}
+		expect(mod.run()).toEqual([expected("en"), expected("en"), expected("ja"), expected("en")]);
+	});
+
 	it.each([
 		{
 			name: "default",

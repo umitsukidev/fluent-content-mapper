@@ -1,6 +1,7 @@
 import { getExplicitLocale } from "./locale.js";
 import {
 	HAS_ARGS_SYMBOL,
+	defineMessageWithAttributes,
 	markWithArgs,
 	type FluentVariable,
 	type FormatOptions,
@@ -38,9 +39,7 @@ type ArglessCallable = (options?: FormatOptions) => string;
 type ArgsCallable = (args: Record<string, FluentVariable>, options?: FormatOptions) => string;
 
 function hasMessageArgs(fn: object): boolean {
-	return (
-		Reflect.get(fn, HAS_ARGS_SYMBOL) === true || (typeof fn === "function" && fn.length >= 2)
-	);
+	return Reflect.get(fn, HAS_ARGS_SYMBOL) === true;
 }
 
 function resolveLocaleOrThrow(
@@ -64,18 +63,19 @@ function wrapEntry(
 	if (typeof sample === "function") {
 		const takesArgs = hasMessageArgs(sample);
 		const fn = takesArgs
-			? markWithArgs(function wrappedMessageWithArgs(
-					args: Record<string, FluentVariable>,
-					options?: FormatOptions,
-				): string {
-					const locale = resolveLocaleOrThrow(options, fallbackLocale);
-					const target = resolveTarget(locale);
-					if (typeof target !== "function") {
-						throw new Error(`Expected callable Fluent message for locale "${locale}".`);
-					}
-					return (target as ArgsCallable)(args, { locale });
-				})
-			: function wrappedMessage(options?: FormatOptions): string {
+			? markWithArgs(
+					(args: Record<string, FluentVariable>, options?: FormatOptions): string => {
+						const locale = resolveLocaleOrThrow(options, fallbackLocale);
+						const target = resolveTarget(locale);
+						if (typeof target !== "function") {
+							throw new Error(
+								`Expected callable Fluent message for locale "${locale}".`,
+							);
+						}
+						return (target as ArgsCallable)(args, { locale });
+					},
+				)
+			: (options?: FormatOptions): string => {
 					const locale = resolveLocaleOrThrow(options, fallbackLocale);
 					const target = resolveTarget(locale);
 					if (typeof target !== "function") {
@@ -100,7 +100,7 @@ function wrapEntry(
 					fallbackLocale,
 				);
 			}
-			return Object.assign(fn, wrappedAttrs);
+			return defineMessageWithAttributes(fn, wrappedAttrs);
 		}
 		return fn;
 	}
