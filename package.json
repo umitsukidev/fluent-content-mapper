@@ -2,14 +2,17 @@
 	"name": "fluent-content-mapper",
 	"version": "0.3.0",
 	"private": false,
-	"description": "TypeScript 7.1 Content Mapper and Vite plugin for Project Fluent (.ftl)",
+	"description": "TypeScript 7.1 Content Mapper for Project Fluent (.ftl)",
 	"keywords": [
 		"content-mapper",
+		"declarative",
+		"developer-experience",
 		"fluent",
+		"ftl",
 		"i18n",
 		"l10n",
 		"typescript",
-		"vite"
+		"ui-text"
 	],
 	"license": "MIT",
 	"author": "umitsukidev",
@@ -21,7 +24,12 @@
 		"dist"
 	],
 	"type": "module",
-	"sideEffects": false,
+	"sideEffects": [
+		"./dist/node/register.js"
+	],
+	"imports": {
+		"#*": "./src/*"
+	},
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
@@ -31,9 +39,49 @@
 			"types": "./dist/runtime.d.ts",
 			"import": "./dist/runtime.js"
 		},
+		"./unplugin": {
+			"types": "./dist/unplugin.d.ts",
+			"import": "./dist/unplugin.js"
+		},
 		"./vite": {
 			"types": "./dist/vite.d.ts",
 			"import": "./dist/vite.js"
+		},
+		"./rollup": {
+			"types": "./dist/rollup.d.ts",
+			"import": "./dist/rollup.js"
+		},
+		"./rolldown": {
+			"types": "./dist/rolldown.d.ts",
+			"import": "./dist/rolldown.js"
+		},
+		"./webpack": {
+			"types": "./dist/webpack.d.ts",
+			"import": "./dist/webpack.js"
+		},
+		"./rspack": {
+			"types": "./dist/rspack.d.ts",
+			"import": "./dist/rspack.js"
+		},
+		"./esbuild": {
+			"types": "./dist/esbuild.d.ts",
+			"import": "./dist/esbuild.js"
+		},
+		"./farm": {
+			"types": "./dist/farm.d.ts",
+			"import": "./dist/farm.js"
+		},
+		"./bun": {
+			"types": "./dist/bun.d.ts",
+			"import": "./dist/bun.js"
+		},
+		"./node": {
+			"types": "./dist/node/index.d.ts",
+			"import": "./dist/node/index.js"
+		},
+		"./node/register": {
+			"types": "./dist/node/register.d.ts",
+			"import": "./dist/node/register.js"
 		}
 	},
 	"scripts": {
@@ -52,6 +100,7 @@
 		"postpack": "node scripts/check-packed-artifacts.ts"
 	},
 	"dependencies": {
+		"unplugin": "^3.7.0",
 		"vscode-jsonrpc": "^10.0.2"
 	},
 	"devDependencies": {
@@ -59,12 +108,13 @@
 		"@changesets/cli": "^3.1.0",
 		"@fluent/bundle": "^0.19.1",
 		"@types/node": "^26.6.11",
-		"cargo-about": "gh-release:EmbarkStudios/cargo-about@0.9.3",
+		"cargo-about": "gh-release:EmbarkStudios/cargo-about@^0.9.3",
 		"gh": "aqua:cli/cli@^2.106.1",
 		"lefthook": "^2.3.2",
 		"oxfmt": "^0.82.0",
 		"oxlint": "^1.97.0",
 		"oxlint-tsgolint": "^7.0.2009",
+		"rustup": "runtime:latest",
 		"tsdown": "^0.23.9",
 		"typescript": "^7.1.1-rc",
 		"vite": "^8.4.2",
@@ -95,7 +145,7 @@
 	"devEngines": {
 		"packageManager": {
 			"name": "pnpm",
-			"version": "12.28.0",
+			"version": "12.29.0",
 			"onFail": "download"
 		},
 		"runtime": {
@@ -104,5 +154,5 @@
 			"onFail": "download"
 		}
 	},
-	"packageManager": "pnpm@12.28.0"
+	"packageManager": "pnpm@12.29.0"
 }
