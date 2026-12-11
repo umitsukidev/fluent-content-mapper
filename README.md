@@ -3,7 +3,7 @@
 [![NPM License](https://img.shields.io/npm/l/fluent-content-mapper)](https://github.com/umitsukidev/fluent-content-mapper/blob/main/LICENSE)
 [![NPM Version (with dist tag)](https://img.shields.io/npm/v/fluent-content-mapper/latest)](https://www.npmjs.com/package/fluent-content-mapper)
 
-A **TypeScript 7.1 Content Mapper** and **Vite Plugin** for [Project Fluent](https://projectfluent.org/) that lets you import `.ftl` files directly from anywhere in your codebase with full type safety—without generating `.ts` or `.d.ts` files on disk.
+A **TypeScript 7.1 Content Mapper**, **Bundler Plugin (`unplugin`)**, and **Node.js Loader** for [Project Fluent](https://projectfluent.org/) that lets you import `.ftl` files directly from anywhere in your codebase with full type safety—without generating `.ts` or `.d.ts` files on disk.
 
 - **Zero Disk Codegen**: Uses TypeScript 7.1 Content Mappers to provide type definitions and source mappings in memory without generating `.ts` or `.d.ts` files on disk.
 - **Full Fluent Compatibility**: Delegates runtime formatting, pluralization, and number/date localization to the official `@fluent/bundle` runtime.
@@ -52,9 +52,9 @@ When running type checking from the CLI, pass `--runExternalCode`:
 tsc --noEmit --runExternalCode
 ```
 
-### 2. `vite.config.ts`
+### 2. Bundler Plugin (Vite, Rollup, Rolldown, Webpack, Rspack, esbuild, Farm, Bun)
 
-Add the Vite plugin to handle `.ftl` compilation and HMR:
+Add the plugin matching your bundler to handle `.ftl` compilation (and HMR in Vite):
 
 ```ts
 import fluent from "fluent-content-mapper/vite";
@@ -65,7 +65,37 @@ export default defineConfig({
 });
 ```
 
+For other bundlers powered by `unplugin`, import from the corresponding subpath (`fluent-content-mapper/rollup`, `/rolldown`, `/webpack`, `/rspack`, `/esbuild`, `/farm`, `/bun`, or `/unplugin`):
+
+```ts
+// Webpack / Rspack example
+import fluent from "fluent-content-mapper/webpack";
+
+export default {
+    plugins: [fluent({ defaultLocale: "en" })],
+};
+```
+
 You can also configure `options.defaultLocale` in `tsconfig.json` instead of passing it to `fluent()`. Without a `defaultLocale`, calling a message requires `setLocale()`, `setLocaleResolver()`, `bindLocale()`, or `{ locale }`.
+
+### 3. Node.js Direct Execution (No Bundler)
+
+On Node.js 22.15+ (24+ / 26+ recommended), you can import `.ftl` files directly at runtime using `node:module` `registerHooks`—no bundler step required.
+
+Preload via CLI with zero configuration (reads `tsconfig.json` automatically):
+
+```sh
+node --import fluent-content-mapper/node/register src/main.ts
+```
+
+Or register programmatically with explicit options and automatic cleanup:
+
+```ts
+import { registerFluentHooks } from "fluent-content-mapper/node";
+
+using _hooks = registerFluentHooks({ defaultLocale: "en" });
+const { welcome } = await import("./messages.ftl");
+```
 
 ---
 
@@ -171,7 +201,7 @@ const t = await loader.load("en");
 t.welcome({ name: "Alice" });
 ```
 
-Because this uses standard Vite dynamic `import()`, each locale is automatically split into its own chunk without extra configuration.
+Because this uses standard dynamic `import()`, bundlers split each locale into its own chunk automatically without extra configuration.
 
 ### SSR / Request-Scoped Locales
 
@@ -204,7 +234,7 @@ t.welcome({ name: "太郎" });
 
 ## Shared Terms
 
-If you define shared terms (such as `-brand-name`) in separate `.ftl` files and reference them across multiple message files, configure `options.sharedTerms` in `tsconfig.json`. The Vite plugin automatically reads this configuration from `tsconfig.json`, so you only need to define it in one place.
+If you define shared terms (such as `-brand-name`) in separate `.ftl` files and reference them across multiple message files, configure `options.sharedTerms` in `tsconfig.json`. Both the bundler plugins and the Node.js loader automatically read this configuration from `tsconfig.json`, so you only need to define it in one place.
 
 ### Single / Common Term Files
 
@@ -274,8 +304,13 @@ The Content Mapper translates `.ftl` files into virtual TypeScript modules with 
 
 ### Package Entry Points
 
-| Entry Point                     | Purpose                                                                                                    |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `fluent-content-mapper`         | `createMessages`, `createAsyncMessages`, `bindLocale`, `setLocale`, `setLocaleResolver`, `getLocale`, etc. |
-| `fluent-content-mapper/runtime` | `@fluent/bundle` wrapper and runtime primitives used by compiled modules                                   |
-| `fluent-content-mapper/vite`    | Default export (`fluent`) plugin for Vite                                                                  |
+| Entry Point                                                                 | Purpose                                                                                                    |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `fluent-content-mapper`                                                     | `createMessages`, `createAsyncMessages`, `bindLocale`, `setLocale`, `setLocaleResolver`, `getLocale`, etc. |
+| `fluent-content-mapper/runtime`                                             | `@fluent/bundle` wrapper and runtime primitives used by compiled modules                                   |
+| `fluent-content-mapper/vite`                                                | Default export (`fluent`) plugin for Vite                                                                  |
+| `fluent-content-mapper/rollup` / `/rolldown`                                | Default export (`fluent`) plugins for Rollup and Rolldown                                                  |
+| `fluent-content-mapper/webpack` / `/rspack` / `/esbuild` / `/farm` / `/bun` | Default export (`fluent`) plugins for each `unplugin` target                                               |
+| `fluent-content-mapper/unplugin`                                            | Unified `unplugin` instance                                                                                |
+| `fluent-content-mapper/node`                                                | `registerFluentHooks` programmatic Node.js `registerHooks` loader                                          |
+| `fluent-content-mapper/node/register`                                       | Zero-config preload entry for `node --import fluent-content-mapper/node/register`                          |
