@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { compileFtlToJs, compileFtlToTs, generateSharedTermsJs } from "./wasm.js";
+import { compileFtlToJs, compileFtlToTs, generateSharedTermsJs } from "./index.js";
 
 describe("FTL compilation (WASM)", () => {
 	it("generates TypeScript declarations, JSDoc, and ordered UTF-16 mappings", () => {

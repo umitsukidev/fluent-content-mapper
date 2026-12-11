@@ -1,7 +1,12 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
-	entry: ["src/index.ts", "src/runtime.ts", "src/vite.ts", "src/mapper.ts"],
+	entry: {
+		index: "src/runtime/index.ts",
+		runtime: "src/runtime/runtime.ts",
+		vite: "src/vite.ts",
+		mapper: "src/mapper/index.ts",
+	},
 	format: "esm",
 	platform: "node",
 	fixedExtension: false,

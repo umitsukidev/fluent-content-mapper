@@ -9,4 +9,4 @@ export {
 	type SharedTermFile,
 	type SharedTermsJsInput,
 	type SharedTermsJsOutput,
-} from "./generated/wasm/fluent_content_mapper_core.js";
+} from "../generated/wasm/fluent_content_mapper_core.js";

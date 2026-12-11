@@ -13,7 +13,7 @@ import {
 	type ResponseMessage,
 } from "vscode-jsonrpc/node";
 
-import { createMapperSession } from "./mapper-session.js";
+import { createMapperSession } from "./session.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
