@@ -132,6 +132,8 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 			"    .shared = Shared { $first }",
 			"group =",
 			"    .english = English",
+			"typed = { $count }",
+			"sparse = Sparse",
 		].join("\n");
 
 		const jaFtl = [
@@ -153,6 +155,9 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 			"    .shared = Shared { $second }",
 			"group =",
 			"    .japanese = 日本語",
+			"typed = { NUMBER($count) }",
+			"sparse = Sparse",
+			"    .extra = Extra",
 		].join("\n");
 
 		await writeFile(path.join(root, "src/locales/en/messages.ftl"), enFtl);
@@ -200,6 +205,8 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				'const shared: string = t.different.shared({ first: "one", second: "two" });',
 				"const optional: string | undefined = t.different.name();",
 				"const groupOptional: string | undefined = t.group.japanese();",
+				"const sparse: string | undefined = t.sparse.extra();",
+				"const typed: string = t.typed({ count: 1 });",
 				"",
 				"const loader = createAsyncMessages({",
 				'  en: () => import("./locales/en/messages.ftl"),',
@@ -211,7 +218,7 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				"  const exactAttr: string = loaded.different.length();",
 				"  void [exact, exactAttr];",
 				"}",
-				"void [loader, checkLoaded, mixed, shared, optional, groupOptional];",
+				"void [loader, checkLoaded, mixed, shared, optional, groupOptional, sparse, typed];",
 				"void [a, b, c, d, e, f, g, h, i, j, k, l, btn, btnLabel, lang];",
 				"",
 			].join("\n"),
@@ -240,12 +247,13 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				"const t = createMessages({ en, ja });",
 				't.different.shared({ first: "one" });',
 				"const required: string = t.group.japanese();",
+				't.typed({ count: "wrong" });',
 				"void required;",
 			].join("\n"),
 		);
 		const invalid = await runTsc(root);
 		expect(invalid.exitCode).not.toBe(0);
-		for (const line of [6, 7, 8, 9, 11, 12]) {
+		for (const line of [6, 7, 8, 9, 11, 12, 13]) {
 			expect(invalid.stdout).toContain(`invalid.ts(${line},`);
 		}
 	});
