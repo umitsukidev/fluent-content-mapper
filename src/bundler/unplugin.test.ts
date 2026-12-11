@@ -5,7 +5,7 @@ import path from "node:path";
 import type { UnpluginContext, UnpluginContextMeta } from "unplugin";
 import { describe, expect, it } from "vitest";
 
-import { VIRTUAL_SHARED_TERMS_ID } from "#/compiler/index.js";
+import { VIRTUAL_SHARED_TERMS_ID } from "#compiler/index.js";
 
 import bunPlugin from "./bun.js";
 import esbuildPlugin from "./esbuild.js";

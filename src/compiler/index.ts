@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import path from "node:path";
 
-import { compileFtlToJs, type FtlDiagnostic, generateSharedTermsJs } from "#/wasm/index.js";
+import { compileFtlToJs, type FtlDiagnostic, generateSharedTermsJs } from "#wasm/index.js";
 
 import {
 	loadFluentConfigFromTsconfig,

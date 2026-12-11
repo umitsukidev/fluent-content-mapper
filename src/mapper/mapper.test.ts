@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 
 import { describe, expect, it } from "vitest";
 
-import { stripJsonCommentsAndTrailingCommas } from "#/compiler/config.js";
+import { stripJsonCommentsAndTrailingCommas } from "#compiler/config.js";
 
 const execFileAsync = promisify(execFile);
 

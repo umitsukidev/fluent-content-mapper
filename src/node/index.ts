@@ -8,7 +8,7 @@ import {
 	type FluentPluginOptions,
 	isTargetFtlId,
 	VIRTUAL_SHARED_TERMS_ID,
-} from "#/compiler/index.js";
+} from "#compiler/index.js";
 
 export type { FluentPluginOptions };
 

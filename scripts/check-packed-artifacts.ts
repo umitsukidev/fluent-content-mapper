@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 
-const SUBPATH_IMPORT_PATTERN = /(?:from|import\s*\()\s*["']#\//;
+const SUBPATH_IMPORT_PATTERN = /(?:from|import\s*\()\s*["']#/;
 
 function readTarEntry(archive: string, entry: string): Buffer {
 	const result = spawnSync("tar", ["-xOf", archive, entry], { maxBuffer: 64 * 1024 * 1024 });
@@ -37,7 +37,7 @@ if (archive) {
 		) {
 			const text = readTarEntry(archive, entry).toString("utf8");
 			if (SUBPATH_IMPORT_PATTERN.test(text)) {
-				throw new Error(`Leaked internal subpath import "#/" in packed artifact: ${entry}`);
+				throw new Error(`Leaked internal subpath import "#" in packed artifact: ${entry}`);
 			}
 		}
 	}
