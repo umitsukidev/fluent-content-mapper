@@ -25,6 +25,7 @@ export default defineConfig({
 	clean: true,
 	deps: {
 		neverBundle: [/generated\/wasm\/fluent_content_mapper_core\.js$/],
+		dts: { neverBundle: true },
 	},
 	copy: [
 		{
