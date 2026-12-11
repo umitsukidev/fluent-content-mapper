@@ -3,7 +3,6 @@ cargo:
 
 allowBuilds:
   lefthook: true
-  wasm-pack: true
 
 update:
   changeset: true
