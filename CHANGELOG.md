@@ -1,5 +1,19 @@
 # fluent-content-mapper
 
+## 0.3.0
+
+### Minor Changes
+
+- [#41](https://github.com/umitsukidev/fluent-content-mapper/pull/41) [`998c09e`](https://github.com/umitsukidev/fluent-content-mapper/commit/998c09e1904cbd7c8202f584bb3472f45b931d61) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Support differing locale attributes and argument requirements, and validate lazy locale module structure.
+
+### Patch Changes
+
+- [#42](https://github.com/umitsukidev/fluent-content-mapper/pull/42) [`c0c72c0`](https://github.com/umitsukidev/fluent-content-mapper/commit/c0c72c04da3c33471b97dc82fa292dfb4a5f1f27) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Generate only TypeScript in the Content Mapper and only JavaScript in the Vite plugin when compiling Fluent resources.
+
+- [#37](https://github.com/umitsukidev/fluent-content-mapper/pull/37) [`5a824f0`](https://github.com/umitsukidev/fluent-content-mapper/commit/5a824f00cbcbd8e48a89258b8c6b897f8372655e) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Fix callable Fluent message attributes that share names with function properties.
+
+- [#40](https://github.com/umitsukidev/fluent-content-mapper/pull/40) [`5b19904`](https://github.com/umitsukidev/fluent-content-mapper/commit/5b199043b2dadfea18dfde1737b42f43d287d7fe) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Allow failed locale loads to be retried while caching successful loads.
+
 ## 0.2.0
 
 ### Minor Changes
