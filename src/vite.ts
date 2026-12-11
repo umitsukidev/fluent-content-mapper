@@ -9,7 +9,7 @@ import {
 	resolveSharedTermsOption,
 	type SharedTermsOption,
 } from "./config.js";
-import { analyzeFtl, type FtlDiagnostic, generateSharedTermsJs } from "./wasm.js";
+import { compileFtlToJs, type FtlDiagnostic, generateSharedTermsJs } from "./wasm.js";
 
 const VIRTUAL_SHARED_TERMS_ID = "virtual:fluent-content-mapper/shared-terms";
 const RESOLVED_VIRTUAL_SHARED_TERMS_ID = "\0fluent-content-mapper:shared-terms";
@@ -119,7 +119,7 @@ export default function fluent(options?: FluentPluginOptions): Plugin {
 			if (missingPaths.length > 0) {
 				throw new Error(`[fluent] Shared term file not found: ${missingPaths.join(", ")}`);
 			}
-			const out = analyzeFtl({
+			const out = compileFtlToJs({
 				fileName: cleanId,
 				source: code,
 				sharedTerms: files,

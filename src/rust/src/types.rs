@@ -28,7 +28,7 @@ pub struct AnalyzeInput {
     pub use_isolating: Option<bool>,
 }
 
-#[derive(Clone, Debug, Serialize, Tsify)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub struct FtlDiagnostic {
     pub message_text: String,
@@ -39,12 +39,17 @@ pub struct FtlDiagnostic {
 
 #[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
-pub struct AnalyzeOutput {
+pub struct CompileTsOutput {
     pub ts_code: String,
-    pub js_code: String,
     pub mappings: Vec<[u32; 5]>,
     pub diagnostics: Vec<FtlDiagnostic>,
-    pub referenced_shared_terms: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct CompileJsOutput {
+    pub js_code: String,
+    pub diagnostics: Vec<FtlDiagnostic>,
 }
 
 #[derive(Clone, Debug, Deserialize, Tsify)]

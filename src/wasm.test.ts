@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { analyzeFtl, generateSharedTermsJs } from "./wasm.js";
+import { compileFtlToJs, compileFtlToTs, generateSharedTermsJs } from "./wasm.js";
 
-describe("analyzeFtl (WASM)", () => {
-	it("generates TypeScript declarations, JSDoc, JS exports, and ordered UTF-16 mappings", () => {
+describe("FTL compilation (WASM)", () => {
+	it("generates TypeScript declarations, JSDoc, and ordered UTF-16 mappings", () => {
 		const source = [
 			"-brand-name = Fluent Mapper",
 			"",
@@ -27,7 +27,7 @@ describe("analyzeFtl (WASM)", () => {
 			"",
 		].join("\n");
 
-		const result = analyzeFtl({
+		const result = compileFtlToTs({
 			fileName: "messages.ftl",
 			source,
 		});
@@ -71,7 +71,7 @@ describe("analyzeFtl (WASM)", () => {
 
 	it("computes accurate UTF-16 offsets with Japanese and surrogate-pair characters", () => {
 		const source = "prefix = あ😀い\nbad = { -missing-term }\n";
-		const result = analyzeFtl({
+		const result = compileFtlToTs({
 			fileName: "unicode.ftl",
 			source,
 		});
@@ -82,20 +82,32 @@ describe("analyzeFtl (WASM)", () => {
 		expect(source.slice(diag.start, diag.start + diag.length)).toBe("missing-term");
 	});
 
+	it("returns identical diagnostics and emits both outputs for invalid FTL", () => {
+		const input = { fileName: "invalid.ftl", source: "ok = OK\nbad = { -missing }\ngarb@ge\n" };
+		const ts = compileFtlToTs(input);
+		const js = compileFtlToJs(input);
+
+		expect(ts.diagnostics).toEqual(js.diagnostics);
+		expect(ts.diagnostics.some((d) => d.code === 1001)).toBe(true);
+		expect(ts.diagnostics.some((d) => d.code === 1004)).toBe(true);
+		expect(ts.tsCode).toContain("export declare const ok");
+		expect(js.jsCode).toContain("export const ok");
+	});
+
 	it("reports syntax errors, circular references, and missing sharedTerms per locale", () => {
-		const syntaxRes = analyzeFtl({
+		const syntaxRes = compileFtlToTs({
 			fileName: "bad.ftl",
 			source: "ok = OK\ngarb@ge\n",
 		});
 		expect(syntaxRes.diagnostics.some((d) => d.code === 1001)).toBe(true);
 
-		const cycleRes = analyzeFtl({
+		const cycleRes = compileFtlToTs({
 			fileName: "cycle.ftl",
 			source: "a = { b }\nb = { a }\n",
 		});
 		expect(cycleRes.diagnostics.some((d) => d.code === 1006)).toBe(true);
 
-		const missingLocaleRes = analyzeFtl({
+		const missingLocaleRes = compileFtlToTs({
 			fileName: "app.ftl",
 			source: "title = { -brand }\n",
 			sharedTerms: [
@@ -131,7 +143,7 @@ describe("analyzeFtl (WASM)", () => {
 	});
 
 	it("isolates term parameters, allows value-to-attribute references, and emits defaultLocale", () => {
-		const res = analyzeFtl({
+		const input = {
 			fileName: "fixes.ftl",
 			defaultLocale: "ja",
 			source: [
@@ -142,15 +154,18 @@ describe("analyzeFtl (WASM)", () => {
 				"language = 言語：{ $locale }",
 				"",
 			].join("\n"),
-		});
+		};
+		const res = compileFtlToTs(input);
 
 		expect(res.diagnostics).toEqual([]);
 		expect(res.tsCode).toContain(
 			"export declare const title: (options?: FormatOptions) => string;",
 		);
 		expect(res.tsCode).not.toContain("readonly variant");
-		expect(res.jsCode).toContain('createFluentScope("ja")');
-		expect(res.jsCode).toContain("_scope.defineMessage(");
-		expect(res.jsCode).toContain("_scope.defineMessageWithArgs(");
+		const js = compileFtlToJs(input);
+		expect(js.diagnostics).toEqual(res.diagnostics);
+		expect(js.jsCode).toContain('createFluentScope("ja")');
+		expect(js.jsCode).toContain("_scope.defineMessage(");
+		expect(js.jsCode).toContain("_scope.defineMessageWithArgs(");
 	});
 });
