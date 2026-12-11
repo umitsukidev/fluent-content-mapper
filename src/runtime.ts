@@ -277,7 +277,7 @@ export function defineAttributeGroup<TAttrs extends Record<string, unknown>>(
  * Attach attribute message functions onto a callable message function.
  */
 export function defineMessageWithAttributes<
-	TFn extends (...args: never[]) => string,
+	TFn extends (...args: never[]) => string | undefined,
 	TAttrs extends Record<string, unknown>,
 >(fn: TFn, attrs: TAttrs): TFn & TAttrs {
 	for (const key of Reflect.ownKeys(attrs)) {

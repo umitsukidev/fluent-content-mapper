@@ -9,21 +9,19 @@ import {
 
 type UnionKeys<T> = T extends unknown ? keyof T : never;
 
-type ExpectedEntry<TLocales extends Record<string, object>, K extends PropertyKey> = {
-	[L in keyof TLocales]: K extends keyof TLocales[L] ? TLocales[L][K] : never;
-}[keyof TLocales];
+type EntryAt<T, K extends PropertyKey> = T extends unknown
+	? K extends keyof T
+		? T[K]
+		: never
+	: never;
+
+type IsCallable<T> = T extends (...args: never[]) => string ? true : false;
 
 type ConsistentLocale<TLocales extends Record<string, object>, L extends keyof TLocales> = {
 	[K in UnionKeys<TLocales[keyof TLocales]>]: K extends keyof TLocales[L]
-		? TLocales[L][K] extends (...args: never[]) => string
-			? TLocales[L][K]
-			: TLocales[L][K] extends Record<string, unknown>
-				? {
-						[A in UnionKeys<ExpectedEntry<TLocales, K>>]: A extends keyof TLocales[L][K]
-							? TLocales[L][K][A]
-							: never;
-					}
-				: TLocales[L][K]
+		? boolean extends IsCallable<EntryAt<TLocales[keyof TLocales], K>>
+			? never
+			: TLocales[L][K]
 		: never;
 };
 
@@ -31,8 +29,35 @@ export type ConsistentLocales<TLocales extends Record<string, object>> = {
 	[L in keyof TLocales]: ConsistentLocale<TLocales, L>;
 };
 
+type UnionToIntersection<T> = (T extends unknown ? (value: T) => void : never) extends (
+	value: infer I,
+) => void
+	? I
+	: never;
+type ArgsOf<T> = T extends (...args: infer P) => string ? ([] extends P ? never : P[0]) : never;
+type CallResult<Optional extends boolean> = Optional extends true ? string | undefined : string;
+type MappedCallable<T, Optional extends boolean> = [ArgsOf<T>] extends [never]
+	? (options?: FormatOptions) => CallResult<Optional>
+	: (args: UnionToIntersection<ArgsOf<T>>, options?: FormatOptions) => CallResult<Optional>;
+type MissingKey<T, K extends PropertyKey> = T extends unknown
+	? K extends keyof T
+		? never
+		: true
+	: never;
+type MappedAttributes<T> = {
+	readonly [A in UnionKeys<T>]: MappedCallable<
+		EntryAt<T, A>,
+		true extends MissingKey<T, A> ? true : false
+	>;
+};
+type MappedEntry<T> = [T] extends [(...args: never[]) => string]
+	? [UnionKeys<T>] extends [never]
+		? MappedCallable<T, false>
+		: MappedCallable<T, false> & MappedAttributes<T>
+	: MappedAttributes<T>;
+
 export type MappedMessages<TLocales extends Record<string, object>> = {
-	readonly [K in keyof TLocales[keyof TLocales]]: TLocales[keyof TLocales][K];
+	readonly [K in keyof TLocales[keyof TLocales]]: MappedEntry<TLocales[keyof TLocales][K]>;
 };
 
 type ArglessCallable = (options?: FormatOptions) => string;
@@ -56,74 +81,73 @@ function resolveLocaleOrThrow(
 }
 
 function wrapEntry(
-	sample: unknown,
+	samples: unknown[],
 	resolveTarget: (locale: string) => unknown,
 	fallbackLocale: () => string | undefined,
+	optional = false,
 ): unknown {
+	const sample = samples.find((entry) => entry !== undefined);
 	if (typeof sample === "function") {
-		const takesArgs = hasMessageArgs(sample);
-		const fn = takesArgs
-			? markWithArgs(
-					(args: Record<string, FluentVariable>, options?: FormatOptions): string => {
-						const locale = resolveLocaleOrThrow(options, fallbackLocale);
-						const target = resolveTarget(locale);
-						if (typeof target !== "function") {
-							throw new Error(
-								`Expected callable Fluent message for locale "${locale}".`,
-							);
-						}
-						return (target as ArgsCallable)(args, { locale });
-					},
-				)
-			: (options?: FormatOptions): string => {
-					const locale = resolveLocaleOrThrow(options, fallbackLocale);
-					const target = resolveTarget(locale);
-					if (typeof target !== "function") {
-						throw new Error(`Expected callable Fluent message for locale "${locale}".`);
-					}
-					return (target as ArglessCallable)({ locale });
-				};
-
-		const attrKeys = Object.keys(sample);
-		if (attrKeys.length > 0) {
-			const wrappedAttrs: Record<string, unknown> = {};
-			for (const attrKey of attrKeys) {
-				wrappedAttrs[attrKey] = wrapEntry(
-					Reflect.get(sample, attrKey),
-					(locale) => {
-						const parent = resolveTarget(locale);
-						return parent !== null &&
-							(typeof parent === "object" || typeof parent === "function")
-							? Reflect.get(parent, attrKey)
-							: undefined;
-					},
-					fallbackLocale,
-				);
+		const takesArgs = samples.some(
+			(entry) => typeof entry === "function" && hasMessageArgs(entry),
+		);
+		function invoke(
+			args: Record<string, FluentVariable> | undefined,
+			options?: FormatOptions,
+		): string | undefined {
+			const locale = resolveLocaleOrThrow(options, fallbackLocale);
+			const target = resolveTarget(locale);
+			if (target === undefined && optional) return undefined;
+			if (typeof target !== "function") {
+				throw new Error(`Expected callable Fluent message for locale "${locale}".`);
 			}
-			return defineMessageWithAttributes(fn, wrappedAttrs);
+			return hasMessageArgs(target)
+				? (target as ArgsCallable)(args ?? {}, { locale })
+				: (target as ArglessCallable)({ locale });
 		}
-		return fn;
+		const fn = takesArgs
+			? markWithArgs((args: Record<string, FluentVariable>, options?: FormatOptions) =>
+					invoke(args, options),
+				)
+			: (options?: FormatOptions) => invoke(undefined, options);
+		const attrs = wrapAttributes(samples, resolveTarget, fallbackLocale);
+		return defineMessageWithAttributes(fn, attrs);
 	}
-
 	if (sample !== null && typeof sample === "object") {
-		const group: Record<string, unknown> = {};
-		for (const attrKey of Object.keys(sample)) {
-			group[attrKey] = wrapEntry(
-				(sample as Record<string, unknown>)[attrKey],
-				(locale) => {
-					const parent = resolveTarget(locale);
-					return parent !== null &&
-						(typeof parent === "object" || typeof parent === "function")
-						? Reflect.get(parent, attrKey)
-						: undefined;
-				},
-				fallbackLocale,
-			);
-		}
-		return group;
+		return wrapAttributes(samples, resolveTarget, fallbackLocale);
 	}
-
 	return sample;
+}
+
+function wrapAttributes(
+	samples: unknown[],
+	resolveTarget: (locale: string) => unknown,
+	fallbackLocale: () => string | undefined,
+): Record<string, unknown> {
+	const attrs: Record<string, unknown> = {};
+	const keys = new Set(
+		samples.flatMap((sample) =>
+			sample !== null && (typeof sample === "object" || typeof sample === "function")
+				? Object.keys(sample)
+				: [],
+		),
+	);
+	for (const key of keys) {
+		function getAttribute(parent: unknown): unknown {
+			return parent !== null &&
+				(typeof parent === "object" || typeof parent === "function") &&
+				Object.prototype.propertyIsEnumerable.call(parent, key)
+				? Reflect.get(parent, key)
+				: undefined;
+		}
+		attrs[key] = wrapEntry(
+			samples.map(getAttribute),
+			(locale) => getAttribute(resolveTarget(locale)),
+			fallbackLocale,
+			true,
+		);
+	}
+	return attrs;
 }
 
 /**
@@ -134,7 +158,7 @@ export function bindLocale<TModule extends object>(mod: TModule, locale: string)
 	const record = mod as Record<string, unknown>;
 	for (const key of Object.keys(record)) {
 		result[key] = wrapEntry(
-			record[key],
+			[record[key]],
 			() => record[key],
 			() => locale,
 		);
@@ -159,7 +183,7 @@ export function createMessages<TLocales extends Record<string, object>>(
 
 	for (const key of Object.keys(sampleModule)) {
 		result[key] = wrapEntry(
-			sampleModule[key],
+			localeEntries.map(([, mod]) => mod[key]),
 			(locale) => {
 				const mod = (locales as Record<string, Record<string, unknown>>)[locale];
 				if (mod === undefined) {
@@ -181,11 +205,19 @@ export interface AsyncMessagesLoader<TLoaders extends Record<string, () => Promi
 	preload<TLocale extends keyof TLoaders & string>(locale: TLocale): Promise<void>;
 }
 
+type LoadedLocales<TLoaders extends Record<string, () => Promise<object>>> = {
+	[L in keyof TLoaders]: Awaited<ReturnType<TLoaders[L]>>;
+};
+
+type ConsistentLoaders<TLoaders extends Record<string, () => Promise<object>>> = {
+	[L in keyof TLoaders]: () => Promise<ConsistentLocales<LoadedLocales<TLoaders>>[L]>;
+};
+
 /**
  * Create a cached loader for code-split dynamic `import("./<locale>.ftl")` modules.
  */
 export function createAsyncMessages<TLoaders extends Record<string, () => Promise<object>>>(
-	loaders: TLoaders,
+	loaders: TLoaders & ConsistentLoaders<TLoaders>,
 ): AsyncMessagesLoader<TLoaders> {
 	const cache = new Map<string, Promise<object>>();
 
