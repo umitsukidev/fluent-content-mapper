@@ -54,9 +54,10 @@ tsc --noEmit --runExternalCode
 
 ### 2. Bundler Plugin (Vite, Rollup, Rolldown, Webpack, Rspack, esbuild, Farm, Bun)
 
-Add the plugin matching your bundler to handle `.ftl` compilation (and HMR in Vite):
+Add the plugin matching your bundler to handle `.ftl` compilation:
 
 ```ts
+// Vite example
 import fluent from "fluent-content-mapper/vite";
 import { defineConfig } from "vite";
 
@@ -65,16 +66,7 @@ export default defineConfig({
 });
 ```
 
-For other bundlers powered by `unplugin`, import from the corresponding subpath (`fluent-content-mapper/rollup`, `/rolldown`, `/webpack`, `/rspack`, `/esbuild`, `/farm`, `/bun`, or `/unplugin`):
-
-```ts
-// Webpack / Rspack example
-import fluent from "fluent-content-mapper/webpack";
-
-export default {
-    plugins: [fluent({ defaultLocale: "en" })],
-};
-```
+For other bundlers, import from the corresponding subpath (`fluent-content-mapper/rollup`, `/rolldown`, `/webpack`, `/rspack`, `/esbuild`, `/farm`, `/bun`, or `/unplugin`).
 
 You can also configure `options.defaultLocale` in `tsconfig.json` instead of passing it to `fluent()`. Without a `defaultLocale`, calling a message requires `setLocale()`, `setLocaleResolver()`, `bindLocale()`, or `{ locale }`.
 
@@ -366,17 +358,15 @@ const sharedTermsResult = generateSharedTermsJs({
 
 ### Package Entry Points
 
-| Entry Point                                                                 | Purpose                                                                                                    |
-| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `fluent-content-mapper`                                                     | `createMessages`, `createAsyncMessages`, `bindLocale`, `setLocale`, `setLocaleResolver`, `getLocale`, etc. |
-| `fluent-content-mapper/runtime`                                             | `@fluent/bundle` wrapper and runtime primitives used by compiled modules                                   |
-| `fluent-content-mapper/compiler`                                            | Low-level compiler API (`compileFtlToTs`, `compileFtlToJs`, `generateSharedTermsJs`) and types             |
-| `fluent-content-mapper/vite`                                                | Default export (`fluent`) plugin for Vite                                                                  |
-| `fluent-content-mapper/rollup` / `/rolldown`                                | Default export (`fluent`) plugins for Rollup and Rolldown                                                  |
-| `fluent-content-mapper/webpack` / `/rspack` / `/esbuild` / `/farm` / `/bun` | Default export (`fluent`) plugins for each `unplugin` target                                               |
-| `fluent-content-mapper/unplugin`                                            | Unified `unplugin` instance                                                                                |
-| `fluent-content-mapper/node`                                                | `registerFluentHooks` programmatic Node.js `registerHooks` loader                                          |
-| `fluent-content-mapper/node/register`                                       | Zero-config preload entry for `node --import fluent-content-mapper/node/register`                          |
+| Entry Point                                                                           | Purpose                                                                                                    |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `fluent-content-mapper`                                                               | `createMessages`, `createAsyncMessages`, `bindLocale`, `setLocale`, `setLocaleResolver`, `getLocale`, etc. |
+| `fluent-content-mapper/runtime`                                                       | `@fluent/bundle` wrapper and runtime primitives used by compiled modules                                   |
+| `fluent-content-mapper/compiler`                                                      | Low-level compiler API (`compileFtlToTs`, `compileFtlToJs`, `generateSharedTermsJs`) and types             |
+| `fluent-content-mapper/(vite\|rollup\|rolldown\|webpack\|rspack\|esbuild\|farm\|bun)` | Default export (`fluent`) plugin for each `unplugin` target                                                |
+| `fluent-content-mapper/unplugin`                                                      | Unified `unplugin` instance                                                                                |
+| `fluent-content-mapper/node`                                                          | `registerFluentHooks` programmatic Node.js `registerHooks` loader                                          |
+| `fluent-content-mapper/node/register`                                                 | Zero-config preload entry for `node --import fluent-content-mapper/node/register`                          |
 
 ## Acknowledgements
 
