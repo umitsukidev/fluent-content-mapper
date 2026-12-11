@@ -205,11 +205,19 @@ export interface AsyncMessagesLoader<TLoaders extends Record<string, () => Promi
 	preload<TLocale extends keyof TLoaders & string>(locale: TLocale): Promise<void>;
 }
 
+type LoadedLocales<TLoaders extends Record<string, () => Promise<object>>> = {
+	[L in keyof TLoaders]: Awaited<ReturnType<TLoaders[L]>>;
+};
+
+type ConsistentLoaders<TLoaders extends Record<string, () => Promise<object>>> = {
+	[L in keyof TLoaders]: () => Promise<ConsistentLocales<LoadedLocales<TLoaders>>[L]>;
+};
+
 /**
  * Create a cached loader for code-split dynamic `import("./<locale>.ftl")` modules.
  */
 export function createAsyncMessages<TLoaders extends Record<string, () => Promise<object>>>(
-	loaders: TLoaders,
+	loaders: TLoaders & ConsistentLoaders<TLoaders>,
 ): AsyncMessagesLoader<TLoaders> {
 	const cache = new Map<string, Promise<object>>();
 

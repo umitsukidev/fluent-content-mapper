@@ -127,6 +127,11 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 			"    .aria-label = Email address",
 			"search-box = Search",
 			"    .placeholder = Type...",
+			"different = English",
+			"    .name = Name",
+			"    .shared = Shared { $first }",
+			"group =",
+			"    .english = English",
 		].join("\n");
 
 		const jaFtl = [
@@ -143,6 +148,11 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 			"    .aria-label = メールアドレス",
 			"search-box = 検索",
 			"    .placeholder = キーワード...",
+			"different = { $locale }",
+			"    .length = Length",
+			"    .shared = Shared { $second }",
+			"group =",
+			"    .japanese = 日本語",
 		].join("\n");
 
 		await writeFile(path.join(root, "src/locales/en/messages.ftl"), enFtl);
@@ -186,12 +196,22 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				'const k: string = t.welcome({ name: "Alice" }, { locale: "en" });',
 				'const bound = bindLocale(t, "ja");',
 				'const l: string = bound.language({ locale: "en" });',
+				'const mixed: string = t.different({ locale: "value" });',
+				'const shared: string = t.different.shared({ first: "one", second: "two" });',
+				"const optional: string | undefined = t.different.name();",
+				"const groupOptional: string | undefined = t.group.japanese();",
 				"",
 				"const loader = createAsyncMessages({",
 				'  en: () => import("./locales/en/messages.ftl"),',
 				'  ja: () => import("./locales/ja/messages.ftl"),',
 				"});",
-				"void loader;",
+				"async function checkLoaded() {",
+				'  const loaded = await loader.load("ja");',
+				'  const exact: string = loaded.different({ locale: "value" });',
+				"  const exactAttr: string = loaded.different.length();",
+				"  void [exact, exactAttr];",
+				"}",
+				"void [loader, checkLoaded, mixed, shared, optional, groupOptional];",
 				"void [a, b, c, d, e, f, g, h, i, j, k, l, btn, btnLabel, lang];",
 				"",
 			].join("\n"),
@@ -199,6 +219,35 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 
 		const outcome = await runTsc(root);
 		expect(outcome.exitCode, `stdout:\n${outcome.stdout}\nstderr:\n${outcome.stderr}`).toBe(0);
+
+		await writeFile(path.join(root, "src/locales/ja/missing.ftl"), "other = Other\n");
+		await writeFile(
+			path.join(root, "src/locales/ja/shape.ftl"),
+			enFtl.replace("different = English", "different ="),
+		);
+		await writeFile(
+			path.join(root, "src/invalid.ts"),
+			[
+				'import { createAsyncMessages, createMessages } from "fluent-content-mapper";',
+				'import * as en from "./locales/en/messages.ftl";',
+				'import * as ja from "./locales/ja/messages.ftl";',
+				'import * as missing from "./locales/ja/missing.ftl";',
+				'import * as shape from "./locales/ja/shape.ftl";',
+				"createMessages({ en, missing });",
+				"createMessages({ en, shape });",
+				'createAsyncMessages({ en: () => import("./locales/en/messages.ftl"), missing: () => import("./locales/ja/missing.ftl") });',
+				'createAsyncMessages({ en: () => import("./locales/en/messages.ftl"), shape: () => import("./locales/ja/shape.ftl") });',
+				"const t = createMessages({ en, ja });",
+				't.different.shared({ first: "one" });',
+				"const required: string = t.group.japanese();",
+				"void required;",
+			].join("\n"),
+		);
+		const invalid = await runTsc(root);
+		expect(invalid.exitCode).not.toBe(0);
+		for (const line of [6, 7, 8, 9, 11, 12]) {
+			expect(invalid.stdout).toContain(`invalid.ts(${line},`);
+		}
 	});
 
 	it("reports TypeScript errors on invalid argument types", async () => {
