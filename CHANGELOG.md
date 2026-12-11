@@ -1,5 +1,15 @@
 # fluent-content-mapper
 
+## 0.4.0
+
+### Minor Changes
+
+- [#48](https://github.com/umitsukidev/fluent-content-mapper/pull/48) [`19d7457`](https://github.com/umitsukidev/fluent-content-mapper/commit/19d7457a7569f2953c095bce22024a58ec676292) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Support non-Vite environments via `unplugin` (`rollup`, `rolldown`, `webpack`, `rspack`, `esbuild`, `farm`, `bun`, and `unplugin` subpaths) and direct Node.js execution (`fluent-content-mapper/node` and `fluent-content-mapper/node/register` using `node:module` `registerHooks`).
+
+### Patch Changes
+
+- [#48](https://github.com/umitsukidev/fluent-content-mapper/pull/48) [`19d7457`](https://github.com/umitsukidev/fluent-content-mapper/commit/19d7457a7569f2953c095bce22024a58ec676292) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Cache shared term file reads across `.ftl` compilations and invalidate the cache when shared term files or `tsconfig.json` change in both dev and build watch modes.
+
 ## 0.3.0
 
 ### Minor Changes
