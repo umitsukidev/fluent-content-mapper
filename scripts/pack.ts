@@ -1,23 +1,22 @@
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { cp, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
-export async function pack(directory: string) {
+export function pack(directory: string) {
 	const pnpm = process.env.npm_execpath;
 	if (!pnpm) throw new Error("Run this package check with pnpm.");
 	const archive = path.join(directory, "package.tgz");
-	const { stdout, stderr } = await promisify(execFile)(pnpm, ["pack", "--out", archive], {
+	// Wait for the writer before processing an interrupt so it cannot recreate a disposed directory.
+	execFileSync(pnpm, ["pack", "--out", archive], {
 		env: { ...process.env, FLUENT_CONTENT_MAPPER_PACK_ARCHIVE: archive },
-		maxBuffer: 64 * 1024 * 1024,
+		stdio: "inherit",
 	});
-	process.stdout.write(stdout);
-	process.stderr.write(stderr);
 	return archive;
 }
 
 export async function prepareConsumer(root: string) {
-	const archive = process.env.FLUENT_CONTENT_MAPPER_CI_ARCHIVE ?? (await pack(root));
+	const archive = process.env.FLUENT_CONTENT_MAPPER_CI_ARCHIVE ?? pack(root);
 	const destination = path.join(root, "node_modules/fluent-content-mapper");
 	await mkdir(destination, { recursive: true });
 	await promisify(execFile)("tar", ["-xf", archive, "-C", destination, "--strip-components=1"]);
