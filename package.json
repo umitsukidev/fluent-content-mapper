@@ -102,7 +102,7 @@
 		"prepack": "pnpm build && pnpm generate:licenses:rust",
 		"pack:check": "node scripts/check-package.ts",
 		"postpack": "node scripts/check-packed-artifacts.ts",
-		"test:e2e": "node scripts/consumer.ts test:e2e"
+		"test:e2e": "vitest run --config vitest.config.e2e.ts"
 	},
 	"dependencies": {
 		"unplugin": "^3.7.0",

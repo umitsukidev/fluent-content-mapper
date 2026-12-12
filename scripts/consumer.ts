@@ -36,7 +36,7 @@ async function typecheck(root: string) {
 	await run("tsc", ["-b", "--runExternalCode", "--noEmit", ...projects], process.env);
 }
 
-const [, , task, ...targets] = process.argv;
+const task = process.argv[2];
 const shared = process.env.FLUENT_CONTENT_MAPPER_E2E_ROOT;
 await using temporary = shared ? undefined : await createConsumer();
 const root = shared ?? temporary?.path;
@@ -51,12 +51,6 @@ switch (task) {
 	}
 	case "typecheck":
 		await typecheck(root);
-		break;
-	case "test:e2e":
-		await run("vitest", ["run", "--config", "e2e/vitest.config.ts"], {
-			...env,
-			FLUENT_CONTENT_MAPPER_E2E_TARGETS: targets.join(","),
-		});
 		break;
 	default:
 		throw new Error("Unknown consumer task " + task);

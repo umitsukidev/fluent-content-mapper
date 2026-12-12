@@ -78,40 +78,45 @@ async function writePage(root: string, target: Bundler) {
 		`<!doctype html><html><body><output></output><script type="module" src="./${script}"></script></body></html>`,
 	);
 }
-export const observe = defineBrowserCommand(async ({ context }, target: Bundler, index: number) => {
-	const scenario = scenarios[index];
-	const browser = context.browser();
-	if (!browser || !scenario) throw new Error("Missing Chromium or unknown scenario");
-	await using tmp = await fixture(scenario.fixture);
-	if (!serveOutput(target)) await writePage(tmp.path, target);
-	await using watcher = watch(tmp.path, target, true);
-	await using server = await serve(tmp.path, target, watcher);
-	await using isolated = await browser.newContext();
-	const page = await isolated.newPage();
-	const errors: string[] = [];
-	page.on("pageerror", (error) => errors.push(error.message));
-	page.on("console", (message) => {
-		if (message.type() === "error") errors.push(message.text());
-	});
-	await page.goto(server.url);
-	const output = page.locator("output:visible");
-	async function read(expected: string) {
-		try {
-			await page
-				.getByText(expected, { exact: true })
-				.waitFor({ state: "visible", timeout: 6500 });
-			return await output.innerText({ timeout: 1000 });
-		} catch {
-			watcher.check();
-			throw new Error(
-				`Expected ${expected}, rendered ${await page.locator("body").innerText({ timeout: 1000 })}\n${errors.join("\n")}\n${watcher.log}`,
-			);
+export const observe = defineBrowserCommand(
+	async ({ context, project }, target: Bundler, index: number) => {
+		const scenario = scenarios[index];
+		const browser = context.browser();
+		if (!browser || !scenario) throw new Error("Missing Chromium or unknown scenario");
+		await using tmp = await fixture(
+			project.getProvidedContext().consumerRoot,
+			scenario.fixture,
+		);
+		if (!serveOutput(target)) await writePage(tmp.path, target);
+		await using watcher = watch(tmp.path, target, true);
+		await using server = await serve(tmp.path, target, watcher);
+		await using isolated = await browser.newContext();
+		const page = await isolated.newPage();
+		const errors: string[] = [];
+		page.on("pageerror", (error) => errors.push(error.message));
+		page.on("console", (message) => {
+			if (message.type() === "error") errors.push(message.text());
+		});
+		await page.goto(server.url);
+		const output = page.locator("output:visible");
+		async function read(expected: string) {
+			try {
+				await page
+					.getByText(expected, { exact: true })
+					.waitFor({ state: "visible", timeout: 6500 });
+				return await output.innerText({ timeout: 1000 });
+			} catch {
+				watcher.check();
+				throw new Error(
+					`Expected ${expected}, rendered ${await page.locator("body").innerText({ timeout: 1000 })}\n${errors.join("\n")}\n${watcher.log}`,
+				);
+			}
 		}
-	}
-	const values = [await read(scenario.initial)];
-	for (const { edit, expected } of scenario.changes) {
-		await applyEdit(tmp.path, edit);
-		values.push(await read(expected));
-	}
-	return values;
-});
+		const values = [await read(scenario.initial)];
+		for (const { edit, expected } of scenario.changes) {
+			await applyEdit(tmp.path, edit);
+			values.push(await read(expected));
+		}
+		return values;
+	},
+);

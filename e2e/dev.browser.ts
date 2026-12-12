@@ -1,4 +1,4 @@
-import { it, describe, inject, expect } from "vitest";
+import { it, describe, expect } from "vitest";
 import { commands } from "vitest/browser";
 
 import { scenarios } from "./changes.ts";
@@ -8,8 +8,7 @@ declare module "vitest/browser" {
 		observe(target: Bundler, index: number): Promise<string[]>;
 	}
 }
-for (const target of inject("targets")) {
-	if (target === "node") continue;
+export function devSuite(target: Bundler) {
 	describe(target, () => {
 		for (const [index, scenario] of scenarios.entries()) {
 			it("dev: " + scenario.name, async () => {
