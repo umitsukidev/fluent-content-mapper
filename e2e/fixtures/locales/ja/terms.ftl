@@ -1,0 +1,2 @@
+-brand = サンプル JA
+-unused-term = UNUSED_SHARED_TERM_JA

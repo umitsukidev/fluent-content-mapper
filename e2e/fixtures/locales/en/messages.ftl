@@ -1,0 +1,1 @@
+greeting = { -brand }: Hello, { $name }!

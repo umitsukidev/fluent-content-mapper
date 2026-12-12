@@ -1,0 +1,17 @@
+-brand = Fluent Mapper
+app-title = { -brand } Portal
+welcome = Welcome, { $name }!
+language = Lang: { $locale }
+button = { button.label }
+    .label = Save
+item-count = { NUMBER($count) } items
+login-input =
+    .placeholder = Enter email
+    .aria-label = Email address
+search-box = Search
+    .placeholder = Type...
+unused-message = UNUSED_MESSAGE_SENTINEL_12345
+published = Published { DATETIME($date, year: "numeric") }
+-unused = UNUSED_TERM
+unused-field =
+    .label = UNUSED_ATTRIBUTE
