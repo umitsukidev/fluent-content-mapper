@@ -11,7 +11,7 @@ function readTarEntry(archive: string, entry: string): Buffer {
 	return result.stdout;
 }
 
-const archive = process.env.FCM_PACK_ARCHIVE;
+const archive = process.env.FLUENT_CONTENT_MAPPER_PACK_ARCHIVE;
 if (archive) {
 	for (const entry of [
 		"package/dist/generated/wasm/fluent_content_mapper_core_bg.wasm",

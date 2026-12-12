@@ -19,6 +19,8 @@ pre-commit:
 pre-push:
   parallel: true
   commands:
+    typecheck:
+      run: pnpm typecheck
     format:
       run: pnpm exec oxfmt --check --no-error-on-unmatched-pattern {push_files}
     lint:

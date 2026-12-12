@@ -1,0 +1,2 @@
+-brand = Example EN
+-unused-term = UNUSED_SHARED_TERM_EN
