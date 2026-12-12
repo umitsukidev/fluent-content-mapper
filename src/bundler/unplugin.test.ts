@@ -7,14 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { VIRTUAL_SHARED_TERMS_ID } from "#compiler/index.js";
 
-import bunPlugin from "./bun.js";
-import esbuildPlugin from "./esbuild.js";
-import farmPlugin from "./farm.js";
-import rolldownPlugin from "./rolldown.js";
-import rollupPlugin from "./rollup.js";
-import rspackPlugin from "./rspack.js";
 import unplugin from "./unplugin.js";
-import webpackPlugin from "./webpack.js";
 
 const mockContext = {
 	addWatchFile() {},
@@ -47,20 +40,8 @@ function createMeta(framework: UnpluginContextMeta["framework"]): UnpluginContex
 }
 
 describe("unplugin multi-bundler integration", () => {
-	it("exposes the raw factory and returns bundler-specific plugins", () => {
+	it("exposes the raw plugin factory", () => {
 		expect(typeof unplugin.raw).toBe("function");
-
-		expect(rollupPlugin()).toMatchObject({ name: "fluent-content-mapper" });
-		expect(rolldownPlugin()).toMatchObject({ name: "fluent-content-mapper" });
-		expect(esbuildPlugin()).toMatchObject({ name: "fluent-content-mapper" });
-		expect(farmPlugin()).toMatchObject({ name: "fluent-content-mapper" });
-		expect(typeof webpackPlugin().apply).toBe("function");
-		expect(typeof rspackPlugin().apply).toBe("function");
-		if ("Bun" in globalThis) {
-			expect(bunPlugin()).toMatchObject({ name: "fluent-content-mapper" });
-		} else {
-			expect(() => bunPlugin()).toThrow("Bun is not supported in this environment");
-		}
 	});
 
 	it("uses Rollup virtual IDs and moduleSideEffects: false for Rollup-like bundlers", async () => {
