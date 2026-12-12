@@ -1,0 +1,2 @@
+-short = FM
+-brand = { -short } Pro

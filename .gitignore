@@ -12,3 +12,5 @@ dist
 # Added by cargo
 
 /target
+/.e2e-*
+/.vitest

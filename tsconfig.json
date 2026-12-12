@@ -3,6 +3,8 @@
 	"include": [
 		"src/**/*.ts",
 		"scripts/**/*.ts",
+		"e2e/*.ts",
+		"e2e/adapters/**/*.ts",
 		"tsdown.config.ts",
 		"oxfmt.config.ts",
 		"oxlint.config.ts"

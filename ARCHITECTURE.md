@@ -108,3 +108,36 @@ The lightweight, environment-agnostic runtime invoked by compiled ES modules.
 | `src/compiler/`                    | Configuration merging (`tsconfig.json` + explicit options), diagnostic formatting, shared compilation entry, and shared-term caching & invalidation                                 |
 | `src/bundler/`                     | `unplugin`-based bundler integration (`vite`, `rollup`, `rolldown`, `webpack`, `rspack`, `esbuild`, `farm`, `bun`, `unplugin`) and watch integration                                |
 | `src/node/`                        | Node.js `registerHooks` direct execution loader (`node`, `node/register`)                                                                                                           |
+
+---
+
+## 5. Shared End-to-End Testing Architecture
+
+### 5.1. Purpose and Scope
+
+Type checking verifies that application code uses Fluent resources in accordance with the types provided by the Content Mapper. The shared end-to-end suite runs the same application in each supported environment and checks that users see the expected translations.
+
+The suite uses the package as distributed to users. It exercises the same module resolution path as a consumer application, from loading public entry points to resolving the runtime imported by generated modules.
+
+### 5.2. Responsibilities of the Shared Suite and Adapters
+
+```mermaid
+flowchart LR
+    Fixture["Shared fixture"] --> Suite["Shared test suite"]
+    Suite -->|Actions| Bundler["Bundler adapters"]
+    Suite -->|Actions| Node["Node.js direct execution adapter"]
+    Bundler -->|Runtime results, build artifacts, rendered output| Suite
+    Node -->|Runtime results| Suite
+```
+
+- **Fixtures** provide the application code, Fluent resources, and configuration shared across environments. Each test runs independently, unaffected by changes or cached state from other tests.
+- **The shared suite** defines user actions and expected outcomes. It evaluates observations from each environment against the same criteria.
+- **Adapters** translate those actions into calls to each environment's APIs and return observations to the suite. They encapsulate environment-specific behavior and leave expectations to the shared suite.
+
+### 5.3. Compatibility Guarantees
+
+- **Consistent runtime behavior** — Given the same inputs and configuration, every supported bundler and direct execution in Node.js produce the same translations.
+- **Tree-shaking and lazy loading** — Each bundler can eliminate unused definitions from its output. Resources for lazy-loaded locales stay out of the initial bundle and load on demand.
+- **Updates during development** — Changes to Fluent resources or configuration invalidate affected caches and propagate to dependent modules. Watch builds update their output and development servers refresh the rendered content without requiring a restart or manual reload.
+
+Every newly supported environment runs the existing shared suite. Each new shared feature adds coverage to that suite so that the same guarantees hold across all applicable environments.

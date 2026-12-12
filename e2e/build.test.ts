@@ -1,0 +1,96 @@
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+
+import { describe, it, expect, inject } from "vitest";
+
+import { build, execute, fixture, configure } from "./consumer.ts";
+
+function profile(locale: string) {
+	return [
+		`${locale} body Ada`,
+		`${locale} name Ada`,
+		`${locale} length`,
+		`${locale} prototype`,
+		`${locale} call`,
+		`${locale} bind`,
+		`${locale} this`,
+		["bind", "call", "length", "name", "prototype", "this"],
+	];
+}
+const cases = [
+	{
+		name: "basic",
+		expected: {
+			appTitle: "\u2068Fluent Mapper\u2069 Portal",
+			welcome: "Welcome, \u2068Alice\u2069!",
+			language: "Lang: \u2068ja\u2069",
+			button: "Save",
+			itemCount: "\u20681,500\u2069 items",
+			published: "Published \u20682020\u2069",
+			placeholder: "Enter email",
+			ariaLabel: "Email address",
+			searchValue: "Search",
+			searchPlaceholder: "Type...",
+		},
+	},
+	{ name: "attributes", expected: [profile("en"), profile("en"), profile("ja"), profile("en")] },
+	{
+		name: "cycles",
+		expected: {
+			a: "B",
+			aLabel: "A",
+			b: "A",
+			bLabel: "B",
+			termPair: "\u2068T1\u2069 / \u2068Self\u2069",
+			sharedPair: "\u2068Shared A\u2069 / \u2068Shared B\u2069",
+		},
+	},
+	{ name: "shared", expected: "\u2068\u2068FM\u2069 Pro\u2069 Docs" },
+	{
+		name: "locales",
+		expected: [
+			"\u2068Example EN\u2069: Hello, \u2068Alice\u2069!",
+			"\u2068サンプル JA\u2069: こんにちは、\u2068太郎\u2069 さん！",
+			"\u2068サンプル JA\u2069: こんにちは、\u2068花子\u2069 さん！",
+		],
+	},
+	{ name: "lazy", expected: ["Hello", "Bonjour LAZY_LOCALE_SENTINEL"] },
+];
+describe.each(inject("targets"))("%s", (target) => {
+	it.each(cases)("runs $name", async ({ name, expected }) => {
+		await using tmp = await fixture(name);
+		if (target !== "node") await build(tmp.path, target);
+		const { result, initial, files } = await execute(tmp.path, target);
+		expect(result).toEqual(expected);
+		if (target === "node") return;
+		const output = path.join(tmp.path, "out");
+		const scripts = (await readdir(output, { recursive: true })).filter((file) =>
+			/\.[cm]?js$/.test(file),
+		);
+		const lazyChunks = [];
+		for (const file of scripts) {
+			const absolute = path.join(output, file);
+			const source = await readFile(absolute, "utf8");
+			expect(source.includes("UNUSED_"), file).toBe(false);
+			if (source.includes("LAZY_LOCALE_SENTINEL")) {
+				expect(initial).not.toContain(absolute);
+				lazyChunks.push(absolute);
+			}
+		}
+		if (name === "lazy") expect(lazyChunks.some((chunk) => files.includes(chunk))).toBe(true);
+	});
+	it.each([
+		{ config: undefined, override: undefined, expected: "Hello, \u2068Alice\u2069!" },
+		{ config: false, override: undefined, expected: "Hello, Alice!" },
+		{ config: true, override: false, expected: "Hello, Alice!" },
+		{ config: false, override: true, expected: "Hello, \u2068Alice\u2069!" },
+	])(
+		"applies isolation config=$config override=$override",
+		async ({ config, override, expected }) => {
+			await using tmp = await fixture("isolation");
+			await configure(tmp.path, { useIsolating: config });
+			if (target !== "node") await build(tmp.path, target, override);
+			expect((await execute(tmp.path, target, override)).result).toBe(expected);
+		},
+	);
+});
