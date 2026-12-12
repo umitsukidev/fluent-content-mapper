@@ -22,7 +22,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm pack:check
         env:
-          FLUENT_CONTENT_MAPPER_CI_ARCHIVE: ${{ runner.temp }}/fluent-content-mapper-package.tgz
+          FLUENT_CONTENT_MAPPER_CI_ARCHIVE: ${{ runner.temp }}/fluent-content-mapper.tgz
       - parallel:
           - name: fmt:check
             run: pnpm fmt:check
@@ -31,14 +31,14 @@ jobs:
           - name: typecheck
             run: pnpm typecheck
             env:
-              FLUENT_CONTENT_MAPPER_CI_ARCHIVE: ${{ runner.temp }}/fluent-content-mapper-package.tgz
+              FLUENT_CONTENT_MAPPER_CI_ARCHIVE: ${{ runner.temp }}/fluent-content-mapper.tgz
           - name: test
             run: pnpm test
           - name: test:e2e
             env:
-              FLUENT_CONTENT_MAPPER_CI_ARCHIVE: ${{ runner.temp }}/fluent-content-mapper-package.tgz
+              FLUENT_CONTENT_MAPPER_CI_ARCHIVE: ${{ runner.temp }}/fluent-content-mapper.tgz
             run: |
               pnpm exec playwright install --with-deps chromium --only-shell
               pnpm test:e2e
       - if: always()
-        run: rm -f -- "$RUNNER_TEMP/fluent-content-mapper-package.tgz"
+        run: rm -f -- "$RUNNER_TEMP/fluent-content-mapper.tgz"
