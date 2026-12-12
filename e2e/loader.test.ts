@@ -1,28 +1,18 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtempDisposable, symlink, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, inject, it } from "vitest";
 
 const execFileAsync = promisify(execFile);
 
-async function linkDependencies(root: string): Promise<void> {
-	await mkdir(path.join(root, "node_modules"), { recursive: true });
-	await symlink(process.cwd(), path.join(root, "node_modules", "fluent-content-mapper"), "dir");
-	await symlink(
-		path.resolve(process.cwd(), "node_modules/@fluent"),
-		path.join(root, "node_modules", "@fluent"),
-		"dir",
-	);
-}
-
 describe("Node.js direct execution loader (registerHooks)", () => {
 	it("loads .ftl and sharedTerms directly via registerFluentHooks and cleans up on dispose", async () => {
-		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-node-api-"));
+		await using tmp = await mkdtempDisposable(
+			path.join(inject("consumerRoot"), "fluent-node-api-"),
+		);
 		const root = tmp.path;
-		await linkDependencies(root);
 		await mkdir(path.join(root, "src"), { recursive: true });
 
 		await writeFile(path.join(root, "src/terms.ftl"), "-brand = Fluent Node\n");
@@ -78,9 +68,10 @@ describe("Node.js direct execution loader (registerHooks)", () => {
 	});
 
 	it("supports zero-config CLI execution with node --import fluent-content-mapper/node/register", async () => {
-		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-node-register-"));
+		await using tmp = await mkdtempDisposable(
+			path.join(inject("consumerRoot"), "fluent-node-register-"),
+		);
 		const root = tmp.path;
-		await linkDependencies(root);
 		await mkdir(path.join(root, "src/locales/en"), { recursive: true });
 		await mkdir(path.join(root, "src/locales/ja"), { recursive: true });
 

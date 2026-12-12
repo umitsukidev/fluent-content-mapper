@@ -14,7 +14,13 @@ export default defineConfig({
 				test: {
 					name: "dev",
 					include,
-					exclude: ["e2e/node.test.ts", "e2e/typecheck.test.ts"],
+					exclude: [
+						"e2e/node.test.ts",
+						"e2e/typecheck.test.ts",
+						"e2e/mapper.test.ts",
+						"e2e/protocol.test.ts",
+						"e2e/loader.test.ts",
+					],
 					testTimeout: 35000,
 					browser: {
 						enabled: true,
