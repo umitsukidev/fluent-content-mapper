@@ -93,16 +93,17 @@
 		"build": "pnpm build:wasm && tsdown",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.script.json",
 		"test": "vitest run && wasm-pack test --node src/rust",
+		"pretest": "pnpm build",
+		"test:e2e": "vitest run --config vitest.config.e2e.ts",
 		"fmt": "oxfmt && cargo fmt --all",
 		"fmt:check": "oxfmt --check && cargo fmt --all --check",
 		"lint": "oxlint && cargo clippy --workspace --locked",
 		"verify": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e",
-		"prepare": "lefthook install",
 		"generate:licenses:rust": "node scripts/generate-rust-licenses.ts",
 		"prepack": "pnpm build && pnpm generate:licenses:rust",
 		"pack:check": "node scripts/check-package.ts",
 		"postpack": "node scripts/check-packed-artifacts.ts",
-		"test:e2e": "vitest run --config vitest.config.e2e.ts"
+		"prepare": "lefthook install"
 	},
 	"dependencies": {
 		"unplugin": "^3.7.0",
