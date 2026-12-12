@@ -92,7 +92,7 @@
 		"build:wasm": "wasm-pack build src/rust --target nodejs --out-dir ../generated/wasm -- --locked",
 		"build": "pnpm build:wasm && tsdown",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.script.json",
-		"test": "vitest run src && wasm-pack test --node src/rust",
+		"test": "vitest run --exclude e2e && wasm-pack test --node src/rust",
 		"fmt": "oxfmt && cargo fmt --all",
 		"fmt:check": "oxfmt --check && cargo fmt --all --check",
 		"lint": "oxlint && cargo clippy --workspace --locked",

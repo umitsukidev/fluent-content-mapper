@@ -42,7 +42,12 @@ function command(target: Bundler, mode: "build" | "watch" | "dev", useIsolating?
 
 export async function build(root: string, target: Bundler, useIsolating?: boolean) {
 	const { bin, args } = command(target, "build", useIsolating);
-	await promisify(execFile)(bin, args, { cwd: root });
+	try {
+		await promisify(execFile)(bin, args, { cwd: root });
+	} catch (error) {
+		if (error instanceof Error && "stdout" in error) error.message += "\n" + error.stdout;
+		throw error;
+	}
 }
 
 export function watch(root: string, target: Bundler, dev: boolean) {
