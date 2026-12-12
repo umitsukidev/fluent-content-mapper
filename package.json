@@ -91,18 +91,18 @@
 	"scripts": {
 		"build:wasm": "wasm-pack build src/rust --target nodejs --out-dir ../generated/wasm -- --locked",
 		"build": "pnpm build:wasm && tsdown",
-		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.script.json",
+		"typecheck": "node scripts/consumer.ts typecheck",
 		"test": "vitest run --exclude e2e && wasm-pack test --node src/rust",
 		"fmt": "oxfmt && cargo fmt --all",
 		"fmt:check": "oxfmt --check && cargo fmt --all --check",
 		"lint": "oxlint && cargo clippy --workspace --locked",
-		"verify": "pnpm fmt:check && pnpm lint && pnpm test",
+		"verify": "pnpm fmt:check && pnpm lint && node scripts/consumer.ts verify",
 		"prepare": "lefthook install",
 		"generate:licenses:rust": "node scripts/generate-rust-licenses.ts",
 		"prepack": "pnpm build && pnpm generate:licenses:rust",
 		"pack:check": "node scripts/check-package.ts",
 		"postpack": "node scripts/check-packed-artifacts.ts",
-		"test:e2e": "node scripts/test-e2e.ts"
+		"test:e2e": "node scripts/consumer.ts test:e2e"
 	},
 	"dependencies": {
 		"unplugin": "^3.7.0",

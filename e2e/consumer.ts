@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import type { Bundler, Target } from "./targets.ts";
 
 export async function fixture(name: string) {
-	const base = process.env.FCM_E2E_ROOT;
+	const base = process.env.FLUENT_CONTENT_MAPPER_E2E_ROOT;
 	if (!base) throw new Error("Run with pnpm test:e2e");
 	const directory = await mkdtempDisposable(path.join(base, name + "-"));
 	try {

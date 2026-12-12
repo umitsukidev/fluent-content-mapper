@@ -21,6 +21,8 @@ jobs:
       - uses: pnpm/action-setup@v6.1.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm pack:check
+        env:
+          FLUENT_CONTENT_MAPPER_CI_ARCHIVE: ${{ runner.temp }}/fluent-content-mapper-package.tgz
       - parallel:
           - name: fmt:check
             run: pnpm fmt:check
@@ -28,5 +30,15 @@ jobs:
             run: pnpm lint
           - name: typecheck
             run: pnpm typecheck
+            env:
+              FLUENT_CONTENT_MAPPER_CI_ARCHIVE: ${{ runner.temp }}/fluent-content-mapper-package.tgz
           - name: test
             run: pnpm test
+          - name: test:e2e
+            env:
+              FLUENT_CONTENT_MAPPER_CI_ARCHIVE: ${{ runner.temp }}/fluent-content-mapper-package.tgz
+            run: |
+              pnpm exec playwright install --with-deps chromium --only-shell
+              pnpm test:e2e
+      - if: always()
+        run: rm -f -- "$RUNNER_TEMP/fluent-content-mapper-package.tgz"

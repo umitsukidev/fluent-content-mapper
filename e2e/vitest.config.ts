@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 
 import { observe } from "./dev.ts";
 import { targets } from "./targets.ts";
-const requested = process.env.FCM_E2E_TARGETS?.split(",").filter(Boolean) ?? [];
+const requested = process.env.FLUENT_CONTENT_MAPPER_E2E_TARGETS?.split(",").filter(Boolean) ?? [];
 for (const name of requested)
 	if (!targets.some((target) => target === name)) throw new Error("Unknown target " + name);
 const selected = targets.filter((target) => !requested.length || requested.includes(target));
@@ -30,6 +30,7 @@ export default defineConfig({
 								browser: {
 									enabled: true,
 									headless: true,
+									screenshotFailures: false,
 									provider: playwright(),
 									instances: [{ browser: "chromium" as const }],
 									commands: { observe },

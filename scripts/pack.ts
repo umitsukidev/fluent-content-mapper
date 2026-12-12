@@ -7,7 +7,7 @@ export async function pack(directory: string) {
 	if (!pnpm) throw new Error("Run this package check with pnpm.");
 	const archive = path.join(directory, "package.tgz");
 	const { stdout, stderr } = await promisify(execFile)(pnpm, ["pack", "--out", archive], {
-		env: { ...process.env, FCM_PACK_ARCHIVE: archive },
+		env: { ...process.env, FLUENT_CONTENT_MAPPER_PACK_ARCHIVE: archive },
 		maxBuffer: 64 * 1024 * 1024,
 	});
 	process.stdout.write(stdout);
