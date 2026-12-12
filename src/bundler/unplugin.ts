@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
 import { createUnplugin, type UnpluginInstance, type UnpluginOptions } from "unplugin";
 
 import {
@@ -10,6 +13,7 @@ import {
 
 export type { FluentPluginOptions };
 
+const PLUGIN_NAME = "fluent-content-mapper";
 const ROLLUP_VIRTUAL_SHARED_TERMS_ID = "\0fluent-content-mapper:shared-terms";
 const ROLLUP_LIKE_FRAMEWORKS = new Set(["vite", "rollup", "rolldown", "farm", "bun", "unloader"]);
 const FTL_ID_PATTERN = /^[^\0]+\.ftl(?:\?.*)?$/;
@@ -76,8 +80,12 @@ export const unplugin: UnpluginInstance<FluentPluginOptions | undefined, false> 
 	const rollupHooks = createSideEffectFreeRollupHooks(compiler, resolvedVirtualId);
 
 	return {
-		name: "fluent-content-mapper",
+		name: PLUGIN_NAME,
 		buildStart() {
+			// These adapters do not report individual changes through watchChange.
+			if (meta.framework === "bun" || meta.framework === "esbuild") {
+				compiler.refreshConfig();
+			}
 			if (meta.framework !== "esbuild") {
 				registerWatchTargets(this, compiler);
 			}
@@ -95,8 +103,18 @@ export const unplugin: UnpluginInstance<FluentPluginOptions | undefined, false> 
 			},
 		},
 		load: {
-			filter: { id: virtualFilterPattern },
+			filter: {
+				id:
+					meta.framework === "farm"
+						? [virtualFilterPattern, FTL_ID_PATTERN]
+						: virtualFilterPattern,
+			},
 			handler(id) {
+				// Farm needs a loader for unknown extensions before transform can compile them.
+				if (meta.framework === "farm") {
+					const cleanId = isTargetFtlId(id);
+					if (cleanId !== null) return readFile(cleanId, "utf8");
+				}
 				if (id !== resolvedVirtualId) {
 					return null;
 				}
@@ -115,15 +133,31 @@ export const unplugin: UnpluginInstance<FluentPluginOptions | undefined, false> 
 					return null;
 				}
 				registerWatchTargets(this, compiler);
-				return {
-					code: compiler.compileFtl(cleanId, code),
-					map: null,
-				};
+				try {
+					return { code: compiler.compileFtl(cleanId, code), map: null };
+				} catch (error) {
+					if (meta.framework !== "esbuild") throw error;
+					// Returning a result preserves watchFiles while a shared file is missing.
+					this.error(error instanceof Error ? error.message : String(error));
+					return { code: "", map: null };
+				}
+			},
+		},
+		esbuild: {
+			setup(build) {
+				// unplugin derives resolveDir from the module ID, which is not a file path.
+				build.onLoad({ filter: VIRTUAL_SPECIFIER_PATTERN, namespace: PLUGIN_NAME }, () => ({
+					contents: compiler.loadSharedTermsModule(),
+					loader: "js",
+					resolveDir: path.dirname(compiler.getTsconfigPath()),
+					watchFiles: compiler.getWatchTargets(),
+				}));
 			},
 		},
 		rollup: rollupHooks,
 		rolldown: rollupHooks,
 		vite: {
+			enforce: "pre",
 			...rollupHooks,
 			configResolved(config) {
 				compiler.setProjectRoot(config.root);
