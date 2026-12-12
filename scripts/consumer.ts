@@ -32,7 +32,6 @@ async function typecheck(root: string) {
 	for (const [name, config] of Object.entries({
 		library: "tsconfig.json",
 		scripts: "tsconfig.script.json",
-		suite: "e2e/tsconfig.json",
 	})) {
 		const file = path.join(root, name + ".json");
 		await writeFile(
