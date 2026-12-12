@@ -96,7 +96,7 @@ export function mountRamDisk(mountPoint: string): Disposable | undefined {
 			"addVolume",
 			container,
 			"APFS",
-			"fluent-e2e",
+			"fluent-content-mapper-e2e",
 			"-nomount",
 		]);
 		const volume = volumeOut.match(/Disk from APFS operation:\s*(disk\S+)/)?.[1];
