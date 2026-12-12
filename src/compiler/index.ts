@@ -11,7 +11,7 @@ import {
 } from "./config.js";
 import { compileFtlToJs, type FtlDiagnostic, generateSharedTermsJs } from "./core/index.js";
 
-export const VIRTUAL_SHARED_TERMS_ID = "virtual:fluent-content-mapper/shared-terms";
+export const VIRTUAL_SHARED_TERMS_ID = "fluent-content-mapper/shared-terms";
 
 export interface FluentPluginOptions {
 	tsconfig?: string;
@@ -229,6 +229,7 @@ export function createFluentCompiler(
 		const out = compileFtlToJs({
 			fileName,
 			source,
+			sharedTermsImport: VIRTUAL_SHARED_TERMS_ID,
 			sharedTerms: files,
 			...(resolvedUseIsolating !== undefined ? { useIsolating: resolvedUseIsolating } : {}),
 			...(resolvedDefaultLocale !== undefined

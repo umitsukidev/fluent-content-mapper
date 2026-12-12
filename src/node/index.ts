@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
-import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
@@ -28,12 +27,8 @@ function stripUrlQueryAndHash(url: string): string {
  */
 export function registerFluentHooks(options?: FluentPluginOptions): FluentNodeHooksHandle {
 	const compiler = createFluentCompiler(options);
-	const virtualSharedTermsUrl = pathToFileURL(
-		path.join(
-			path.dirname(compiler.getTsconfigPath()),
-			"__fluent_content_mapper_shared_terms__.mjs",
-		),
-	).href;
+	const configUrl = pathToFileURL(compiler.getTsconfigPath()).href;
+	const virtualSharedTermsUrl = `fluent-content-mapper:shared-terms?${encodeURIComponent(configUrl)}`;
 
 	let disposed = false;
 	const hooks = registerHooks({
@@ -43,6 +38,10 @@ export function registerFluentHooks(options?: FluentPluginOptions): FluentNodeHo
 					url: virtualSharedTermsUrl,
 					shortCircuit: true,
 				};
+			}
+			// Resolve runtime dependencies of the virtual module from the consumer.
+			if (context.parentURL === virtualSharedTermsUrl) {
+				return nextResolve(specifier, { ...context, parentURL: configUrl });
 			}
 			return nextResolve(specifier, context);
 		},

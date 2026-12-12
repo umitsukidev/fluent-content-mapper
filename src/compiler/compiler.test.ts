@@ -74,6 +74,7 @@ describe("shared Fluent compiler", () => {
 		);
 		expect(compiled).toContain('createFluentScope("en", { useIsolating: false })');
 		expect(compiled).toContain("_st_brand");
+		expect(compiled).toContain('from "fluent-content-mapper/shared-terms"');
 	});
 
 	it("skips watching tsconfig.json when all options are explicitly provided", () => {

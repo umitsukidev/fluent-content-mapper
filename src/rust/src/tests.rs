@@ -139,7 +139,7 @@ fn resolves_shared_terms_across_locales() {
     );
     assert!(
         out.js_code
-            .contains("import { _st_brand } from \"virtual:fluent-content-mapper/shared-terms\";")
+            .contains("import { _st_brand } from \"fluent-content-mapper/shared-terms\";")
     );
 
     let shared_js = generate_shared_terms_js(SharedTermsJsInput {

@@ -40,7 +40,7 @@ pub fn compile_ftl_to_js(input: AnalyzeInput) -> CompileJsOutput {
     let shared_terms_import = input
         .shared_terms_import
         .as_deref()
-        .unwrap_or("virtual:fluent-content-mapper/shared-terms");
+        .unwrap_or("fluent-content-mapper/shared-terms");
 
     let bundle = analyze_resource(&input);
     let js_code = emit_js_module(

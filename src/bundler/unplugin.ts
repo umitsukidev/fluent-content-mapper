@@ -13,7 +13,7 @@ export type { FluentPluginOptions };
 const ROLLUP_VIRTUAL_SHARED_TERMS_ID = "\0fluent-content-mapper:shared-terms";
 const ROLLUP_LIKE_FRAMEWORKS = new Set(["vite", "rollup", "rolldown", "farm", "bun", "unloader"]);
 const FTL_ID_PATTERN = /^[^\0]+\.ftl(?:\?.*)?$/;
-const VIRTUAL_SPECIFIER_PATTERN = /^virtual:fluent-content-mapper\/shared-terms$/;
+const VIRTUAL_SPECIFIER_PATTERN = /^fluent-content-mapper\/shared-terms$/;
 const ROLLUP_VIRTUAL_PATTERN = /^\0fluent-content-mapper:shared-terms$/;
 
 interface WatchAwareContext {

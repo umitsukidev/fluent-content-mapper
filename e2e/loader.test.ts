@@ -15,6 +15,10 @@ describe("Node.js direct execution loader (registerHooks)", () => {
 		const root = tmp.path;
 		await mkdir(path.join(root, "src"), { recursive: true });
 
+		await writeFile(
+			path.join(root, "__fluent_content_mapper_shared_terms__.mjs"),
+			"export default 42;",
+		);
 		await writeFile(path.join(root, "src/terms.ftl"), "-brand = Fluent Node\n");
 		await writeFile(
 			path.join(root, "src/messages.ftl"),
@@ -37,6 +41,7 @@ describe("Node.js direct execution loader (registerHooks)", () => {
 				"let output;",
 				"{",
 				'  using _hooks = registerFluentHooks({ defaultLocale: "en", sharedTerms: ["./src/terms.ftl"] });',
+				'  assert.equal((await import("./__fluent_content_mapper_shared_terms__.mjs")).default, 42);',
 				'  const mod = await import("./src/messages.ftl");',
 				"  output = {",
 				"    appTitle: mod.appTitle(),",
