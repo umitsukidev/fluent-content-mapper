@@ -1,12 +1,16 @@
 import webpack, { type WebpackPluginInstance } from "webpack";
 
-import { options, report } from "./webpack-options.ts";
-export function run(plugin: WebpackPluginInstance, mode: string) {
+import { devOptions, listen, serverOptions, options, report } from "./webpack-options.ts";
+export async function run(plugin: WebpackPluginInstance, mode: string) {
 	const compiler = webpack({
-		...options,
+		...(mode === "dev" ? devOptions : options),
 		experiments: { outputModule: true, typescript: true },
 		plugins: [plugin],
 	});
+	if (mode === "dev") {
+		const { default: Server } = await import("webpack-dev-server");
+		return listen(new Server(serverOptions, compiler));
+	}
 	if (mode === "build")
 		compiler.run((error, stats) => {
 			report(error, stats);

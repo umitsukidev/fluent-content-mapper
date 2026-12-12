@@ -10,8 +10,14 @@ import { fixture, watch } from "./consumer.ts";
 import type { Bundler } from "./targets.ts";
 import { applyEdit } from "./updates.ts";
 
+// Rollup and Rolldown expose watch builds. Bun.serve currently emits a
+// mismatched browser entry ID even with a no-op onResolve plugin.
+function serveOutput(target: Bundler) {
+	return target === "rollup" || target === "rolldown" || target === "bun";
+}
+
 async function serve(root: string, target: Bundler, watcher: ReturnType<typeof watch>) {
-	const native = target === "vite";
+	const native = !serveOutput(target);
 	const dir = native ? root : path.join(root, "out");
 	const deadline = Date.now() + 8000;
 	while (true) {
@@ -30,7 +36,7 @@ async function serve(root: string, target: Bundler, watcher: ReturnType<typeof w
 	}
 	// Serve only emitted JavaScript. The dev server cannot see fixture sources,
 	// so only the bundler's own watcher can cause the browser to receive changes.
-	await writePage(dir, "entry.js");
+	await writePage(dir, target);
 	const server = await createServer({
 		root: dir,
 		configFile: false,
@@ -54,13 +60,22 @@ async function serve(root: string, target: Bundler, watcher: ReturnType<typeof w
 	}
 }
 
-async function writePage(root: string, entry: string) {
+async function writePage(root: string, target: Bundler) {
+	const emitted = serveOutput(target);
+	const script =
+		target === "webpack" || target === "rspack"
+			? "app.js"
+			: target === "esbuild"
+				? "out/browser.js"
+				: "browser.js";
+	await writeFile(
+		path.join(root, "browser.js"),
+		`import {run} from "./${emitted ? "entry.js" : "entry.ts"}";
+ document.querySelector('output').textContent=run();`,
+	);
 	await writeFile(
 		path.join(root, "index.html"),
-		`<!doctype html><html><body><output></output><script type="module">
- import {run} from "./${entry}";
- document.querySelector('output').textContent=await run();
- </script></body></html>`,
+		`<!doctype html><html><body><output></output><script type="module" src="./${script}"></script></body></html>`,
 	);
 }
 export const observe = defineBrowserCommand(async ({ context }, target: Bundler, index: number) => {
@@ -68,13 +83,16 @@ export const observe = defineBrowserCommand(async ({ context }, target: Bundler,
 	const browser = context.browser();
 	if (!browser || !scenario) throw new Error("Missing Chromium or unknown scenario");
 	await using tmp = await fixture(scenario.fixture);
-	if (target === "vite") await writePage(tmp.path, "entry.ts");
+	if (!serveOutput(target)) await writePage(tmp.path, target);
 	await using watcher = watch(tmp.path, target, true);
 	await using server = await serve(tmp.path, target, watcher);
 	await using isolated = await browser.newContext();
 	const page = await isolated.newPage();
 	const errors: string[] = [];
 	page.on("pageerror", (error) => errors.push(error.message));
+	page.on("console", (message) => {
+		if (message.type() === "error") errors.push(message.text());
+	});
 	await page.goto(server.url);
 	const output = page.locator("output:visible");
 	async function read(expected: string) {
