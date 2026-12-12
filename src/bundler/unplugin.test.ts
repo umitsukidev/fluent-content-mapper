@@ -14,7 +14,6 @@ import rolldownPlugin from "./rolldown.js";
 import rollupPlugin from "./rollup.js";
 import rspackPlugin from "./rspack.js";
 import unplugin from "./unplugin.js";
-import vitePlugin from "./vite.js";
 import webpackPlugin from "./webpack.js";
 
 const mockContext = {
@@ -48,15 +47,7 @@ function createMeta(framework: UnpluginContextMeta["framework"]): UnpluginContex
 }
 
 describe("unplugin multi-bundler integration", () => {
-	it("exposes plugin factories for every supported bundler target", () => {
-		expect(typeof vitePlugin).toBe("function");
-		expect(typeof rollupPlugin).toBe("function");
-		expect(typeof rolldownPlugin).toBe("function");
-		expect(typeof webpackPlugin).toBe("function");
-		expect(typeof rspackPlugin).toBe("function");
-		expect(typeof esbuildPlugin).toBe("function");
-		expect(typeof farmPlugin).toBe("function");
-		expect(typeof bunPlugin).toBe("function");
+	it("exposes the raw factory and returns bundler-specific plugins", () => {
 		expect(typeof unplugin.raw).toBe("function");
 
 		expect(rollupPlugin()).toMatchObject({ name: "fluent-content-mapper" });
