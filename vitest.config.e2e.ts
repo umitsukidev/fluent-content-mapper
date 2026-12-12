@@ -14,7 +14,7 @@ export default defineConfig({
 				test: {
 					name: "dev",
 					include,
-					exclude: ["e2e/node.test.ts"],
+					exclude: ["e2e/node.test.ts", "e2e/typecheck.test.ts"],
 					testTimeout: 35000,
 					browser: {
 						enabled: true,
