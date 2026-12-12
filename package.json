@@ -116,6 +116,7 @@
 		"@rollup/plugin-node-resolve": "^16.1.0",
 		"@rollup/plugin-typescript": "^12.4.0",
 		"@rspack/core": "^2.3.7",
+		"@rspack/dev-server": "^2.2.3",
 		"@types/bun": "^1.4.5",
 		"@types/node": "^26.6.12",
 		"@typescript/typescript6": "^6.0.2",
@@ -137,7 +138,8 @@
 		"vite": "^8.4.2",
 		"vitest": "^5.1.2",
 		"wasm-pack": "aqua:wasm-bindgen/wasm-pack@^0.15.1",
-		"webpack": "^5.113.0"
+		"webpack": "^5.113.0",
+		"webpack-dev-server": "^6.2.1"
 	},
 	"peerDependencies": {
 		"@fluent/bundle": "^0.19.0"
