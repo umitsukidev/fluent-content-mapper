@@ -89,6 +89,7 @@
 		}
 	},
 	"scripts": {
+		"actions-lock": "gh actions-lock",
 		"build:wasm": "wasm-pack build src/rust --target nodejs --out-dir ../generated/wasm -- --locked",
 		"build": "pnpm build:wasm && tsdown",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.script.json",
