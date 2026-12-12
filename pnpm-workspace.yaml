@@ -2,6 +2,8 @@ cargo:
   enabled: true
 
 allowBuilds:
+  core-js: false
+  esbuild: false
   lefthook: true
 
 update:
