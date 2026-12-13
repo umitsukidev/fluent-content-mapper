@@ -13,7 +13,6 @@ export default defineConfig({
 		webpack: "src/bundler/webpack.ts",
 		rspack: "src/bundler/rspack.ts",
 		esbuild: "src/bundler/esbuild.ts",
-		farm: "src/bundler/farm.ts",
 		bun: "src/bundler/bun.ts",
 		"node/index": "src/node/index.ts",
 		"node/register": "src/node/register.ts",

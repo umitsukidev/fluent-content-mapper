@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { createUnplugin, type UnpluginInstance, type UnpluginOptions } from "unplugin";
 
 import {
@@ -10,10 +12,11 @@ import {
 
 export type { FluentPluginOptions };
 
+const PLUGIN_NAME = "fluent-content-mapper";
 const ROLLUP_VIRTUAL_SHARED_TERMS_ID = "\0fluent-content-mapper:shared-terms";
-const ROLLUP_LIKE_FRAMEWORKS = new Set(["vite", "rollup", "rolldown", "farm", "bun", "unloader"]);
+const ROLLUP_LIKE_FRAMEWORKS = new Set(["vite", "rollup", "rolldown", "bun", "unloader"]);
 const FTL_ID_PATTERN = /^[^\0]+\.ftl(?:\?.*)?$/;
-const VIRTUAL_SPECIFIER_PATTERN = /^virtual:fluent-content-mapper\/shared-terms$/;
+const VIRTUAL_SPECIFIER_PATTERN = /^fluent-content-mapper\/shared-terms$/;
 const ROLLUP_VIRTUAL_PATTERN = /^\0fluent-content-mapper:shared-terms$/;
 
 interface WatchAwareContext {
@@ -61,7 +64,7 @@ function createSideEffectFreeRollupHooks(compiler: FluentCompiler, resolvedVirtu
 }
 
 /**
- * Unified `unplugin` instance compiling `.ftl` files across Vite, Rollup, Rolldown, Webpack, Rspack, esbuild, Farm, and Bun.
+ * Unified `unplugin` instance compiling `.ftl` files across Vite, Rollup, Rolldown, Webpack, Rspack, esbuild, and Bun.
  */
 export const unplugin: UnpluginInstance<FluentPluginOptions | undefined, false> = createUnplugin<
 	FluentPluginOptions | undefined,
@@ -76,8 +79,12 @@ export const unplugin: UnpluginInstance<FluentPluginOptions | undefined, false> 
 	const rollupHooks = createSideEffectFreeRollupHooks(compiler, resolvedVirtualId);
 
 	return {
-		name: "fluent-content-mapper",
+		name: PLUGIN_NAME,
 		buildStart() {
+			// These adapters do not report individual changes through watchChange.
+			if (meta.framework === "bun" || meta.framework === "esbuild") {
+				compiler.refreshConfig();
+			}
 			if (meta.framework !== "esbuild") {
 				registerWatchTargets(this, compiler);
 			}
@@ -115,15 +122,31 @@ export const unplugin: UnpluginInstance<FluentPluginOptions | undefined, false> 
 					return null;
 				}
 				registerWatchTargets(this, compiler);
-				return {
-					code: compiler.compileFtl(cleanId, code),
-					map: null,
-				};
+				try {
+					return { code: compiler.compileFtl(cleanId, code), map: null };
+				} catch (error) {
+					if (meta.framework !== "esbuild") throw error;
+					// Returning a result preserves watchFiles while a shared file is missing.
+					this.error(error instanceof Error ? error.message : String(error));
+					return { code: "", map: null };
+				}
+			},
+		},
+		esbuild: {
+			setup(build) {
+				// unplugin derives resolveDir from the module ID, which is not a file path.
+				build.onLoad({ filter: VIRTUAL_SPECIFIER_PATTERN, namespace: PLUGIN_NAME }, () => ({
+					contents: compiler.loadSharedTermsModule(),
+					loader: "js",
+					resolveDir: path.dirname(compiler.getTsconfigPath()),
+					watchFiles: compiler.getWatchTargets(),
+				}));
 			},
 		},
 		rollup: rollupHooks,
 		rolldown: rollupHooks,
 		vite: {
+			enforce: "pre",
 			...rollupHooks,
 			configResolved(config) {
 				compiler.setProjectRoot(config.root);

@@ -1,0 +1,320 @@
+import { execFile } from "node:child_process";
+import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+
+import { describe, expect, inject, it } from "vitest";
+
+const execFileAsync = promisify(execFile);
+
+interface ExecOutcome {
+	exitCode: number;
+	stdout: string;
+	stderr: string;
+}
+
+async function runTsc(cwd: string): Promise<ExecOutcome> {
+	const tscBin = path.resolve(process.cwd(), "node_modules/typescript/lib/tsc.js");
+	try {
+		const { stdout, stderr } = await execFileAsync(
+			process.execPath,
+			[tscBin, "--noEmit", "--runExternalCode"],
+			{ cwd },
+		);
+		return { exitCode: 0, stdout, stderr };
+	} catch (error) {
+		const err = error as { code?: number; stdout?: string; stderr?: string };
+		return {
+			exitCode: typeof err.code === "number" ? err.code : 1,
+			stdout: err.stdout ?? "",
+			stderr: err.stderr ?? "",
+		};
+	}
+}
+
+describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", () => {
+	it("type-checks valid .ftl imports, attributes, NUMBER/DATETIME, createMessages, and sharedTerms", async () => {
+		await using tmp = await mkdtempDisposable(
+			path.join(inject("consumerRoot"), "fluent-mapper-e2e-"),
+		);
+		const root = tmp.path;
+
+		await mkdir(path.join(root, "src/locales/en"), { recursive: true });
+		await mkdir(path.join(root, "src/locales/ja"), { recursive: true });
+
+		await writeFile(
+			path.join(root, "tsconfig.json"),
+			JSON.stringify(
+				{
+					compilerOptions: {
+						target: "ESNext",
+						module: "ESNext",
+						moduleResolution: "bundler",
+						strict: true,
+						skipLibCheck: true,
+					},
+					contentMappers: [
+						{
+							package: "fluent-content-mapper",
+							extensions: [".ftl"],
+							options: {
+								defaultLocale: "ja",
+								sharedTerms: {
+									en: ["./src/locales/en/terms.ftl"],
+									ja: ["./src/locales/ja/terms.ftl"],
+								},
+							},
+						},
+					],
+					include: ["src"],
+				},
+				null,
+				"\t",
+			),
+		);
+
+		await writeFile(
+			path.join(root, "src/locales/en/terms.ftl"),
+			"-brand = Fluent { $variant }\n",
+		);
+		await writeFile(
+			path.join(root, "src/locales/ja/terms.ftl"),
+			"-brand = Fluent { $variant }\n",
+		);
+
+		const enFtl = [
+			'app-title = { -brand(variant: "Portal") }',
+			"save-button = Save",
+			"welcome = Welcome, { $name }!",
+			"language = Lang: { $locale }",
+			"button = { button.label }",
+			"    .label = Save",
+			"item-count = { NUMBER($count) } items",
+			"updated-at = Updated { DATETIME($date) }",
+			"login-input =",
+			"    .placeholder = Email",
+			"    .aria-label = Email address",
+			"search-box = Search",
+			"    .placeholder = Type...",
+			"different = English",
+			"    .name = Name",
+			"    .shared = Shared { $first }",
+			"group =",
+			"    .english = English",
+			"typed = { $count }",
+			"sparse = Sparse",
+		].join("\n");
+
+		const jaFtl = [
+			'app-title = { -brand(variant: "ポータル") }',
+			"save-button = 保存",
+			"welcome = ようこそ、{ $name } さん！",
+			"language = 言語：{ $locale }",
+			"button = { button.label }",
+			"    .label = 保存",
+			"item-count = { NUMBER($count) } 件",
+			"updated-at = 更新 { DATETIME($date) }",
+			"login-input =",
+			"    .placeholder = メール",
+			"    .aria-label = メールアドレス",
+			"search-box = 検索",
+			"    .placeholder = キーワード...",
+			"different = { $locale }",
+			"    .length = Length",
+			"    .shared = Shared { $second }",
+			"group =",
+			"    .japanese = 日本語",
+			"typed = { NUMBER($count) }",
+			"sparse = Sparse",
+			"    .extra = Extra",
+		].join("\n");
+
+		await writeFile(path.join(root, "src/locales/en/messages.ftl"), enFtl);
+		await writeFile(path.join(root, "src/locales/ja/messages.ftl"), jaFtl);
+
+		await writeFile(
+			path.join(root, "src/main.ts"),
+			[
+				'import { bindLocale, createAsyncMessages, createMessages, setLocale, setLocaleResolver } from "fluent-content-mapper";',
+				"import {",
+				"  appTitle,",
+				"  button,",
+				"  itemCount,",
+				"  language,",
+				"  loginInput,",
+				"  saveButton,",
+				"  searchBox,",
+				"  updatedAt,",
+				"  welcome,",
+				'} from "./locales/en/messages.ftl";',
+				'import * as en from "./locales/en/messages.ftl";',
+				'import * as ja from "./locales/ja/messages.ftl";',
+				"",
+				"const a: string = appTitle();",
+				"const b: string = saveButton();",
+				'const c: string = welcome({ name: "Alice" });',
+				"const d: string = itemCount({ count: 42 });",
+				"const e: string = updatedAt({ date: new Date() });",
+				"const f: string = loginInput.placeholder();",
+				"const g: string = loginInput.ariaLabel();",
+				"const h: string = searchBox();",
+				"const i: string = searchBox.placeholder();",
+				"const btn: string = button();",
+				"const btnLabel: string = button.label();",
+				'const lang: string = language({ locale: "ja" });',
+				"",
+				"const t = createMessages({ en, ja });",
+				'setLocale("ja");',
+				"setLocaleResolver(() => undefined);",
+				'const j: string = t.welcome({ name: "太郎" });',
+				'const k: string = t.welcome({ name: "Alice" }, { locale: "en" });',
+				'const bound = bindLocale(t, "ja");',
+				'const l: string = bound.language({ locale: "en" });',
+				'const mixed: string = t.different({ locale: "value" });',
+				'const shared: string = t.different.shared({ first: "one", second: "two" });',
+				"const optional: string | undefined = t.different.name();",
+				"const groupOptional: string | undefined = t.group.japanese();",
+				"const sparse: string | undefined = t.sparse.extra();",
+				"const typed: string = t.typed({ count: 1 });",
+				"",
+				"const loader = createAsyncMessages({",
+				'  en: () => import("./locales/en/messages.ftl"),',
+				'  ja: () => import("./locales/ja/messages.ftl"),',
+				"});",
+				"async function checkLoaded() {",
+				'  const loaded = await loader.load("ja");',
+				'  const exact: string = loaded.different({ locale: "value" });',
+				"  const exactAttr: string = loaded.different.length();",
+				"  void [exact, exactAttr];",
+				"}",
+				"void [loader, checkLoaded, mixed, shared, optional, groupOptional, sparse, typed];",
+				"void [a, b, c, d, e, f, g, h, i, j, k, l, btn, btnLabel, lang];",
+				"",
+			].join("\n"),
+		);
+
+		const outcome = await runTsc(root);
+		expect(outcome.exitCode, `stdout:\n${outcome.stdout}\nstderr:\n${outcome.stderr}`).toBe(0);
+
+		await writeFile(path.join(root, "src/locales/ja/missing.ftl"), "other = Other\n");
+		await writeFile(
+			path.join(root, "src/locales/ja/shape.ftl"),
+			enFtl.replace("different = English", "different ="),
+		);
+		await writeFile(
+			path.join(root, "src/invalid.ts"),
+			[
+				'import { createAsyncMessages, createMessages } from "fluent-content-mapper";',
+				'import * as en from "./locales/en/messages.ftl";',
+				'import * as ja from "./locales/ja/messages.ftl";',
+				'import * as missing from "./locales/ja/missing.ftl";',
+				'import * as shape from "./locales/ja/shape.ftl";',
+				"createMessages({ en, missing });",
+				"createMessages({ en, shape });",
+				'createAsyncMessages({ en: () => import("./locales/en/messages.ftl"), missing: () => import("./locales/ja/missing.ftl") });',
+				'createAsyncMessages({ en: () => import("./locales/en/messages.ftl"), shape: () => import("./locales/ja/shape.ftl") });',
+				"const t = createMessages({ en, ja });",
+				't.different.shared({ first: "one" });',
+				"const required: string = t.group.japanese();",
+				't.typed({ count: "wrong" });',
+				"void required;",
+			].join("\n"),
+		);
+		const invalid = await runTsc(root);
+		expect(invalid.exitCode).not.toBe(0);
+		for (const line of [6, 7, 8, 9, 11, 12, 13]) {
+			expect(invalid.stdout).toContain(`invalid.ts(${line},`);
+		}
+	});
+
+	it("reports TypeScript errors on invalid argument types", async () => {
+		await using tmp = await mkdtempDisposable(
+			path.join(inject("consumerRoot"), "fluent-mapper-ts-err-"),
+		);
+		const root = tmp.path;
+
+		await mkdir(path.join(root, "src"), { recursive: true });
+
+		await writeFile(
+			path.join(root, "tsconfig.json"),
+			JSON.stringify({
+				compilerOptions: {
+					target: "ESNext",
+					module: "ESNext",
+					moduleResolution: "bundler",
+					strict: true,
+					skipLibCheck: true,
+				},
+				contentMappers: [
+					{
+						package: "fluent-content-mapper",
+						extensions: [".ftl"],
+					},
+				],
+				include: ["src"],
+			}),
+		);
+
+		await writeFile(
+			path.join(root, "src/messages.ftl"),
+			"item-count = { NUMBER($count) } items\n",
+		);
+		await writeFile(
+			path.join(root, "src/main.ts"),
+			[
+				'import { itemCount } from "./messages.ftl";',
+				'itemCount({ count: "not-a-number" });',
+				"",
+			].join("\n"),
+		);
+
+		const outcome = await runTsc(root);
+		expect(outcome.exitCode).not.toBe(0);
+		const combined = `${outcome.stdout}\n${outcome.stderr}`;
+		expect(combined).toContain("not assignable to type 'number'");
+	});
+
+	it("reports Fluent diagnostics on FTL syntax and reference errors", async () => {
+		await using tmp = await mkdtempDisposable(
+			path.join(inject("consumerRoot"), "fluent-mapper-ftl-err-"),
+		);
+		const root = tmp.path;
+
+		await mkdir(path.join(root, "src"), { recursive: true });
+
+		await writeFile(
+			path.join(root, "tsconfig.json"),
+			JSON.stringify({
+				compilerOptions: {
+					target: "ESNext",
+					module: "ESNext",
+					moduleResolution: "bundler",
+					strict: true,
+					skipLibCheck: true,
+				},
+				contentMappers: [
+					{
+						package: "fluent-content-mapper",
+						extensions: [".ftl"],
+					},
+				],
+				include: ["src"],
+			}),
+		);
+
+		await writeFile(
+			path.join(root, "src/messages.ftl"),
+			"ok = OK\nbad-ref = { -missing-term }\n",
+		);
+		await writeFile(
+			path.join(root, "src/main.ts"),
+			['import { ok } from "./messages.ftl";', "void ok();", ""].join("\n"),
+		);
+
+		const outcome = await runTsc(root);
+		expect(outcome.exitCode).not.toBe(0);
+		const combined = `${outcome.stdout}\n${outcome.stderr}`;
+		expect(combined).toContain("fluent-content-mapper1004");
+		expect(combined).toContain("missing-term");
+	});
+});

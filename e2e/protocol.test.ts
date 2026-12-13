@@ -1,10 +1,9 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempDisposable, writeFile } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, inject, it } from "vitest";
 import { StreamMessageReader, type Message } from "vscode-jsonrpc/node";
 
 function frameBody(body: string): Buffer {
@@ -20,7 +19,9 @@ function request(id: number, method: string, params?: unknown): Buffer {
 }
 
 function startMapper() {
-	const child = spawn(process.execPath, [path.resolve("dist/mapper.js")]);
+	const child = spawn(process.execPath, [
+		path.join(inject("consumerRoot"), "node_modules/fluent-content-mapper/dist/mapper.js"),
+	]);
 	const messages: Message[] = [];
 	const reader = new StreamMessageReader(child.stdout);
 	let notify = () => {};
@@ -136,7 +137,7 @@ describe("mapper JSON-RPC transport", () => {
 	});
 
 	it("rejects invalid parameters before changing project state and ignores notifications", async () => {
-		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "mapper-rpc-"));
+		await using tmp = await mkdtempDisposable(path.join(inject("consumerRoot"), "mapper-rpc-"));
 		const terms = path.join(tmp.path, "terms.ftl");
 		await writeFile(terms, "-brand = Brand\n");
 		const { child, receive } = startMapper();
