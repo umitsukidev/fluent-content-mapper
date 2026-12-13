@@ -1,5 +1,17 @@
 # fluent-content-mapper
 
+## 0.5.0
+
+### Minor Changes
+
+- [#67](https://github.com/umitsukidev/fluent-content-mapper/pull/67) [`f269b28`](https://github.com/umitsukidev/fluent-content-mapper/commit/f269b28db629b9742e57d1a4ecae42cffde31101) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Remove official Farm support. This is a breaking change for projects that import `fluent-content-mapper/farm`. Switch to a supported bundler before upgrading.
+
+### Patch Changes
+
+- [#67](https://github.com/umitsukidev/fluent-content-mapper/pull/67) [`3315cbc`](https://github.com/umitsukidev/fluent-content-mapper/commit/3315cbc304f1c1359e329417930433c54dd2e1a9) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Fix shared term resolution in Webpack and esbuild, refresh shared terms and configuration on Bun and esbuild rebuilds, and load `.ftl` files in Farm. Keep Node's shared terms separate from files on disk.
+
+- [#60](https://github.com/umitsukidev/fluent-content-mapper/pull/60) [`dd20339`](https://github.com/umitsukidev/fluent-content-mapper/commit/dd2033928b41e1461db3f64f47701068613464ac) Thanks [@umitsukidev](https://github.com/umitsukidev)! - fix: bundled `rolldown.d.ts` was too large
+
 ## 0.4.1
 
 ### Patch Changes
