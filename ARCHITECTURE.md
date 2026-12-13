@@ -56,7 +56,7 @@ The configuration, compilation, and caching layer shared by bundlers and the Nod
 
 A thin adapter connecting the shared compiler layer to build tools.
 
-- Exposes entry points for all standard `unplugin` targets (`vite`, `rollup`, `rolldown`, `webpack`, `rspack`, `esbuild`, `farm`, `bun`, and `unplugin` itself).
+- Exposes entry points for the supported `unplugin` targets (`vite`, `rollup`, `rolldown`, `webpack`, `rspack`, `esbuild`, `bun`, and `unplugin` itself).
 - Abstracts bundler-specific conventions such as virtual module ID handling for shared terms.
 - Declares `moduleSideEffects: false` on supporting bundlers (such as Rollup, Vite, and Rolldown) to preserve tree-shaking of unused messages.
 - Connects host file-watching mechanisms (Vite dev server HMR watchers as well as build-watch `addWatchFile` / `watchChange` hooks) to invalidate the shared-term cache and dependent modules when shared terms or `tsconfig.json` change.
@@ -106,7 +106,7 @@ The lightweight, environment-agnostic runtime invoked by compiled ES modules.
 | `src/mapper/`                      | TypeScript 7.1 JSON-RPC Content Mapper server, project state tracking, and dynamic configuration watching                                                                           |
 | `src/runtime/`                     | Universal runtime (`.`, `./runtime`): `@fluent/bundle` wrapper, lazy scopes, locale resolution, multi-locale composition, and SSR helpers                                           |
 | `src/compiler/`                    | Configuration merging (`tsconfig.json` + explicit options), diagnostic formatting, shared compilation entry, and shared-term caching & invalidation                                 |
-| `src/bundler/`                     | `unplugin`-based bundler integration (`vite`, `rollup`, `rolldown`, `webpack`, `rspack`, `esbuild`, `farm`, `bun`, `unplugin`) and watch integration                                |
+| `src/bundler/`                     | `unplugin`-based bundler integration (`vite`, `rollup`, `rolldown`, `webpack`, `rspack`, `esbuild`, `bun`, `unplugin`) and watch integration                                        |
 | `src/node/`                        | Node.js `registerHooks` direct execution loader (`node`, `node/register`)                                                                                                           |
 
 ---

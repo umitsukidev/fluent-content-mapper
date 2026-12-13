@@ -71,10 +71,6 @@
 			"types": "./dist/esbuild.d.ts",
 			"import": "./dist/esbuild.js"
 		},
-		"./farm": {
-			"types": "./dist/farm.d.ts",
-			"import": "./dist/farm.js"
-		},
 		"./bun": {
 			"types": "./dist/bun.d.ts",
 			"import": "./dist/bun.js"

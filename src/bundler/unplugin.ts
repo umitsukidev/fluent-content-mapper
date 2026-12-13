@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { createUnplugin, type UnpluginInstance, type UnpluginOptions } from "unplugin";
@@ -15,7 +14,7 @@ export type { FluentPluginOptions };
 
 const PLUGIN_NAME = "fluent-content-mapper";
 const ROLLUP_VIRTUAL_SHARED_TERMS_ID = "\0fluent-content-mapper:shared-terms";
-const ROLLUP_LIKE_FRAMEWORKS = new Set(["vite", "rollup", "rolldown", "farm", "bun", "unloader"]);
+const ROLLUP_LIKE_FRAMEWORKS = new Set(["vite", "rollup", "rolldown", "bun", "unloader"]);
 const FTL_ID_PATTERN = /^[^\0]+\.ftl(?:\?.*)?$/;
 const VIRTUAL_SPECIFIER_PATTERN = /^fluent-content-mapper\/shared-terms$/;
 const ROLLUP_VIRTUAL_PATTERN = /^\0fluent-content-mapper:shared-terms$/;
@@ -65,7 +64,7 @@ function createSideEffectFreeRollupHooks(compiler: FluentCompiler, resolvedVirtu
 }
 
 /**
- * Unified `unplugin` instance compiling `.ftl` files across Vite, Rollup, Rolldown, Webpack, Rspack, esbuild, Farm, and Bun.
+ * Unified `unplugin` instance compiling `.ftl` files across Vite, Rollup, Rolldown, Webpack, Rspack, esbuild, and Bun.
  */
 export const unplugin: UnpluginInstance<FluentPluginOptions | undefined, false> = createUnplugin<
 	FluentPluginOptions | undefined,
@@ -103,18 +102,8 @@ export const unplugin: UnpluginInstance<FluentPluginOptions | undefined, false> 
 			},
 		},
 		load: {
-			filter: {
-				id:
-					meta.framework === "farm"
-						? [virtualFilterPattern, FTL_ID_PATTERN]
-						: virtualFilterPattern,
-			},
+			filter: { id: virtualFilterPattern },
 			handler(id) {
-				// Farm needs a loader for unknown extensions before transform can compile them.
-				if (meta.framework === "farm") {
-					const cleanId = isTargetFtlId(id);
-					if (cleanId !== null) return readFile(cleanId, "utf8");
-				}
 				if (id !== resolvedVirtualId) {
 					return null;
 				}
