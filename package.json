@@ -110,7 +110,6 @@
 	"devDependencies": {
 		"@changesets/changelog-github": "^2.0.1",
 		"@changesets/cli": "^3.1.0",
-		"@farmfe/core": "^2.0.2",
 		"@fluent/bundle": "^0.19.1",
 		"@rollup/plugin-node-resolve": "^16.1.0",
 		"@rollup/plugin-typescript": "^12.4.0",
