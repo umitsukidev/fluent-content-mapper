@@ -239,11 +239,13 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				"const required: string = t.group.japanese();",
 				't.typed({ count: "wrong" });',
 				"void required;",
+				"const widened = [en, shape];",
+				"createMessages(widened);",
 			].join("\n"),
 		);
 		const invalid = await runTsc(root);
 		expect(invalid.exitCode).not.toBe(0);
-		for (const line of [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18]) {
+		for (const line of [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 21]) {
 			expect(invalid.stdout).toContain(`invalid.ts(${line},`);
 		}
 	});

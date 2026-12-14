@@ -50,8 +50,15 @@ const cases = [
 	{
 		name: "locales",
 		expected: [
+			"Close",
 			"\u2068Example EN\u2069: Hello, \u2068Alice\u2069!",
+			"Close",
+			"\u2068Example EN\u2069: Hello, \u2068Bob\u2069!",
+			"Close",
+			"\u2068Example EN\u2069: Hello, \u2068Alice\u2069!",
+			"閉じる",
 			"\u2068サンプル JA\u2069: こんにちは、\u2068太郎\u2069 さん！",
+			"閉じる",
 			"\u2068サンプル JA\u2069: こんにちは、\u2068花子\u2069 さん！",
 		],
 	},
