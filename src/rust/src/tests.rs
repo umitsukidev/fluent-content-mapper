@@ -759,3 +759,124 @@ fn normalizes_hyphenated_locale_identifiers_in_shared_terms() {
         "export const _st_brand = /* @__PURE__ */ defineLocaleTerm({ \"en-US\": _loc_en_US_brand, \"en_US\": _loc_en_US_brand_1, \"zh-Hant\": _loc_zh_Hant_brand });"
     ));
 }
+
+#[wasm_bindgen_test]
+fn disallows_thenable_and_strict_restricted_export_names() {
+    let invalid_top_level = compile_both(AnalyzeInput {
+        file_name: "disallowed.ftl".to_string(),
+        source: "\
+then = Then
+eval = Eval
+arguments = Arguments
+"
+        .to_string(),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    assert_eq!(invalid_top_level.diagnostics.len(), 3);
+    assert!(
+        invalid_top_level
+            .diagnostics
+            .iter()
+            .all(|d| d.code == diag_code::INVALID_EXPORT_NAME)
+    );
+    assert!(
+        invalid_top_level.diagnostics[0]
+            .message_text
+            .contains("thenable")
+    );
+    assert!(
+        invalid_top_level.diagnostics[1]
+            .message_text
+            .contains("strict mode")
+    );
+    assert!(
+        invalid_top_level.diagnostics[2]
+            .message_text
+            .contains("strict mode")
+    );
+    assert_eq!(invalid_top_level.ts_code, "export {};\n");
+    assert_eq!(invalid_top_level.js_code, "export {};\n");
+
+    let attr_only_then = compile_both(AnalyzeInput {
+        file_name: "attr_only_then.ftl".to_string(),
+        source: "\
+then =
+    .label = Label
+"
+        .to_string(),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    assert_eq!(attr_only_then.diagnostics.len(), 1);
+    assert_eq!(
+        attr_only_then.diagnostics[0].code,
+        diag_code::INVALID_EXPORT_NAME
+    );
+    assert!(
+        attr_only_then.diagnostics[0]
+            .message_text
+            .contains("thenable")
+    );
+    assert_eq!(attr_only_then.ts_code, "export {};\n");
+    assert_eq!(attr_only_then.js_code, "export {};\n");
+
+    let attr_then = compile_both(AnalyzeInput {
+        file_name: "attr_then.ftl".to_string(),
+        source: "\
+step =
+    .then = Next
+    .ok = OK
+"
+        .to_string(),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    assert_eq!(attr_then.diagnostics.len(), 1);
+    assert_eq!(
+        attr_then.diagnostics[0].code,
+        diag_code::INVALID_EXPORT_NAME
+    );
+    assert!(attr_then.diagnostics[0].message_text.contains("thenable"));
+    assert!(!attr_then.ts_code.contains("readonly then:"));
+    assert!(!attr_then.js_code.contains("\tthen:"));
+    assert!(attr_then.ts_code.contains("export declare const step:"));
+    assert!(attr_then.ts_code.contains("readonly ok:"));
+    assert!(attr_then.js_code.contains("export const step ="));
+    assert!(attr_then.js_code.contains("\tok:"));
+
+    let allowed = compile_both(AnalyzeInput {
+        file_name: "allowed.ftl".to_string(),
+        source: "\
+greeting = { $then }
+step =
+    .eval = Eval
+    .arguments = Args
+    .default = Default
+"
+        .to_string(),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    assert!(
+        allowed.diagnostics.is_empty(),
+        "diagnostics: {:?}",
+        allowed.diagnostics
+    );
+    assert!(allowed.ts_code.contains("readonly then: string | number"));
+    assert!(allowed.ts_code.contains("readonly eval:"));
+    assert!(allowed.ts_code.contains("readonly arguments:"));
+    assert!(allowed.ts_code.contains("readonly default:"));
+}
