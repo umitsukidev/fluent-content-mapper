@@ -225,7 +225,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		const ja = createTestJaModule();
 		const t = createMessages({ en: [en], ja: [ja] });
 
-		expectTypeOf(t.welcome).toExtend<
+		expectTypeOf(t.welcome).toEqualTypeOf<
 			(args: { readonly name: string | number }, options?: FormatOptions) => string
 		>();
 
@@ -295,6 +295,42 @@ describe("Fluent runtime and multi-locale helpers", () => {
 			expect(bound.message.name()).toBeUndefined();
 			setLocaleResolver(null);
 		}
+	});
+
+	it("simplifies combined argument types across locales without losing type semantics", () => {
+		const enScope = createFluentScope();
+		const jaScope = createFluentScope();
+		const en = {
+			distinct: enScope.defineMessageWithArgs<{ readonly first: string | number }>(
+				"distinct",
+				"distinct = { $first }",
+			),
+			narrowed: enScope.defineMessageWithArgs<{ readonly count: string | number }>(
+				"narrowed",
+				"narrowed = { $count }",
+			),
+		};
+		const ja = {
+			distinct: jaScope.defineMessageWithArgs<{ readonly second: string | number }>(
+				"distinct",
+				"distinct = { $second }",
+			),
+			narrowed: jaScope.defineMessageWithArgs<{ readonly count: number }>(
+				"narrowed",
+				"narrowed = { NUMBER($count) }",
+			),
+		};
+		const t = createMessages({ en: [en], ja: [ja] });
+
+		expectTypeOf(t.distinct).toEqualTypeOf<
+			(
+				args: { readonly first: string | number; readonly second: string | number },
+				options?: FormatOptions,
+			) => string
+		>();
+		expectTypeOf(t.narrowed).toEqualTypeOf<
+			(args: { readonly count: number }, options?: FormatOptions) => string
+		>();
 	});
 
 	it("isolates concurrent SSR requests via setLocaleResolver and bindLocale", async () => {
