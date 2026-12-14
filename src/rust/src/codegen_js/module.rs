@@ -133,6 +133,66 @@ struct ImportFlags {
     uses_define_msg_with_attrs: bool,
 }
 
+struct RuntimeBindings {
+    create_fluent_scope: String,
+    define_attribute_group: String,
+    define_message_with_attributes: String,
+    define_resource: String,
+    define_term: String,
+}
+
+fn resolve_runtime_binding(
+    exported_name: &str,
+    message_exports: &HashSet<&str>,
+    used_consts: &mut HashSet<String>,
+) -> String {
+    if message_exports.contains(exported_name) {
+        to_internal_const_name("rt", exported_name, used_consts)
+    } else {
+        used_consts.insert(exported_name.to_string());
+        exported_name.to_string()
+    }
+}
+
+fn resolve_runtime_bindings(
+    message_exports: &HashSet<&str>,
+    used_consts: &mut HashSet<String>,
+) -> RuntimeBindings {
+    RuntimeBindings {
+        create_fluent_scope: resolve_runtime_binding(
+            "createFluentScope",
+            message_exports,
+            used_consts,
+        ),
+        define_attribute_group: resolve_runtime_binding(
+            "defineAttributeGroup",
+            message_exports,
+            used_consts,
+        ),
+        define_message_with_attributes: resolve_runtime_binding(
+            "defineMessageWithAttributes",
+            message_exports,
+            used_consts,
+        ),
+        define_resource: resolve_runtime_binding("defineResource", message_exports, used_consts),
+        define_term: resolve_runtime_binding("defineTerm", message_exports, used_consts),
+    }
+}
+
+fn format_import_specifier(exported: &str, local: &str) -> String {
+    if exported == local {
+        exported.to_string()
+    } else {
+        format!("{exported} as {local}")
+    }
+}
+
+struct EmitTarget<'a> {
+    used_shared_terms: &'a mut BTreeSet<String>,
+    flags: &'a mut ImportFlags,
+    runtime: &'a RuntimeBindings,
+}
+
 fn assign_scc_consts(
     sccs: &[Vec<ResourceKey>],
     used_consts: &mut HashSet<String>,
@@ -174,8 +234,7 @@ fn emit_resource_sccs(
     scc_consts: &[String],
     term_consts: &BTreeMap<String, String>,
     msg_consts: &BTreeMap<String, String>,
-    used_shared_terms: &mut BTreeSet<String>,
-    flags: &mut ImportFlags,
+    target: &mut EmitTarget<'_>,
 ) -> Vec<String> {
     let mut body_lines = Vec::new();
     for (scc, const_name) in sccs.iter().zip(scc_consts.iter()) {
@@ -228,15 +287,15 @@ fn emit_resource_sccs(
             &st_deps,
             term_consts,
             msg_consts,
-            used_shared_terms,
+            target.used_shared_terms,
         );
         let combined_snippet = snippets.join("\n\n");
         let define_fn = if scc.iter().all(|k| matches!(k, ResourceKey::Term(_))) {
-            flags.uses_define_term = true;
-            "defineTerm"
+            target.flags.uses_define_term = true;
+            target.runtime.define_term.as_str()
         } else {
-            flags.uses_define_resource = true;
-            "defineResource"
+            target.flags.uses_define_resource = true;
+            target.runtime.define_resource.as_str()
         };
         body_lines.push(format!(
             "const {const_name} = /* @__PURE__ */ {define_fn}({}{deps_suffix});",
@@ -294,15 +353,14 @@ fn build_export_lines(
     bundle: &AnalyzedBundle,
     term_consts: &BTreeMap<String, String>,
     msg_consts: &BTreeMap<String, String>,
-    used_shared_terms: &mut BTreeSet<String>,
-    flags: &mut ImportFlags,
+    target: &mut EmitTarget<'_>,
 ) -> Vec<String> {
     let mut export_lines = Vec::new();
     let mut emit_ctx = JsEmitContext {
         term_consts,
         msg_consts,
-        used_shared_terms,
-        uses_scope: &mut flags.uses_scope,
+        used_shared_terms: target.used_shared_terms,
+        uses_scope: &mut target.flags.uses_scope,
     };
 
     for id in &bundle.message_order {
@@ -358,10 +416,9 @@ fn build_export_lines(
                 } else {
                     "defineMessage"
                 };
-                let synth_id = format!("f-attr--{}--{}", msg.id, attr.name);
                 format!(
                     "_scope.{method}({}, {}{deps_suffix})",
-                    serde_json::to_string(&synth_id).expect("string serializes"),
+                    serde_json::to_string(&attr.synthetic_id).expect("string serializes"),
                     serde_json::to_string(&attr.standalone_snippet).expect("string serializes"),
                 )
             };
@@ -373,14 +430,16 @@ fn build_export_lines(
         let attrs_obj = format!("{{\n{}\n}}", attr_entries.join("\n"));
 
         if let Some(call) = value_call {
-            flags.uses_define_msg_with_attrs = true;
+            target.flags.uses_define_msg_with_attrs = true;
+            let define_fn = target.runtime.define_message_with_attributes.as_str();
             export_lines.push(format!(
-                "export const {export_name} = /* @__PURE__ */ defineMessageWithAttributes(/* @__PURE__ */ {call}, {attrs_obj});"
+                "export const {export_name} = /* @__PURE__ */ {define_fn}(/* @__PURE__ */ {call}, {attrs_obj});"
             ));
         } else {
-            flags.uses_define_attr_group = true;
+            target.flags.uses_define_attr_group = true;
+            let define_fn = target.runtime.define_attribute_group.as_str();
             export_lines.push(format!(
-                "export const {export_name} = /* @__PURE__ */ defineAttributeGroup({attrs_obj});"
+                "export const {export_name} = /* @__PURE__ */ {define_fn}({attrs_obj});"
             ));
         }
     }
@@ -388,30 +447,47 @@ fn build_export_lines(
     export_lines
 }
 
+struct ModuleSpecifiers<'a> {
+    runtime_import: &'a str,
+    shared_terms_import: &'a str,
+}
+
 fn assemble_js_module(
-    runtime_import: &str,
-    shared_terms_import: &str,
+    specifiers: ModuleSpecifiers<'_>,
     scope_options: (Option<&str>, Option<bool>),
     used_shared_terms: &BTreeSet<String>,
     flags: &ImportFlags,
+    runtime: &RuntimeBindings,
     body_lines: Vec<String>,
     export_lines: Vec<String>,
 ) -> String {
     let mut imports = Vec::new();
     if flags.uses_scope {
-        imports.push("createFluentScope");
+        imports.push(format_import_specifier(
+            "createFluentScope",
+            &runtime.create_fluent_scope,
+        ));
     }
     if flags.uses_define_attr_group {
-        imports.push("defineAttributeGroup");
+        imports.push(format_import_specifier(
+            "defineAttributeGroup",
+            &runtime.define_attribute_group,
+        ));
     }
     if flags.uses_define_msg_with_attrs {
-        imports.push("defineMessageWithAttributes");
+        imports.push(format_import_specifier(
+            "defineMessageWithAttributes",
+            &runtime.define_message_with_attributes,
+        ));
     }
     if flags.uses_define_resource {
-        imports.push("defineResource");
+        imports.push(format_import_specifier(
+            "defineResource",
+            &runtime.define_resource,
+        ));
     }
     if flags.uses_define_term {
-        imports.push("defineTerm");
+        imports.push(format_import_specifier("defineTerm", &runtime.define_term));
     }
 
     let mut header = Vec::new();
@@ -419,7 +495,7 @@ fn assemble_js_module(
         header.push(format!(
             "import {{ {} }} from {};",
             imports.join(", "),
-            serde_json::to_string(runtime_import).expect("string serializes")
+            serde_json::to_string(specifiers.runtime_import).expect("string serializes")
         ));
     }
     if !used_shared_terms.is_empty() {
@@ -430,7 +506,7 @@ fn assemble_js_module(
         header.push(format!(
             "import {{ {} }} from {};",
             st_imports.join(", "),
-            serde_json::to_string(shared_terms_import).expect("string serializes")
+            serde_json::to_string(specifiers.shared_terms_import).expect("string serializes")
         ));
     }
 
@@ -439,19 +515,20 @@ fn assemble_js_module(
         sections.push(header.join("\n"));
     }
     if flags.uses_scope {
+        let scope_fn = runtime.create_fluent_scope.as_str();
         let scope_init = match scope_options {
             (locale, Some(isolating)) => format!(
-                "const _scope = /* @__PURE__ */ createFluentScope({}, {{ useIsolating: {} }});",
+                "const _scope = /* @__PURE__ */ {scope_fn}({}, {{ useIsolating: {} }});",
                 locale
                     .map(|loc| serde_json::to_string(loc).expect("string serializes"))
                     .unwrap_or_else(|| String::from("undefined")),
                 isolating
             ),
             (Some(loc), None) => format!(
-                "const _scope = /* @__PURE__ */ createFluentScope({});",
+                "const _scope = /* @__PURE__ */ {scope_fn}({});",
                 serde_json::to_string(loc).expect("string serializes")
             ),
-            (None, None) => String::from("const _scope = /* @__PURE__ */ createFluentScope();"),
+            (None, None) => format!("const _scope = /* @__PURE__ */ {scope_fn}();"),
         };
         sections.push(scope_init);
     }
@@ -473,48 +550,52 @@ pub fn emit_js_module(
     use_isolating: Option<bool>,
 ) -> String {
     let mut used_consts = HashSet::from([String::from("_scope")]);
+    let mut message_exports = HashSet::new();
     for msg in bundle.messages.values() {
         if let Some(exp) = &msg.export_name {
             used_consts.insert(exp.clone());
+            message_exports.insert(exp.as_str());
         }
     }
     for id in bundle.shared_term_defs.keys() {
         used_consts.insert(shared_term_export_name(id));
     }
 
+    let runtime = resolve_runtime_bindings(&message_exports, &mut used_consts);
     let adjacency = build_resource_adjacency(bundle);
     let sccs = strongly_connected_components(&adjacency);
     let (term_consts, msg_consts, scc_consts) = assign_scc_consts(&sccs, &mut used_consts);
 
     let mut used_shared_terms = BTreeSet::new();
     let mut flags = ImportFlags::default();
+    let mut target = EmitTarget {
+        used_shared_terms: &mut used_shared_terms,
+        flags: &mut flags,
+        runtime: &runtime,
+    };
     let body_lines = emit_resource_sccs(
         bundle,
         &sccs,
         &scc_consts,
         &term_consts,
         &msg_consts,
-        &mut used_shared_terms,
-        &mut flags,
+        &mut target,
     );
-    let export_lines = build_export_lines(
-        bundle,
-        &term_consts,
-        &msg_consts,
-        &mut used_shared_terms,
-        &mut flags,
-    );
+    let export_lines = build_export_lines(bundle, &term_consts, &msg_consts, &mut target);
 
     if export_lines.is_empty() {
         return String::from("export {};\n");
     }
 
     assemble_js_module(
-        runtime_import,
-        shared_terms_import,
+        ModuleSpecifiers {
+            runtime_import,
+            shared_terms_import,
+        },
         (default_locale, use_isolating),
         &used_shared_terms,
         &flags,
+        &runtime,
         body_lines,
         export_lines,
     )

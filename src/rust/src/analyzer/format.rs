@@ -1,7 +1,6 @@
-use super::AnalyzedMessage;
 use crate::utf16::{Utf16Index, byte_span_of};
 use fluent_syntax::{ast, serializer};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 
 pub(super) fn serialize_message_snippet(
     id: &str,
@@ -73,13 +72,13 @@ pub(super) fn utf16_id_span(source: &str, index: &Utf16Index, id_name: &str) -> 
 pub(super) fn create_synthetic_attr_id(
     message_id: &str,
     attr_name: &str,
-    messages: &BTreeMap<String, AnalyzedMessage>,
+    existing_message_ids: &HashSet<String>,
     used: &mut HashSet<String>,
 ) -> String {
     let base = format!("f-attr--{message_id}--{attr_name}");
     let mut candidate = base.clone();
     let mut suffix = 1usize;
-    while messages.contains_key(&candidate) || used.contains(&candidate) {
+    while existing_message_ids.contains(&candidate) || used.contains(&candidate) {
         candidate = format!("{base}--{suffix}");
         suffix += 1;
     }
