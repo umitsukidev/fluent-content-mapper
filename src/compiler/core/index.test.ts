@@ -183,4 +183,16 @@ describe("FTL compilation (WASM)", () => {
 		expect(res.jsCode).toContain('"en-US": _loc_en_US_brand');
 		expect(res.jsCode).toContain('"zh-Hant": _loc_zh_Hant_brand');
 	});
+
+	it("avoids synthetic attribute ID collisions with messages declared after the attribute", () => {
+		const res = compileFtlToJs({
+			fileName: "collision.ftl",
+			source: "login =\n    .label = Login\n\nf-attr--login--label = Existing message\n",
+		});
+
+		expect(res.diagnostics).toEqual([]);
+		expect(res.jsCode).toContain(
+			'_scope.defineMessage("f-attr--login--label--1", "f-attr--login--label--1 = Login")',
+		);
+	});
 });
