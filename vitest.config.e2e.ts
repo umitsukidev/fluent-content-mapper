@@ -39,6 +39,13 @@ export default defineConfig({
 			},
 			{
 				test: {
+					name: "typecheck",
+					include: ["e2e/tests/typecheck/*.test.ts"],
+					testTimeout: 35000,
+				},
+			},
+			{
+				test: {
 					name: "lsp",
 					include: ["e2e/tests/lsp/*.test.ts"],
 					testTimeout: 35000,
