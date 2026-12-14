@@ -168,4 +168,19 @@ describe("FTL compilation (WASM)", () => {
 		expect(js.jsCode).toContain("_scope.defineMessage(");
 		expect(js.jsCode).toContain("_scope.defineMessageWithArgs(");
 	});
+
+	it("normalizes hyphenated locale identifiers in per-locale shared terms JS", () => {
+		const res = generateSharedTermsJs({
+			sharedTerms: [
+				{ path: "en-US/terms.ftl", source: "-brand = Example US\n", locale: "en-US" },
+				{ path: "zh-Hant/terms.ftl", source: "-brand = 範例\n", locale: "zh-Hant" },
+			],
+		});
+
+		expect(res.diagnostics).toEqual([]);
+		expect(res.jsCode).toContain("const _loc_en_US_brand = /* @__PURE__ */ defineTerm(");
+		expect(res.jsCode).toContain("const _loc_zh_Hant_brand = /* @__PURE__ */ defineTerm(");
+		expect(res.jsCode).toContain('"en-US": _loc_en_US_brand');
+		expect(res.jsCode).toContain('"zh-Hant": _loc_zh_Hant_brand');
+	});
 });

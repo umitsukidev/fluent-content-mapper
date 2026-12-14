@@ -93,9 +93,8 @@ pub fn is_valid_export_identifier(name: &str) -> bool {
     is_valid_property_identifier(name) && !JS_RESERVED_WORDS.contains(&name)
 }
 
-pub fn to_internal_const_name(prefix: &str, id: &str, used: &mut HashSet<String>) -> String {
-    let normalized: String = id
-        .chars()
+fn normalize_ident_part(raw: &str) -> String {
+    raw.chars()
         .map(|ch| {
             if ch.is_ascii_alphanumeric() || ch == '_' || ch == '$' {
                 ch
@@ -103,8 +102,13 @@ pub fn to_internal_const_name(prefix: &str, id: &str, used: &mut HashSet<String>
                 '_'
             }
         })
-        .collect();
-    let base = format!("_{prefix}_{normalized}");
+        .collect()
+}
+
+pub fn to_internal_const_name(prefix: &str, id: &str, used: &mut HashSet<String>) -> String {
+    let normalized_prefix = normalize_ident_part(prefix);
+    let normalized_id = normalize_ident_part(id);
+    let base = format!("_{normalized_prefix}_{normalized_id}");
     let mut candidate = base.clone();
     let mut suffix = 1usize;
     while used.contains(&candidate) {
@@ -158,6 +162,19 @@ mod tests {
         assert_ne!(
             shared_term_export_name("brand-name"),
             shared_term_export_name("brand_name")
+        );
+    }
+
+    #[wasm_bindgen_test]
+    fn internal_const_name_normalizes_prefix_and_deduplicates() {
+        let mut used = HashSet::new();
+        assert_eq!(
+            to_internal_const_name("loc_en-US", "brand", &mut used),
+            "_loc_en_US_brand"
+        );
+        assert_eq!(
+            to_internal_const_name("loc_en_US", "brand", &mut used),
+            "_loc_en_US_brand_1"
         );
     }
 }
