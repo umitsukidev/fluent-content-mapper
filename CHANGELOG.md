@@ -1,5 +1,13 @@
 # fluent-content-mapper
 
+## 0.6.0
+
+### Minor Changes
+
+- [#75](https://github.com/umitsukidev/fluent-content-mapper/pull/75) [`27b10ae`](https://github.com/umitsukidev/fluent-content-mapper/commit/27b10ae880012a36025428afb649c02f49d3c20c) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Disallow `then` as a message or attribute export name to prevent Promise/thenable interference with dynamic `import()` and `createAsyncMessages()`, and disallow `eval` and `arguments` as top-level message export names in strict-mode ES modules.
+
+- [#77](https://github.com/umitsukidev/fluent-content-mapper/pull/77) [`0122e34`](https://github.com/umitsukidev/fluent-content-mapper/commit/0122e34aa1f674a3d7fdd10648cf20b63cf2011b) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Support aggregating multiple `.ftl` modules in `createMessages` and `createAsyncMessages` via array inputs for both single-locale and multi-locale usage, with compile-time and runtime duplicate message ID detection. This is a breaking change for existing multi-locale `createMessages` and `createAsyncMessages` callers, which now pass arrays of modules or module promises per locale.
+
 ## 0.5.1
 
 ### Patch Changes
