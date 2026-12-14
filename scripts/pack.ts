@@ -3,12 +3,15 @@ import { cp, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
+const repoRoot = path.resolve(import.meta.dirname, "..");
+
 export function pack(directory: string) {
 	const pnpm = process.env.npm_execpath;
 	if (!pnpm) throw new Error("Run this package check with pnpm.");
 	const archive = path.join(directory, "package.tgz");
 	// Wait for the writer before processing an interrupt so it cannot recreate a disposed directory.
 	execFileSync(pnpm, ["pack", "--out", archive], {
+		cwd: repoRoot,
 		env: { ...process.env, FLUENT_CONTENT_MAPPER_PACK_ARCHIVE: archive },
 		stdio: "inherit",
 	});
@@ -25,5 +28,5 @@ export async function prepareConsumer(root: string) {
 		path.join(root, "package.json"),
 		JSON.stringify({ type: "module", private: true }),
 	);
-	await cp("e2e/fixtures", path.join(root, "fixtures"), { recursive: true });
+	await cp(path.join(repoRoot, "e2e/fixtures"), path.join(root, "fixtures"), { recursive: true });
 }

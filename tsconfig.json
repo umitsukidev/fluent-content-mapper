@@ -2,11 +2,7 @@
 	"extends": "./tsconfig.base.json",
 	"include": [
 		"src/**/*.ts",
-		"scripts/**/*.ts",
-		"e2e/*.ts",
-		"e2e/adapters/**/*.ts",
 		"vitest.config.ts",
-		"vitest.config.e2e.ts",
 		"tsdown.config.ts",
 		"oxfmt.config.ts",
 		"oxlint.config.ts"

@@ -1,3 +1,9 @@
+packages:
+  - "."
+  - "e2e"
+
+ignoreWorkspaceRootCheck: true
+
 cargo:
   enabled: true
 
