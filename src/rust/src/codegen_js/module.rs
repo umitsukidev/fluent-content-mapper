@@ -416,10 +416,9 @@ fn build_export_lines(
                 } else {
                     "defineMessage"
                 };
-                let synth_id = format!("f-attr--{}--{}", msg.id, attr.name);
                 format!(
                     "_scope.{method}({}, {}{deps_suffix})",
-                    serde_json::to_string(&synth_id).expect("string serializes"),
+                    serde_json::to_string(&attr.synthetic_id).expect("string serializes"),
                     serde_json::to_string(&attr.standalone_snippet).expect("string serializes"),
                 )
             };

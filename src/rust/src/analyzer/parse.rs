@@ -73,6 +73,7 @@ pub(super) fn collect_shared_terms(
 struct ResourceParser<'a> {
     source: &'a str,
     index: Utf16Index,
+    all_message_ids: HashSet<String>,
     terms: BTreeMap<String, AnalyzedTerm>,
     messages: BTreeMap<String, AnalyzedMessage>,
     message_order: Vec<String>,
@@ -189,7 +190,7 @@ impl ResourceParser<'_> {
             let synthetic_id = create_synthetic_attr_id(
                 &id,
                 &attr_name,
-                &self.messages,
+                &self.all_message_ids,
                 &mut self.used_synthetic_ids,
             );
             let standalone_snippet =
@@ -197,6 +198,7 @@ impl ResourceParser<'_> {
             attributes.push(AnalyzedAttribute {
                 name: attr_name,
                 export_name: attr_export,
+                synthetic_id,
                 id_utf16_start: attr_start,
                 id_utf16_len: attr_len,
                 preview: format_pattern_preview(&id, &attr.value),
@@ -273,9 +275,19 @@ pub(super) fn parse_resource_entries(
         }
     };
 
+    let all_message_ids: HashSet<String> = resource
+        .body
+        .iter()
+        .filter_map(|entry| match entry {
+            ast::Entry::Message(msg) => Some(msg.id.name.to_string()),
+            _ => None,
+        })
+        .collect();
+
     let mut state = ResourceParser {
         source,
         index,
+        all_message_ids,
         terms: BTreeMap::new(),
         messages: BTreeMap::new(),
         message_order: Vec::new(),
