@@ -152,6 +152,31 @@ searchBox(); // => "Search"
 searchBox.placeholder(); // => "Type a keyword..."
 ```
 
+### Combining Multiple `.ftl` Files
+
+To access messages split across multiple `.ftl` files through a single namespace, pass them as an array to `createMessages`:
+
+```ts
+import { createAsyncMessages, createMessages } from "fluent-content-mapper";
+
+import * as common from "@/ui-text/common.ftl";
+
+import * as home from "./home.ftl";
+
+const m = createMessages([common, home]);
+
+m.welcome({ name: "Alice" }); // => "Welcome, Alice!"
+m.close(); // => "Close"
+
+// With dynamic imports
+const loader = createAsyncMessages(() => [import("@/ui-text/common.ftl"), import("./home.ftl")]);
+const loaded = await loader.load();
+loaded.welcome({ name: "Alice" }); // => "Welcome, Alice!"
+loaded.close(); // => "Close"
+```
+
+- Duplicate message IDs within the same array are reported as both TypeScript type errors and runtime errors.
+
 ---
 
 ## Multi-Locale Usage
@@ -163,20 +188,29 @@ No fixed directory layout or file naming convention is required. Import each loc
 ```ts
 import { createMessages, setLocale } from "fluent-content-mapper";
 
-import * as en from "./en.ftl";
-import * as ja from "./ja.ftl";
+import * as enCommon from "@/locales/en/common.ftl";
+import * as jaCommon from "@/locales/ja/common.ftl";
 
-const t = createMessages({ en, ja });
+import * as enHome from "./home.en.ftl";
+import * as jaHome from "./home.ja.ftl";
+
+const t = createMessages({
+    en: [enCommon, enHome],
+    ja: [jaCommon, jaHome],
+});
 
 setLocale("en");
 t.welcome({ name: "Alice" }); // => "Welcome, Alice!"
+t.close(); // => "Close"
 
 // Specify a locale for an individual call
-t.welcome({ name: "太郎" }, { locale: "ja" }); // => "ようこそ、太郎 さん！"
+t.welcome({ name: "太郎" }, { locale: "ja" }); // => "ようこそ、太郎さん！"
+t.close({ locale: "ja" }); // => "閉じる"
 ```
 
 - Object keys (`"en"`, `"ja"`) are used directly as locale identifiers, backed by separate `FluentBundle` instances so pluralization rules and `NUMBER` / `DATETIME` formatting match each locale.
-- TypeScript statically verifies that message keys and argument types match across all locales.
+- Duplicate message IDs within the same locale array are reported as both TypeScript type errors and runtime errors.
+- TypeScript statically verifies that the aggregated message keys and argument types match across all locales.
 
 ### Code-Split Bundle with Dynamic Imports (`createAsyncMessages`)
 
@@ -184,13 +218,14 @@ t.welcome({ name: "太郎" }, { locale: "ja" }); // => "ようこそ、太郎 �
 import { createAsyncMessages } from "fluent-content-mapper";
 
 const loader = createAsyncMessages({
-    en: () => import("./en.ftl"),
-    ja: () => import("./ja.ftl"),
+    en: () => [import("@/locales/en/common.ftl"), import("./home.en.ftl")],
+    ja: () => [import("@/locales/ja/common.ftl"), import("./home.ja.ftl")],
 });
 
-// Load only the requested locale chunk on demand
+// Load only the requested locale chunks on demand
 const t = await loader.load("en");
-t.welcome({ name: "Alice" });
+t.welcome({ name: "Alice" }); // => "Welcome, Alice!"
+t.close(); // => "Close"
 ```
 
 Because this uses standard dynamic `import()`, bundlers split each locale into its own chunk automatically without extra configuration.
@@ -210,7 +245,7 @@ import * as ja from "./ja.ftl";
 const localeStorage = new AsyncLocalStorage<string>();
 setLocaleResolver(() => localeStorage.getStore());
 
-const messages = createMessages({ en, ja });
+const messages = createMessages({ en: [en], ja: [ja] });
 
 // Option 1: run each request inside AsyncLocalStorage
 await localeStorage.run("ja", async () => {
