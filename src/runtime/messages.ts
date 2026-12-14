@@ -51,7 +51,9 @@ type NoDuplicateKeys<
 				]
 			: never;
 
-export type LocaleModules = Record<string, readonly object[]>;
+export type NonEmptyModules = readonly [object, ...object[]];
+
+export type LocaleModules = Record<string, NonEmptyModules>;
 
 type MergedLocales<TLocales extends LocaleModules> = {
 	[L in keyof TLocales]: MergedMessages<TLocales[L]>;
@@ -225,7 +227,7 @@ function mergeModuleList(modules: readonly object[]): Record<string, unknown> {
 /**
  * Combine multiple `.ftl` modules for a single locale into one messages namespace.
  */
-export function createMessages<const TModules extends readonly object[]>(
+export function createMessages<const TModules extends NonEmptyModules>(
 	modules: TModules & NoInfer<NoDuplicateKeys<TModules>>,
 ): MergedMessages<TModules>;
 /**

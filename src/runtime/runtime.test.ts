@@ -436,8 +436,6 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		const bound = bindLocale(m, "en");
 		expect(bound.close()).toBe("Close");
 		setLocaleResolver(null);
-
-		expect(createMessages([])).toEqual({});
 	});
 
 	it("aggregates multiple modules per locale with differing file splits in createMessages", () => {
