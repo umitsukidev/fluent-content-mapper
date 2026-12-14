@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 
-import { fixture } from "./consumer.ts";
+import { fixture } from "../../consumer.ts";
 import {
 	expectedJsdocBody,
 	extractCompletionDocumentation,
@@ -15,7 +15,7 @@ import {
 	startTypeScriptLsp,
 	type LspLocation,
 	type TypeScriptLspClient,
-} from "./lsp.ts";
+} from "../../lsp.ts";
 
 interface LspTestContext {
 	entryPath: string;

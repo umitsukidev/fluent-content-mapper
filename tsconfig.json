@@ -5,6 +5,7 @@
 		"scripts/**/*.ts",
 		"e2e/*.ts",
 		"e2e/adapters/**/*.ts",
+		"e2e/tests/**/*.ts",
 		"vitest.config.ts",
 		"vitest.config.e2e.ts",
 		"tsdown.config.ts",

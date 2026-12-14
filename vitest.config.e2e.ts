@@ -3,25 +3,22 @@ import { defineConfig } from "vitest/config";
 
 import { observe } from "./e2e/dev.ts";
 
-const include = ["e2e/*.test.ts"];
 export default defineConfig({
 	test: {
 		globalSetup: "./e2e/setup.ts",
 		maxWorkers: 3,
 		projects: [
-			{ test: { name: "build", include, testTimeout: 35000 } },
+			{
+				test: {
+					name: "build",
+					include: ["e2e/tests/build/*.test.ts"],
+					testTimeout: 35000,
+				},
+			},
 			{
 				test: {
 					name: "dev",
-					include,
-					exclude: [
-						"e2e/node.test.ts",
-						"e2e/typecheck.test.ts",
-						"e2e/mapper.test.ts",
-						"e2e/protocol.test.ts",
-						"e2e/loader.test.ts",
-						"e2e/lsp.test.ts",
-					],
+					include: ["e2e/tests/dev/*.test.ts"],
 					testTimeout: 35000,
 					browser: {
 						enabled: true,
@@ -31,6 +28,20 @@ export default defineConfig({
 						instances: [{ browser: "chromium" }],
 						commands: { observe },
 					},
+				},
+			},
+			{
+				test: {
+					name: "content-mapper",
+					include: ["e2e/tests/content-mapper/*.test.ts"],
+					testTimeout: 35000,
+				},
+			},
+			{
+				test: {
+					name: "lsp",
+					include: ["e2e/tests/lsp/*.test.ts"],
+					testTimeout: 35000,
 				},
 			},
 		],
