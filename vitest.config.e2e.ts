@@ -20,6 +20,7 @@ export default defineConfig({
 						"e2e/mapper.test.ts",
 						"e2e/protocol.test.ts",
 						"e2e/loader.test.ts",
+						"e2e/lsp.test.ts",
 					],
 					testTimeout: 35000,
 					browser: {
