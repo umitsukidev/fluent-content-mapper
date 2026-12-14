@@ -78,11 +78,17 @@ type UnionToIntersection<T> = (T extends unknown ? (value: T) => void : never) e
 ) => void
 	? I
 	: never;
+type SimplifyArgs<T> = {
+	[K in keyof T]: T[K];
+} & {};
 type ArgsOf<T> = T extends (...args: infer P) => string ? ([] extends P ? never : P[0]) : never;
 type CallResult<Optional extends boolean> = Optional extends true ? string | undefined : string;
 type MappedCallable<T, Optional extends boolean> = [ArgsOf<T>] extends [never]
 	? (options?: FormatOptions) => CallResult<Optional>
-	: (args: UnionToIntersection<ArgsOf<T>>, options?: FormatOptions) => CallResult<Optional>;
+	: (
+			args: SimplifyArgs<UnionToIntersection<ArgsOf<T>>>,
+			options?: FormatOptions,
+		) => CallResult<Optional>;
 type MissingKey<T, K extends PropertyKey> = T extends unknown
 	? K extends keyof T
 		? never
