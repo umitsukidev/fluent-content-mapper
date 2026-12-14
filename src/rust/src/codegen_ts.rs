@@ -15,6 +15,14 @@ struct TsWriter {
     mappings: Vec<[u32; 5]>,
 }
 
+fn format_jsdoc_lines(text: &str, format_line: fn(&str) -> String) -> String {
+    text.replace("*/", "*\\/")
+        .split('\n')
+        .map(format_line)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 impl TsWriter {
     fn new() -> Self {
         Self {
@@ -51,20 +59,32 @@ impl TsWriter {
         if let Some(p) = preview
             && !p.is_empty()
         {
-            blocks.push(p.replace("*/", "*\\/"));
+            blocks.push(format_jsdoc_lines(p, |line| {
+                if line.is_empty() {
+                    ">".to_string()
+                } else {
+                    format!("> {line}")
+                }
+            }));
         }
         if let Some(c) = comment
             && !c.is_empty()
         {
-            blocks.push(c.replace("*/", "*\\/"));
+            blocks.push(format_jsdoc_lines(c, |line| {
+                if line.is_empty() {
+                    String::new()
+                } else {
+                    format!("*{line}*")
+                }
+            }));
         }
         if blocks.is_empty() {
             return;
         }
-        let body = blocks.join("\n\n");
+        let body = format!("{}\n\n---", blocks.join("\n\n"));
         self.push_str(indent);
         self.push_str("/**\n");
-        for line in body.lines() {
+        for line in body.split('\n') {
             self.push_str(indent);
             if line.is_empty() {
                 self.push_str(" *\n");
@@ -74,6 +94,8 @@ impl TsWriter {
                 self.push_str("\n");
             }
         }
+        self.push_str(indent);
+        self.push_str(" *\n");
         self.push_str(indent);
         self.push_str(" */\n");
     }
