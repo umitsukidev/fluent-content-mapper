@@ -471,3 +471,104 @@ fn condenses_shared_term_sccs_for_common_and_per_locale_modes() {
             .contains("export const _st_b = /* @__PURE__ */ defineLocaleTerm({ \"en\": _loc_en_a, \"ja\": _loc_ja_a });")
     );
 }
+
+#[wasm_bindgen_test]
+fn diagnoses_undefined_nested_term_references_in_shared_terms() {
+    let direct_missing = compile_both(AnalyzeInput {
+        file_name: "messages.ftl".to_string(),
+        source: "welcome = Welcome to { -brand }\n".to_string(),
+        shared_terms: vec![SharedTermFile {
+            path: "terms.ftl".to_string(),
+            source: "-brand = { -undefined-term }\n".to_string(),
+            locale: None,
+        }],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    assert_eq!(direct_missing.diagnostics.len(), 1);
+    assert_eq!(
+        direct_missing.diagnostics[0].code,
+        diag_code::UNDEFINED_TERM
+    );
+    assert!(
+        direct_missing.diagnostics[0]
+            .message_text
+            .contains("-undefined-term")
+    );
+
+    let chained_missing = compile_both(AnalyzeInput {
+        file_name: "messages.ftl".to_string(),
+        source: "welcome = Welcome to { -a }\n".to_string(),
+        shared_terms: vec![SharedTermFile {
+            path: "terms.ftl".to_string(),
+            source: "-a = { -b }\n-b = { -missing }\n".to_string(),
+            locale: None,
+        }],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    assert_eq!(chained_missing.diagnostics.len(), 1);
+    assert_eq!(
+        chained_missing.diagnostics[0].code,
+        diag_code::UNDEFINED_TERM
+    );
+    assert!(
+        chained_missing.diagnostics[0]
+            .message_text
+            .contains("-missing")
+    );
+
+    let per_locale_missing = compile_both(AnalyzeInput {
+        file_name: "messages.ftl".to_string(),
+        source: "welcome = Welcome to { -brand }\n".to_string(),
+        shared_terms: vec![
+            SharedTermFile {
+                path: "en/terms.ftl".to_string(),
+                source: "-brand = { -missing }\n".to_string(),
+                locale: Some("en".to_string()),
+            },
+            SharedTermFile {
+                path: "ja/terms.ftl".to_string(),
+                source: "-brand = { -missing }\n".to_string(),
+                locale: Some("ja".to_string()),
+            },
+        ],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    assert_eq!(per_locale_missing.diagnostics.len(), 1);
+    assert_eq!(
+        per_locale_missing.diagnostics[0].code,
+        diag_code::UNDEFINED_TERM
+    );
+    assert!(
+        per_locale_missing.diagnostics[0]
+            .message_text
+            .contains("-missing")
+    );
+
+    let valid_nested = compile_both(AnalyzeInput {
+        file_name: "messages.ftl".to_string(),
+        source: "welcome = Welcome to { -a }\n".to_string(),
+        shared_terms: vec![SharedTermFile {
+            path: "terms.ftl".to_string(),
+            source: "-a = { -b }\n-b = OK\n".to_string(),
+            locale: None,
+        }],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    assert!(
+        valid_nested.diagnostics.is_empty(),
+        "diagnostics: {:?}",
+        valid_nested.diagnostics
+    );
+}

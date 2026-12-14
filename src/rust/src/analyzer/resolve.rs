@@ -64,6 +64,7 @@ impl PatternResolver<'_> {
             return true;
         }
 
+        let mut reported_undefined = HashSet::new();
         for def in defs {
             let pattern = match attr {
                 Some(attr_name) => {
@@ -83,13 +84,21 @@ impl PatternResolver<'_> {
                 None => &def.value_pattern,
             };
             for nested in &pattern.references {
-                if let RefKind::Term = nested.kind {
-                    self.resolve_shared_term(
+                if let RefKind::Term = nested.kind
+                    && !self.resolve_shared_term(
                         &nested.id,
                         nested.attribute.as_deref(),
                         ref_start,
                         ref_len,
-                    );
+                    )
+                    && reported_undefined.insert(nested.id.clone())
+                {
+                    self.diagnostics.push(FtlDiagnostic {
+                        message_text: format!("Undefined Fluent term \"-{}\".", nested.id),
+                        start: ref_start,
+                        length: ref_len,
+                        code: diag_code::UNDEFINED_TERM,
+                    });
                 }
             }
         }

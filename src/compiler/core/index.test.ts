@@ -168,4 +168,19 @@ describe("FTL compilation (WASM)", () => {
 		expect(js.jsCode).toContain("_scope.defineMessage(");
 		expect(js.jsCode).toContain("_scope.defineMessageWithArgs(");
 	});
+
+	it("diagnoses undefined nested term references inside shared terms", () => {
+		const input = {
+			fileName: "messages.ftl",
+			source: "welcome = Welcome to { -brand }\n",
+			sharedTerms: [{ path: "terms.ftl", source: "-brand = { -undefined-term }\n" }],
+		};
+		const ts = compileFtlToTs(input);
+		const js = compileFtlToJs(input);
+
+		expect(ts.diagnostics).toEqual(js.diagnostics);
+		expect(ts.diagnostics).toHaveLength(1);
+		expect(ts.diagnostics[0]?.code).toBe(1004);
+		expect(ts.diagnostics[0]?.messageText).toContain("-undefined-term");
+	});
 });
