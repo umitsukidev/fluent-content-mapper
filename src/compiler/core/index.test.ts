@@ -169,6 +169,20 @@ describe("FTL compilation (WASM)", () => {
 		expect(js.jsCode).toContain("_scope.defineMessageWithArgs(");
 	});
 
+	it("aliases runtime imports when they collide with message export names", () => {
+		const res = compileFtlToJs({
+			fileName: "collision.ftl",
+			source: "create-fluent-scope = Create a scope\n",
+		});
+
+		expect(res.diagnostics).toEqual([]);
+		expect(res.jsCode).toContain(
+			'import { createFluentScope as _rt_createFluentScope } from "fluent-content-mapper/runtime";',
+		);
+		expect(res.jsCode).toContain("const _scope = /* @__PURE__ */ _rt_createFluentScope();");
+		expect(res.jsCode).toContain("export const createFluentScope =");
+	});
+
 	it("normalizes hyphenated locale identifiers in per-locale shared terms JS", () => {
 		const res = generateSharedTermsJs({
 			sharedTerms: [
