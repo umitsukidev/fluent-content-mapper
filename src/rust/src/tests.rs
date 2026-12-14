@@ -471,3 +471,70 @@ fn condenses_shared_term_sccs_for_common_and_per_locale_modes() {
             .contains("export const _st_b = /* @__PURE__ */ defineLocaleTerm({ \"en\": _loc_en_a, \"ja\": _loc_ja_a });")
     );
 }
+
+#[wasm_bindgen_test]
+fn aliases_runtime_imports_that_collide_with_message_exports() {
+    let source = "\
+-brand = Fluent
+create-fluent-scope = Create scope
+define-attribute-group =
+    .label = Group label
+define-message-with-attributes = With attrs
+    .hint = Hint
+define-resource = { -brand } { define-fluent-helper }
+define-fluent-helper = Helper
+define-term = Term
+";
+    let out = compile_both(AnalyzeInput {
+        file_name: "collisions.ftl".to_string(),
+        source: source.to_string(),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    assert!(
+        out.diagnostics.is_empty(),
+        "diagnostics: {:?}",
+        out.diagnostics
+    );
+    assert!(
+        out.js_code
+            .contains("createFluentScope as _rt_createFluentScope")
+    );
+    assert!(
+        out.js_code
+            .contains("defineAttributeGroup as _rt_defineAttributeGroup")
+    );
+    assert!(
+        out.js_code
+            .contains("defineMessageWithAttributes as _rt_defineMessageWithAttributes")
+    );
+    assert!(out.js_code.contains("defineResource as _rt_defineResource"));
+    assert!(out.js_code.contains("defineTerm as _rt_defineTerm"));
+
+    assert!(
+        out.js_code
+            .contains("const _scope = /* @__PURE__ */ _rt_createFluentScope();")
+    );
+    assert!(out.js_code.contains("/* @__PURE__ */ _rt_defineTerm("));
+    assert!(out.js_code.contains("/* @__PURE__ */ _rt_defineResource("));
+    assert!(
+        out.js_code
+            .contains("/* @__PURE__ */ _rt_defineAttributeGroup(")
+    );
+    assert!(
+        out.js_code
+            .contains("/* @__PURE__ */ _rt_defineMessageWithAttributes(")
+    );
+
+    assert!(out.js_code.contains("export const createFluentScope ="));
+    assert!(out.js_code.contains("export const defineAttributeGroup ="));
+    assert!(
+        out.js_code
+            .contains("export const defineMessageWithAttributes =")
+    );
+    assert!(out.js_code.contains("export const defineResource ="));
+    assert!(out.js_code.contains("export const defineTerm ="));
+}
