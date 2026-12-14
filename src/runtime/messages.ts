@@ -88,12 +88,13 @@ type MissingKey<T, K extends PropertyKey> = T extends unknown
 		? never
 		: true
 	: never;
-type MappedAttributes<T> = {
-	readonly [A in UnionKeys<T>]: MappedCallable<
-		EntryAt<T, A>,
-		true extends MissingKey<T, A> ? true : false
+type MappedAttributesFrom<TUnion, TAll> = {
+	readonly [A in keyof TAll]: MappedCallable<
+		EntryAt<TUnion, A>,
+		true extends MissingKey<TUnion, A> ? true : false
 	>;
 };
+type MappedAttributes<T> = MappedAttributesFrom<T, UnionToIntersection<T>>;
 type MappedEntry<T> = [T] extends [(...args: never[]) => string]
 	? [UnionKeys<T>] extends [never]
 		? MappedCallable<T, false>

@@ -276,4 +276,59 @@ describe("FTL compilation (WASM)", () => {
 		expect(allowedTs.tsCode).toContain("readonly eval:");
 		expect(allowedTs.tsCode).toContain("readonly arguments:");
 	});
+
+	it("formats JSDoc with code previews, italic comments, and trailing separators", () => {
+		const res = compileFtlToTs({
+			fileName: "jsdoc.ftl",
+			source: [
+				"plain = Hello",
+				"",
+				"# Home screen greeting",
+				"welcome = Hello, { $name }!",
+				"",
+				"# Input fields",
+				"login-input =",
+				"    .placeholder = Email",
+				"",
+			].join("\n"),
+		});
+
+		expect(res.diagnostics).toEqual([]);
+		expect(res.tsCode).toContain(
+			["/**", " * `Hello`", " *", " * ---", " *", " */", "export declare const plain:"].join(
+				"\n",
+			),
+		);
+		expect(res.tsCode).toContain(
+			[
+				"/**",
+				" * `Hello, { $name }!`",
+				" *",
+				" * *Home screen greeting*",
+				" *",
+				" * ---",
+				" *",
+				" */",
+				"export declare const welcome:",
+			].join("\n"),
+		);
+		expect(res.tsCode).toContain(
+			[
+				"/**",
+				" * *Input fields*",
+				" *",
+				" * ---",
+				" *",
+				" */",
+				"export declare const loginInput: {",
+				"\t/**",
+				"\t * `Email`",
+				"\t *",
+				"\t * ---",
+				"\t *",
+				"\t */",
+				"\treadonly placeholder:",
+			].join("\n"),
+		);
+	});
 });

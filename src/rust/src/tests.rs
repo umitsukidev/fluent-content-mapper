@@ -880,3 +880,123 @@ step =
     assert!(allowed.ts_code.contains("readonly arguments:"));
     assert!(allowed.ts_code.contains("readonly default:"));
 }
+
+#[wasm_bindgen_test]
+fn formats_jsdoc_with_code_preview_italic_comment_and_separator() {
+    let source = "\
+value-only = Simple text
+
+# Comment line 1
+#
+# Comment line 2
+comment-only =
+    .label = Label text
+
+# Greeting shown on the home screen
+welcome = Hello, { $name }!
+
+multiline =
+    Line one
+
+    Line two
+
+escape-comment = /* stay */
+
+backtick = Use `code` here
+";
+    let out = compile_both(AnalyzeInput {
+        file_name: "jsdoc.ftl".to_string(),
+        source: source.to_string(),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    assert!(
+        out.diagnostics.is_empty(),
+        "diagnostics: {:?}",
+        out.diagnostics
+    );
+
+    assert!(out.ts_code.contains(
+        "\
+/**
+ * `Simple text`
+ *
+ * ---
+ *
+ */
+export declare const valueOnly:"
+    ));
+
+    assert!(out.ts_code.contains(
+        "\
+/**
+ * *Comment line 1*
+ *
+ * *Comment line 2*
+ *
+ * ---
+ *
+ */
+export declare const commentOnly: {
+\t/**
+\t * `Label text`
+\t *
+\t * ---
+\t *
+\t */
+\treadonly label:"
+    ));
+
+    assert!(out.ts_code.contains(
+        "\
+/**
+ * `Hello, { $name }!`
+ *
+ * *Greeting shown on the home screen*
+ *
+ * ---
+ *
+ */
+export declare const welcome:"
+    ));
+
+    assert!(out.ts_code.contains(
+        "\
+/**
+ * ```
+ * Line one
+ *
+ * Line two
+ * ```
+ *
+ * ---
+ *
+ */
+export declare const multiline:"
+    ));
+
+    assert!(out.ts_code.contains(
+        "\
+/**
+ * `/* stay *\\/`
+ *
+ * ---
+ *
+ */
+export declare const escapeComment:"
+    ));
+
+    assert!(out.ts_code.contains(
+        "\
+/**
+ * ``Use `code` here``
+ *
+ * ---
+ *
+ */
+export declare const backtick:"
+    ));
+}
