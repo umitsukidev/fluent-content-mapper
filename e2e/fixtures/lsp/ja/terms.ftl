@@ -1,0 +1,1 @@
+-brand = フルーエント { $variant }
