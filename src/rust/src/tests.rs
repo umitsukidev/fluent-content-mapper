@@ -473,6 +473,82 @@ fn condenses_shared_term_sccs_for_common_and_per_locale_modes() {
 }
 
 #[wasm_bindgen_test]
+fn avoids_synthetic_attribute_id_collisions_with_existing_messages() {
+    let declared_before = "\
+f-attr--login--label = Existing message
+
+login =
+    .label = Login
+";
+    let before_out = compile_both(AnalyzeInput {
+        file_name: "before.ftl".to_string(),
+        source: declared_before.to_string(),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    assert!(
+        before_out.diagnostics.is_empty(),
+        "diagnostics: {:?}",
+        before_out.diagnostics
+    );
+    assert!(before_out.js_code.contains(
+        "_scope.defineMessage(\"f-attr--login--label--1\", \"f-attr--login--label--1 = Login\")"
+    ));
+
+    let declared_after = "\
+login =
+    .label = Login
+
+f-attr--login--label = Existing message
+";
+    let after_out = compile_both(AnalyzeInput {
+        file_name: "after.ftl".to_string(),
+        source: declared_after.to_string(),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    assert!(
+        after_out.diagnostics.is_empty(),
+        "diagnostics: {:?}",
+        after_out.diagnostics
+    );
+    assert!(after_out.js_code.contains(
+        "_scope.defineMessage(\"f-attr--login--label--1\", \"f-attr--login--label--1 = Login\")"
+    ));
+
+    let multiple_collisions = "\
+login =
+    .label = Login
+
+f-attr--login--label = First existing
+f-attr--login--label--1 = Second existing
+";
+    let multi_out = compile_both(AnalyzeInput {
+        file_name: "multi.ftl".to_string(),
+        source: multiple_collisions.to_string(),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    assert!(
+        multi_out.diagnostics.is_empty(),
+        "diagnostics: {:?}",
+        multi_out.diagnostics
+    );
+    assert!(multi_out.js_code.contains(
+        "_scope.defineMessage(\"f-attr--login--label--2\", \"f-attr--login--label--2 = Login\")"
+    ));
+}
+
+#[wasm_bindgen_test]
 fn normalizes_hyphenated_locale_identifiers_in_shared_terms() {
     let out = generate_shared_terms_js(SharedTermsJsInput {
         shared_terms: vec![

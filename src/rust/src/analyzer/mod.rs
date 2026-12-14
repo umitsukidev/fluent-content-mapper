@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct AnalyzedAttribute {
     pub name: String,
     pub export_name: String,
+    pub synthetic_id: String,
     pub id_utf16_start: u32,
     pub id_utf16_len: u32,
     pub preview: String,
