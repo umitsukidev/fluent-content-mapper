@@ -37,14 +37,19 @@ type DuplicateKeyCheck<TModule extends object, TSeen extends string> = {
 type NoDuplicateKeys<
 	TModules extends readonly object[],
 	TSeen extends string = never,
-> = TModules extends readonly []
-	? readonly []
-	: TModules extends readonly [infer Head extends object, ...infer Tail extends readonly object[]]
-		? readonly [
-				DuplicateKeyCheck<Head, TSeen>,
-				...NoDuplicateKeys<Tail, TSeen | Extract<keyof Head, string>>,
-			]
-		: readonly object[];
+> = number extends TModules["length"]
+	? never
+	: TModules extends readonly []
+		? readonly []
+		: TModules extends readonly [
+					infer Head extends object,
+					...infer Tail extends readonly object[],
+			  ]
+			? readonly [
+					DuplicateKeyCheck<Head, TSeen>,
+					...NoDuplicateKeys<Tail, TSeen | Extract<keyof Head, string>>,
+				]
+			: never;
 
 export type LocaleModules = Record<string, readonly object[]>;
 

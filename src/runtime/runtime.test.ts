@@ -415,6 +415,11 @@ describe("Fluent runtime and multi-locale helpers", () => {
 			(args: { readonly name: string | number }, options?: FormatOptions) => string
 		>();
 
+		const tuple = [common, home] as const;
+		const fromTuple = createMessages(tuple);
+		expectTypeOf(fromTuple.close).toEqualTypeOf<(options?: FormatOptions) => string>();
+		expect(fromTuple.close({ locale: "en" })).toBe("Close");
+
 		// defaultLocale on home.welcome works without setLocale; common.close requires locale
 		expect(m.welcome({ name: "Alice" })).toBe("Welcome, \u2068Alice\u2069!");
 		expect(() => m.close()).toThrow("Fluent locale is not configured");
@@ -477,12 +482,12 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		const a = { close: scopeA.defineMessage("close", "close = Close") };
 		const b = { close: scopeB.defineMessage("close", "close = Exit") };
 
-		const singleModules: readonly object[] = [a, b];
+		const singleModules: readonly [object, object] = [a, b];
 		expect(() => createMessages(singleModules)).toThrow(
 			'Duplicate Fluent message key "close" across merged modules.',
 		);
 
-		const multiLocales: Record<string, readonly object[]> = { en: [a, b] };
+		const multiLocales: { en: readonly [object, object] } = { en: [a, b] };
 		expect(() => createMessages(multiLocales)).toThrow(
 			'Duplicate Fluent message key "close" across merged modules.',
 		);
@@ -519,7 +524,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		let dupAttempts = 0;
 		const dupLoader = createAsyncMessages(() => {
 			dupAttempts += 1;
-			const mods: readonly [Promise<object>, ...Promise<object>[]] = [
+			const mods: readonly [Promise<object>, Promise<object>] = [
 				Promise.resolve({ close: scope.defineMessage("close", "close = Close") }),
 				Promise.resolve({ close: scope.defineMessage("close", "close = Exit") }),
 			];
