@@ -3,11 +3,11 @@ import { createMessages, createAsyncMessages, setLocale } from "fluent-content-m
 import * as en from "./en/messages.ftl";
 import * as ja from "./ja/messages.ftl";
 export async function run() {
-	const t = createMessages({ en, ja });
+	const t = createMessages({ en: [en], ja: [ja] });
 	setLocale("en");
 	const loader = createAsyncMessages({
-		en: () => import("./en/messages.ftl"),
-		ja: () => import("./ja/messages.ftl"),
+		en: () => [import("./en/messages.ftl")],
+		ja: () => [import("./ja/messages.ftl")],
 	});
 	const asyncJa = await loader.load("ja");
 	return [

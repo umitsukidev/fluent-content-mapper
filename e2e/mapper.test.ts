@@ -129,6 +129,8 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 			"    .extra = Extra",
 		].join("\n");
 
+		await writeFile(path.join(root, "src/locales/en/common.ftl"), "close = Close\n");
+		await writeFile(path.join(root, "src/locales/ja/common.ftl"), "close = 閉じる\n");
 		await writeFile(path.join(root, "src/locales/en/messages.ftl"), enFtl);
 		await writeFile(path.join(root, "src/locales/ja/messages.ftl"), jaFtl);
 
@@ -147,7 +149,9 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				"  updatedAt,",
 				"  welcome,",
 				'} from "./locales/en/messages.ftl";',
+				'import * as enCommon from "./locales/en/common.ftl";',
 				'import * as en from "./locales/en/messages.ftl";',
+				'import * as jaCommon from "./locales/ja/common.ftl";',
 				'import * as ja from "./locales/ja/messages.ftl";',
 				"",
 				"const a: string = appTitle();",
@@ -163,11 +167,15 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				"const btnLabel: string = button.label();",
 				'const lang: string = language({ locale: "ja" });',
 				"",
-				"const t = createMessages({ en, ja });",
+				"const single = createMessages([enCommon, en]);",
+				"const singleClose: string = single.close();",
+				'const singleWelcome: string = single.welcome({ name: "Alice" });',
+				"const t = createMessages({ en: [enCommon, en], ja: [jaCommon, ja] });",
 				'setLocale("ja");',
 				"setLocaleResolver(() => undefined);",
 				'const j: string = t.welcome({ name: "太郎" });',
 				'const k: string = t.welcome({ name: "Alice" }, { locale: "en" });',
+				"const closeJa: string = t.close();",
 				'const bound = bindLocale(t, "ja");',
 				'const l: string = bound.language({ locale: "en" });',
 				'const mixed: string = t.different({ locale: "value" });',
@@ -177,17 +185,24 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				"const sparse: string | undefined = t.sparse.extra();",
 				"const typed: string = t.typed({ count: 1 });",
 				"",
+				"const singleLoader = createAsyncMessages(() => [",
+				'  import("./locales/en/common.ftl"),',
+				'  import("./locales/en/messages.ftl"),',
+				"]);",
 				"const loader = createAsyncMessages({",
-				'  en: () => import("./locales/en/messages.ftl"),',
-				'  ja: () => import("./locales/ja/messages.ftl"),',
+				'  en: () => [import("./locales/en/common.ftl"), import("./locales/en/messages.ftl")],',
+				'  ja: () => [import("./locales/ja/common.ftl"), import("./locales/ja/messages.ftl")],',
 				"});",
 				"async function checkLoaded() {",
+				"  const loadedSingle = await singleLoader.load();",
+				"  const singleAsyncClose: string = loadedSingle.close();",
 				'  const loaded = await loader.load("ja");',
+				"  const loadedClose: string = loaded.close();",
 				'  const exact: string = loaded.different({ locale: "value" });',
 				"  const exactAttr: string = loaded.different.length();",
-				"  void [exact, exactAttr];",
+				"  void [singleAsyncClose, loadedClose, exact, exactAttr];",
 				"}",
-				"void [loader, checkLoaded, mixed, shared, optional, groupOptional, sparse, typed];",
+				"void [singleClose, singleWelcome, closeJa, singleLoader, loader, checkLoaded, mixed, shared, optional, groupOptional, sparse, typed];",
 				"void [a, b, c, d, e, f, g, h, i, j, k, l, btn, btnLabel, lang];",
 				"",
 			].join("\n"),
@@ -196,6 +211,7 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 		const outcome = await runTsc(root);
 		expect(outcome.exitCode, `stdout:\n${outcome.stdout}\nstderr:\n${outcome.stderr}`).toBe(0);
 
+		await writeFile(path.join(root, "src/locales/en/dup.ftl"), "welcome = Duplicate\n");
 		await writeFile(path.join(root, "src/locales/ja/missing.ftl"), "other = Other\n");
 		await writeFile(
 			path.join(root, "src/locales/ja/shape.ftl"),
@@ -205,15 +221,20 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 			path.join(root, "src/invalid.ts"),
 			[
 				'import { createAsyncMessages, createMessages } from "fluent-content-mapper";',
+				'import * as dup from "./locales/en/dup.ftl";',
 				'import * as en from "./locales/en/messages.ftl";',
 				'import * as ja from "./locales/ja/messages.ftl";',
 				'import * as missing from "./locales/ja/missing.ftl";',
 				'import * as shape from "./locales/ja/shape.ftl";',
-				"createMessages({ en, missing });",
-				"createMessages({ en, shape });",
-				'createAsyncMessages({ en: () => import("./locales/en/messages.ftl"), missing: () => import("./locales/ja/missing.ftl") });',
-				'createAsyncMessages({ en: () => import("./locales/en/messages.ftl"), shape: () => import("./locales/ja/shape.ftl") });',
-				"const t = createMessages({ en, ja });",
+				"createMessages([en, dup]);",
+				"createMessages({ en: [en], missing: [missing] });",
+				"createMessages({ en: [en], shape: [shape] });",
+				"createMessages({ en: [en, dup], ja: [ja] });",
+				'createAsyncMessages(() => [import("./locales/en/messages.ftl"), import("./locales/en/dup.ftl")]);',
+				'createAsyncMessages({ en: () => [import("./locales/en/messages.ftl")], missing: () => [import("./locales/ja/missing.ftl")] });',
+				'createAsyncMessages({ en: () => [import("./locales/en/messages.ftl")], shape: () => [import("./locales/ja/shape.ftl")] });',
+				'createAsyncMessages({ en: () => [import("./locales/en/messages.ftl"), import("./locales/en/dup.ftl")], ja: () => [import("./locales/ja/messages.ftl")] });',
+				"const t = createMessages({ en: [en], ja: [ja] });",
 				't.different.shared({ first: "one" });',
 				"const required: string = t.group.japanese();",
 				't.typed({ count: "wrong" });',
@@ -222,7 +243,7 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 		);
 		const invalid = await runTsc(root);
 		expect(invalid.exitCode).not.toBe(0);
-		for (const line of [6, 7, 8, 9, 11, 12, 13]) {
+		for (const line of [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18]) {
 			expect(invalid.stdout).toContain(`invalid.ts(${line},`);
 		}
 	});
