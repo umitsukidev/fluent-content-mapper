@@ -1,5 +1,17 @@
 # fluent-content-mapper
 
+## 0.5.1
+
+### Patch Changes
+
+- [#71](https://github.com/umitsukidev/fluent-content-mapper/pull/71) [`2d95500`](https://github.com/umitsukidev/fluent-content-mapper/commit/2d95500ab4816dc3f37a6e152203fde51a7a7c69) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Diagnose undefined nested term references inside shared terms during static analysis instead of letting them fail at runtime.
+
+- [#72](https://github.com/umitsukidev/fluent-content-mapper/pull/72) [`5a864de`](https://github.com/umitsukidev/fluent-content-mapper/commit/5a864debd8b1b4dd77a4136a57a03ff3f32b0c02) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Alias generated runtime helper imports when a Fluent message produces a conflicting camelCase export name (such as `create-fluent-scope`).
+
+- [#70](https://github.com/umitsukidev/fluent-content-mapper/pull/70) [`7ec7e76`](https://github.com/umitsukidev/fluent-content-mapper/commit/7ec7e7608d49d0f6153e38fb2789f633654e85cb) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Normalize non-identifier characters in internal constant prefixes so BCP 47 locales with hyphens (such as `en-US` or `zh-Hant`) generate valid JavaScript for per-locale shared terms.
+
+- [#74](https://github.com/umitsukidev/fluent-content-mapper/pull/74) [`1e7a4eb`](https://github.com/umitsukidev/fluent-content-mapper/commit/1e7a4eb5434be2a2815a95c1e877085845faa517) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Collect all message IDs before assigning synthetic attribute IDs and reuse the resolved ID during JavaScript code generation to prevent collisions with existing messages.
+
 ## 0.5.0
 
 ### Minor Changes
