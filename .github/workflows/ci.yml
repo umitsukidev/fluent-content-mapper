@@ -35,7 +35,7 @@ jobs:
             env:
               FLUENT_CONTENT_MAPPER_CI_ARCHIVE: ${{ runner.temp }}/fluent-content-mapper.tgz
             run: |
-              pnpm exec playwright install --with-deps chromium --only-shell
+              pnpm --filter @repo/e2e exec playwright install --with-deps chromium --only-shell
               pnpm test:e2e
       - if: always()
         run: rm -f -- "$RUNNER_TEMP/fluent-content-mapper.tgz"

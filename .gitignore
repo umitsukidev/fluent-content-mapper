@@ -7,10 +7,4 @@ node_modules
 generated
 src/generated
 dist
-
-
-# Added by cargo
-
-/target
-/.e2e-*
-/.vitest
+.vitest

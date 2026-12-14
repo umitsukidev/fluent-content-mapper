@@ -1,24 +1,24 @@
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
-import { observe } from "./e2e/dev.ts";
+import { observe } from "./dev.ts";
 
 export default defineConfig({
 	test: {
-		globalSetup: "./e2e/setup.ts",
+		globalSetup: "./setup.ts",
 		maxWorkers: 3,
 		projects: [
 			{
 				test: {
 					name: "build",
-					include: ["e2e/tests/build/*.test.ts"],
+					include: ["tests/build/*.test.ts"],
 					testTimeout: 35000,
 				},
 			},
 			{
 				test: {
 					name: "dev",
-					include: ["e2e/tests/dev/*.test.ts"],
+					include: ["tests/dev/*.test.ts"],
 					testTimeout: 35000,
 					browser: {
 						enabled: true,
@@ -33,21 +33,21 @@ export default defineConfig({
 			{
 				test: {
 					name: "content-mapper",
-					include: ["e2e/tests/content-mapper/*.test.ts"],
+					include: ["tests/content-mapper/*.test.ts"],
 					testTimeout: 35000,
 				},
 			},
 			{
 				test: {
 					name: "typecheck",
-					include: ["e2e/tests/typecheck/*.test.ts"],
+					include: ["tests/typecheck/*.test.ts"],
 					testTimeout: 35000,
 				},
 			},
 			{
 				test: {
 					name: "lsp",
-					include: ["e2e/tests/lsp/*.test.ts"],
+					include: ["tests/lsp/*.test.ts"],
 					testTimeout: 35000,
 				},
 			},

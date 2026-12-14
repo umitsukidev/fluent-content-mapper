@@ -14,7 +14,9 @@ declare module "vitest" {
 
 export default async function setup(project: Pick<TestProject, "provide">) {
 	using preparation = new DisposableStack();
-	const directory = preparation.use(mkdtempDisposableSync(path.resolve(".e2e-")));
+	const directory = preparation.use(
+		mkdtempDisposableSync(path.resolve(import.meta.dirname, ".e2e-")),
+	);
 	preparation.use(mountRamDisk(directory.path));
 	// Vitest may exit without awaiting teardown. Both paths must dispose the live stack.
 	let resources = preparation;
