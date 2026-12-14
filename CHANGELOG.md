@@ -1,5 +1,13 @@
 # fluent-content-mapper
 
+## 0.6.1
+
+### Patch Changes
+
+- [#102](https://github.com/umitsukidev/fluent-content-mapper/pull/102) [`e3ad0b8`](https://github.com/umitsukidev/fluent-content-mapper/commit/e3ad0b883d948135c99c428f61a24e8830d5126a) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Preserve Go to Definition and hover JSDoc for message attributes after multi-locale `createMessages` composition, and format generated JSDoc with code-formatted previews, italic comments, and trailing separators for readability across locales.
+
+- [#104](https://github.com/umitsukidev/fluent-content-mapper/pull/104) [`c4a9026`](https://github.com/umitsukidev/fluent-content-mapper/commit/c4a9026d8d0bc159882876868c8a8d5695c3ae95) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Simplify combined message argument and attribute group types after multi-locale `createMessages` composition so hover and completion displays show normalized object types instead of redundant intersections or internal mapped type aliases.
+
 ## 0.6.0
 
 ### Minor Changes
