@@ -471,3 +471,47 @@ fn condenses_shared_term_sccs_for_common_and_per_locale_modes() {
             .contains("export const _st_b = /* @__PURE__ */ defineLocaleTerm({ \"en\": _loc_en_a, \"ja\": _loc_ja_a });")
     );
 }
+
+#[wasm_bindgen_test]
+fn normalizes_hyphenated_locale_identifiers_in_shared_terms() {
+    let out = generate_shared_terms_js(SharedTermsJsInput {
+        shared_terms: vec![
+            SharedTermFile {
+                path: "en-US/terms.ftl".to_string(),
+                source: "-brand = Example US\n".to_string(),
+                locale: Some("en-US".to_string()),
+            },
+            SharedTermFile {
+                path: "zh-Hant/terms.ftl".to_string(),
+                source: "-brand = 範例\n".to_string(),
+                locale: Some("zh-Hant".to_string()),
+            },
+            SharedTermFile {
+                path: "en_US/terms.ftl".to_string(),
+                source: "-brand = Underscore US\n".to_string(),
+                locale: Some("en_US".to_string()),
+            },
+        ],
+        runtime_import: None,
+    });
+    assert!(
+        out.diagnostics.is_empty(),
+        "diagnostics: {:?}",
+        out.diagnostics
+    );
+    assert!(
+        out.js_code
+            .contains("const _loc_en_US_brand = /* @__PURE__ */ defineTerm(")
+    );
+    assert!(
+        out.js_code
+            .contains("const _loc_en_US_brand_1 = /* @__PURE__ */ defineTerm(")
+    );
+    assert!(
+        out.js_code
+            .contains("const _loc_zh_Hant_brand = /* @__PURE__ */ defineTerm(")
+    );
+    assert!(out.js_code.contains(
+        "export const _st_brand = /* @__PURE__ */ defineLocaleTerm({ \"en-US\": _loc_en_US_brand, \"en_US\": _loc_en_US_brand_1, \"zh-Hant\": _loc_zh_Hant_brand });"
+    ));
+}
