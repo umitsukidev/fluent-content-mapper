@@ -6,7 +6,7 @@ use super::{
     },
 };
 use crate::{
-    identifier::{is_valid_export_identifier, is_valid_property_identifier, to_camel_case},
+    identifier::{ExportKind, ExportNameError, to_camel_case, validate_export_name},
     pattern::analyze_pattern,
     types::{FtlDiagnostic, SharedTermFile, diag_code},
     utf16::Utf16Index,
@@ -133,28 +133,42 @@ impl ResourceParser<'_> {
 
         let export_name = to_camel_case(&id);
         let mut valid_export = true;
-        if !is_valid_export_identifier(&export_name) {
-            self.diagnostics.push(FtlDiagnostic {
-                message_text: format!(
-                    "Fluent ID \"{id}\" produces invalid or reserved JS identifier \"{export_name}\"."
-                ),
-                start: id_start,
-                length: id_len,
-                code: diag_code::INVALID_EXPORT_NAME,
-            });
-            valid_export = false;
-        } else if let Some(existing_raw) = self.export_owners.get(&export_name) {
-            self.diagnostics.push(FtlDiagnostic {
-                message_text: format!(
-                    "Export name collision \"{export_name}\" between \"{existing_raw}\" and \"{id}\"."
-                ),
-                start: id_start,
-                length: id_len,
-                code: diag_code::INVALID_EXPORT_NAME,
-            });
-            valid_export = false;
-        } else {
-            self.export_owners.insert(export_name.clone(), id.clone());
+        match validate_export_name(&export_name, ExportKind::Message) {
+            Err(err) => {
+                let message_text = match err {
+                    ExportNameError::ThenableConflict => format!(
+                        "Fluent ID \"{id}\" produces export name \"{export_name}\", which conflicts with Promise resolution (thenable) in dynamic imports."
+                    ),
+                    ExportNameError::StrictRestricted => format!(
+                        "Fluent ID \"{id}\" produces strict mode restricted JS identifier \"{export_name}\"."
+                    ),
+                    ExportNameError::InvalidIdentifier | ExportNameError::ReservedWord => format!(
+                        "Fluent ID \"{id}\" produces invalid or reserved JS identifier \"{export_name}\"."
+                    ),
+                };
+                self.diagnostics.push(FtlDiagnostic {
+                    message_text,
+                    start: id_start,
+                    length: id_len,
+                    code: diag_code::INVALID_EXPORT_NAME,
+                });
+                valid_export = false;
+            }
+            Ok(()) => {
+                if let Some(existing_raw) = self.export_owners.get(&export_name) {
+                    self.diagnostics.push(FtlDiagnostic {
+                        message_text: format!(
+                            "Export name collision \"{export_name}\" between \"{existing_raw}\" and \"{id}\"."
+                        ),
+                        start: id_start,
+                        length: id_len,
+                        code: diag_code::INVALID_EXPORT_NAME,
+                    });
+                    valid_export = false;
+                } else {
+                    self.export_owners.insert(export_name.clone(), id.clone());
+                }
+            }
         }
 
         let mut seen_attr_exports: HashMap<String, String> = HashMap::new();
@@ -163,11 +177,17 @@ impl ResourceParser<'_> {
             let attr_name = attr.id.name.to_string();
             let (attr_start, attr_len) = utf16_id_span(self.source, &self.index, attr.id.name);
             let attr_export = to_camel_case(&attr_name);
-            if !is_valid_property_identifier(&attr_export) {
-                self.diagnostics.push(FtlDiagnostic {
-                    message_text: format!(
+            if let Err(err) = validate_export_name(&attr_export, ExportKind::Attribute) {
+                let message_text = match err {
+                    ExportNameError::ThenableConflict => format!(
+                        "Attribute \"{id}.{attr_name}\" produces property \"{attr_export}\", which makes the exported message thenable."
+                    ),
+                    _ => format!(
                         "Attribute \"{id}.{attr_name}\" produces invalid JS property \"{attr_export}\"."
                     ),
+                };
+                self.diagnostics.push(FtlDiagnostic {
+                    message_text,
                     start: attr_start,
                     length: attr_len,
                     code: diag_code::INVALID_EXPORT_NAME,

@@ -49,6 +49,24 @@ const JS_RESERVED_WORDS: &[&str] = &[
     "yield",
 ];
 
+const JS_STRICT_RESTRICTED_IDENTIFIERS: &[&str] = &["arguments", "eval"];
+
+const THENABLE_PROPERTY_NAMES: &[&str] = &["then"];
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ExportKind {
+    Message,
+    Attribute,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ExportNameError {
+    InvalidIdentifier,
+    ReservedWord,
+    StrictRestricted,
+    ThenableConflict,
+}
+
 pub fn to_camel_case(raw: &str) -> String {
     let segments: Vec<&str> = raw
         .split(['-', '_'])
@@ -89,8 +107,18 @@ pub fn is_valid_property_identifier(name: &str) -> bool {
     chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '$')
 }
 
-pub fn is_valid_export_identifier(name: &str) -> bool {
-    is_valid_property_identifier(name) && !JS_RESERVED_WORDS.contains(&name)
+pub fn validate_export_name(name: &str, kind: ExportKind) -> Result<(), ExportNameError> {
+    match (kind, name) {
+        (_, n) if !is_valid_property_identifier(n) => Err(ExportNameError::InvalidIdentifier),
+        (_, n) if THENABLE_PROPERTY_NAMES.contains(&n) => Err(ExportNameError::ThenableConflict),
+        (ExportKind::Message, n) if JS_STRICT_RESTRICTED_IDENTIFIERS.contains(&n) => {
+            Err(ExportNameError::StrictRestricted)
+        }
+        (ExportKind::Message, n) if JS_RESERVED_WORDS.contains(&n) => {
+            Err(ExportNameError::ReservedWord)
+        }
+        _ => Ok(()),
+    }
 }
 
 fn normalize_ident_part(raw: &str) -> String {
@@ -151,10 +179,51 @@ mod tests {
 
     #[wasm_bindgen_test]
     fn export_identifier_validation() {
-        assert!(is_valid_export_identifier("saveButton"));
-        assert!(!is_valid_export_identifier("default"));
-        assert!(!is_valid_export_identifier("123abc"));
+        assert_eq!(
+            validate_export_name("saveButton", ExportKind::Message),
+            Ok(())
+        );
+        assert_eq!(
+            validate_export_name("default", ExportKind::Message),
+            Err(ExportNameError::ReservedWord)
+        );
+        assert_eq!(
+            validate_export_name("123abc", ExportKind::Message),
+            Err(ExportNameError::InvalidIdentifier)
+        );
+        assert_eq!(
+            validate_export_name("eval", ExportKind::Message),
+            Err(ExportNameError::StrictRestricted)
+        );
+        assert_eq!(
+            validate_export_name("arguments", ExportKind::Message),
+            Err(ExportNameError::StrictRestricted)
+        );
+        assert_eq!(
+            validate_export_name("then", ExportKind::Message),
+            Err(ExportNameError::ThenableConflict)
+        );
+
+        assert_eq!(
+            validate_export_name("then", ExportKind::Attribute),
+            Err(ExportNameError::ThenableConflict)
+        );
+        assert_eq!(
+            validate_export_name("default", ExportKind::Attribute),
+            Ok(())
+        );
+        assert_eq!(validate_export_name("eval", ExportKind::Attribute), Ok(()));
+        assert_eq!(
+            validate_export_name("arguments", ExportKind::Attribute),
+            Ok(())
+        );
+        assert_eq!(
+            validate_export_name("123abc", ExportKind::Attribute),
+            Err(ExportNameError::InvalidIdentifier)
+        );
+
         assert!(is_valid_property_identifier("default"));
+        assert!(is_valid_property_identifier("then"));
     }
 
     #[wasm_bindgen_test]

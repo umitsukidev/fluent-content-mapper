@@ -224,4 +224,56 @@ describe("FTL compilation (WASM)", () => {
 			'_scope.defineMessage("f-attr--login--label--1", "f-attr--login--label--1 = Login")',
 		);
 	});
+
+	it("disallows thenable and strict-restricted export names while allowing valid properties and variables", () => {
+		const invalidInput = {
+			fileName: "disallowed.ftl",
+			source: [
+				"then = Then",
+				"eval = Eval",
+				"arguments = Arguments",
+				"step =",
+				"    .then = Next",
+				"    .ok = OK",
+				"",
+			].join("\n"),
+		};
+		const ts = compileFtlToTs(invalidInput);
+		const js = compileFtlToJs(invalidInput);
+
+		expect(ts.diagnostics).toEqual(js.diagnostics);
+		expect(ts.diagnostics).toHaveLength(4);
+		expect(ts.diagnostics.every((d) => d.code === 1003)).toBe(true);
+		expect(ts.tsCode).not.toContain("export declare const then");
+		expect(ts.tsCode).not.toContain("export declare const eval");
+		expect(ts.tsCode).not.toContain("export declare const arguments");
+		expect(ts.tsCode).not.toContain("readonly then:");
+		expect(ts.tsCode).toContain("export declare const step:");
+		expect(ts.tsCode).toContain("readonly ok:");
+		expect(js.jsCode).not.toContain("export const then");
+		expect(js.jsCode).not.toContain("export const eval");
+		expect(js.jsCode).not.toContain("export const arguments");
+		expect(js.jsCode).not.toContain("\tthen:");
+		expect(js.jsCode).toContain("export const step =");
+		expect(js.jsCode).toContain("\tok:");
+
+		const allowedInput = {
+			fileName: "allowed.ftl",
+			source: [
+				"greeting = { $then }",
+				"step =",
+				"    .eval = Eval",
+				"    .arguments = Args",
+				"",
+			].join("\n"),
+		};
+		const allowedTs = compileFtlToTs(allowedInput);
+		const allowedJs = compileFtlToJs(allowedInput);
+
+		expect(allowedTs.diagnostics).toEqual([]);
+		expect(allowedJs.diagnostics).toEqual([]);
+		expect(allowedTs.tsCode).toContain("readonly then: string | number");
+		expect(allowedTs.tsCode).toContain("readonly eval:");
+		expect(allowedTs.tsCode).toContain("readonly arguments:");
+	});
 });
