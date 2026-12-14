@@ -1,18 +1,38 @@
-import { createMessages, createAsyncMessages, setLocale } from "fluent-content-mapper";
+import { createAsyncMessages, createMessages, setLocale } from "fluent-content-mapper";
 
+import * as enCommon from "./en/common.ftl";
 import * as en from "./en/messages.ftl";
+import * as jaCommon from "./ja/common.ftl";
 import * as ja from "./ja/messages.ftl";
+
 export async function run() {
-	const t = createMessages({ en, ja });
+	const single = createMessages([enCommon, en]);
+	const singleLoader = createAsyncMessages(() => [
+		import("./en/common.ftl"),
+		import("./en/messages.ftl"),
+	]);
+	const singleAsync = await singleLoader.load();
+
+	const t = createMessages({
+		en: [enCommon, en],
+		ja: [jaCommon, ja],
+	});
 	setLocale("en");
 	const loader = createAsyncMessages({
-		en: () => import("./en/messages.ftl"),
-		ja: () => import("./ja/messages.ftl"),
+		en: () => [import("./en/common.ftl"), import("./en/messages.ftl")],
+		ja: () => [import("./ja/common.ftl"), import("./ja/messages.ftl")],
 	});
 	const asyncJa = await loader.load("ja");
 	return [
+		single.close(),
+		single.greeting({ name: "Alice" }),
+		singleAsync.close(),
+		singleAsync.greeting({ name: "Bob" }),
+		t.close(),
 		t.greeting({ name: "Alice" }),
+		t.close({ locale: "ja" }),
 		t.greeting({ name: "太郎" }, { locale: "ja" }),
+		asyncJa.close(),
 		asyncJa.greeting({ name: "花子" }),
 	];
 }

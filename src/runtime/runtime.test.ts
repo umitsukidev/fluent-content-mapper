@@ -160,7 +160,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 
 	it("throws when no locale is configured", () => {
 		const mod = createTestEnModule();
-		const multi = createMessages({ ja: createTestJaModule(), en: createTestEnModule() });
+		const multi = createMessages({ ja: [createTestJaModule()], en: [createTestEnModule()] });
 
 		expect(() => getLocale()).toThrow("Fluent locale is not configured");
 		expect(() => mod.saveButton()).toThrow("Fluent locale is not configured");
@@ -182,7 +182,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 	it("disambiguates $locale variable args from FormatOptions", () => {
 		const en = createTestEnModule();
 		const ja = createTestJaModule();
-		const t = createMessages({ ja, en });
+		const t = createMessages({ ja: [ja], en: [en] });
 
 		setLocale("ja");
 		expect(ja.language({ locale: "en" })).toBe("言語：\u2068en\u2069");
@@ -223,7 +223,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		setLocale("en");
 		const en = createTestEnModule();
 		const ja = createTestJaModule();
-		const t = createMessages({ en, ja });
+		const t = createMessages({ en: [en], ja: [ja] });
 
 		expectTypeOf(t.welcome).toExtend<
 			(args: { readonly name: string | number }, options?: FormatOptions) => string
@@ -274,8 +274,8 @@ describe("Fluent runtime and multi-locale helpers", () => {
 			),
 			group: defineAttributeGroup({ onlyJa: jaScope.defineMessage("only", "only = 日本") }),
 		};
-		const first = createMessages({ en, ja });
-		const second = createMessages({ ja, en });
+		const first = createMessages({ en: [en], ja: [ja] });
+		const second = createMessages({ ja: [ja], en: [en] });
 		for (const t of [first, second]) {
 			setLocale("ja");
 			expectTypeOf(t.message.name()).toEqualTypeOf<string | undefined>();
@@ -302,8 +302,8 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		setLocaleResolver(() => storage.getStore());
 
 		const t = createMessages({
-			ja: createTestJaModule(),
-			en: createTestEnModule(),
+			ja: [createTestJaModule()],
+			en: [createTestEnModule()],
 		});
 
 		const [resJa, resEn] = await Promise.all([
@@ -330,15 +330,17 @@ describe("Fluent runtime and multi-locale helpers", () => {
 	it("loads and caches code-split locales with createAsyncMessages", async () => {
 		let enLoads = 0;
 		let jaLoads = 0;
+		async function loadEn() {
+			enLoads += 1;
+			return createTestEnModule();
+		}
+		async function loadJa() {
+			jaLoads += 1;
+			return createTestJaModule();
+		}
 		const loader = createAsyncMessages({
-			en: async () => {
-				enLoads += 1;
-				return createTestEnModule();
-			},
-			ja: async () => {
-				jaLoads += 1;
-				return createTestJaModule();
-			},
+			en: () => [loadEn()],
+			ja: () => [loadJa()],
 		});
 
 		await loader.preload("ja");
@@ -362,7 +364,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 			en: () => {
 				attempts += 1;
 				if (attempts === 1) throw failure;
-				return Promise.resolve(createTestEnModule());
+				return [Promise.resolve(createTestEnModule())];
 			},
 		});
 		const first = loader.load("en");
@@ -377,5 +379,186 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(await loader.load("en")).toBe(loaded);
 		expect(loaded.saveButton()).toBe("Save");
 		expect(attempts).toBe(2);
+	});
+
+	it("aggregates multiple single-locale modules with createMessages and preserves locale options", () => {
+		const defaultScope = createFluentScope("en");
+		const commonScope = createFluentScope();
+		const common = {
+			close: commonScope.defineMessage("close", "close = Close"),
+			searchBox: defineMessageWithAttributes(
+				commonScope.defineMessage("search-box", "search-box = Search"),
+				{
+					placeholder: commonScope.defineMessage(
+						"f-attr--search-box--placeholder",
+						"f-attr--search-box--placeholder = Type a keyword...",
+					),
+				},
+			),
+		};
+		const home = {
+			welcome: defaultScope.defineMessageWithArgs<{ readonly name: string | number }>(
+				"welcome",
+				"welcome = Welcome, { $name }!",
+			),
+			loginInput: defineAttributeGroup({
+				placeholder: commonScope.defineMessage(
+					"f-attr--login-input--placeholder",
+					"f-attr--login-input--placeholder = Enter email",
+				),
+			}),
+		};
+
+		const m = createMessages([common, home]);
+		expectTypeOf(m.close).toEqualTypeOf<(options?: FormatOptions) => string>();
+		expectTypeOf(m.welcome).toEqualTypeOf<
+			(args: { readonly name: string | number }, options?: FormatOptions) => string
+		>();
+
+		const tuple = [common, home] as const;
+		const fromTuple = createMessages(tuple);
+		expectTypeOf(fromTuple.close).toEqualTypeOf<(options?: FormatOptions) => string>();
+		expect(fromTuple.close({ locale: "en" })).toBe("Close");
+
+		// defaultLocale on home.welcome works without setLocale; common.close requires locale
+		expect(m.welcome({ name: "Alice" })).toBe("Welcome, \u2068Alice\u2069!");
+		expect(() => m.close()).toThrow("Fluent locale is not configured");
+		expect(m.close({ locale: "en" })).toBe("Close");
+
+		setLocale("en");
+		expect(m.close()).toBe("Close");
+		expect(m.searchBox()).toBe("Search");
+		expect(m.searchBox.placeholder()).toBe("Type a keyword...");
+		expect(m.loginInput.placeholder()).toBe("Enter email");
+
+		setLocaleResolver(() => "ja");
+		expect(m.close()).toBe("Close");
+		const bound = bindLocale(m, "en");
+		expect(bound.close()).toBe("Close");
+		setLocaleResolver(null);
+	});
+
+	it("aggregates multiple modules per locale with differing file splits in createMessages", () => {
+		const enCommonScope = createFluentScope();
+		const enHomeScope = createFluentScope();
+		const jaScope = createFluentScope();
+
+		const enCommon = {
+			close: enCommonScope.defineMessage("close", "close = Close"),
+		};
+		const enHome = {
+			welcome: enHomeScope.defineMessageWithArgs<{ readonly name: string | number }>(
+				"welcome",
+				"welcome = Welcome, { $name }!",
+			),
+		};
+		const jaAll = {
+			close: jaScope.defineMessage("close", "close = 閉じる"),
+			welcome: jaScope.defineMessageWithArgs<{ readonly name: string | number }>(
+				"welcome",
+				"welcome = ようこそ、{ $name }さん！",
+			),
+		};
+
+		const t = createMessages({
+			en: [enCommon, enHome],
+			ja: [jaAll],
+		});
+
+		setLocale("en");
+		expect(t.close()).toBe("Close");
+		expect(t.welcome({ name: "Alice" })).toBe("Welcome, \u2068Alice\u2069!");
+		expect(t.close({ locale: "ja" })).toBe("閉じる");
+		expect(t.welcome({ name: "太郎" }, { locale: "ja" })).toBe(
+			"ようこそ、\u2068太郎\u2069さん！",
+		);
+	});
+
+	it("throws on duplicate message keys at runtime in single-locale and multi-locale createMessages", () => {
+		const scopeA = createFluentScope("en");
+		const scopeB = createFluentScope("en");
+		const a = { close: scopeA.defineMessage("close", "close = Close") };
+		const b = { close: scopeB.defineMessage("close", "close = Exit") };
+
+		const singleModules: readonly [object, object] = [a, b];
+		expect(() => createMessages(singleModules)).toThrow(
+			'Duplicate Fluent message key "close" across merged modules.',
+		);
+
+		const multiLocales: { en: readonly [object, object] } = { en: [a, b] };
+		expect(() => createMessages(multiLocales)).toThrow(
+			'Duplicate Fluent message key "close" across merged modules.',
+		);
+	});
+
+	it("loads, caches, retries, and rejects duplicate keys in single-locale and multi-locale createAsyncMessages", async () => {
+		const scope = createFluentScope("en");
+		let attempts = 0;
+		const failure = new Error("async single failed");
+		const loader = createAsyncMessages(() => {
+			attempts += 1;
+			if (attempts === 1) {
+				throw failure;
+			}
+			return [
+				Promise.resolve({ close: scope.defineMessage("close", "close = Close") }),
+				Promise.resolve({
+					welcome: scope.defineMessageWithArgs<{ readonly name: string | number }>(
+						"welcome",
+						"welcome = Welcome, { $name }!",
+					),
+				}),
+			];
+		});
+
+		await expect(loader.load()).rejects.toThrow(failure);
+		await loader.preload();
+		const m = await loader.load();
+		expect(await loader.load()).toBe(m);
+		expect(attempts).toBe(2);
+		expect(m.close()).toBe("Close");
+		expect(m.welcome({ name: "Alice" })).toBe("Welcome, \u2068Alice\u2069!");
+
+		let dupAttempts = 0;
+		const dupLoader = createAsyncMessages(() => {
+			dupAttempts += 1;
+			const mods: readonly [Promise<object>, Promise<object>] = [
+				Promise.resolve({ close: scope.defineMessage("close", "close = Close") }),
+				Promise.resolve({ close: scope.defineMessage("close", "close = Exit") }),
+			];
+			return mods;
+		});
+		await expect(dupLoader.load()).rejects.toThrow(
+			'Duplicate Fluent message key "close" across merged modules.',
+		);
+		// Rejected load is not cached
+		await expect(dupLoader.load()).rejects.toThrow(
+			'Duplicate Fluent message key "close" across merged modules.',
+		);
+		expect(dupAttempts).toBe(2);
+
+		const multiLoader = createAsyncMessages({
+			en: () => [
+				Promise.resolve({ close: scope.defineMessage("close", "close = Close") }),
+				Promise.resolve({
+					welcome: scope.defineMessageWithArgs<{ readonly name: string }>(
+						"welcome",
+						"welcome = Hi, { $name }!",
+					),
+				}),
+			],
+			ja: () => [
+				Promise.resolve({
+					close: scope.defineMessage("close", "close = 閉じる"),
+					welcome: scope.defineMessageWithArgs<{ readonly name: string }>(
+						"welcome",
+						"welcome = こんにちは、{ $name }さん！",
+					),
+				}),
+			],
+		});
+		const jaLoaded = await multiLoader.load("ja");
+		expect(jaLoaded.close()).toBe("閉じる");
+		expect(jaLoaded.welcome({ name: "太郎" })).toBe("こんにちは、\u2068太郎\u2069さん！");
 	});
 });

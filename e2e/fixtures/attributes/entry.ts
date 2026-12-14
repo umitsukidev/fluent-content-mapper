@@ -2,7 +2,7 @@ import { bindLocale, createMessages, type FormatOptions } from "fluent-content-m
 
 import * as en from "./en.ftl";
 import * as ja from "./ja.ftl";
-const messages = createMessages({ en, ja });
+const messages = createMessages({ en: [en], ja: [ja] });
 const bound = bindLocale(messages, "ja");
 function read(profile: typeof messages.profile, options?: FormatOptions) {
 	return [
