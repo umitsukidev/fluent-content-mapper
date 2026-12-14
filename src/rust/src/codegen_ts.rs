@@ -23,6 +23,36 @@ fn format_jsdoc_lines(text: &str, format_line: fn(&str) -> String) -> String {
         .join("\n")
 }
 
+fn max_backtick_run(text: &str) -> usize {
+    let mut max = 0;
+    let mut current = 0;
+    for ch in text.chars() {
+        if ch == '`' {
+            current += 1;
+            max = max.max(current);
+        } else {
+            current = 0;
+        }
+    }
+    max
+}
+
+fn format_jsdoc_preview(preview: &str) -> String {
+    let escaped = preview.replace("*/", "*\\/");
+    let run = max_backtick_run(&escaped);
+    if escaped.contains('\n') {
+        let fence = "`".repeat((run + 1).max(3));
+        format!("{fence}\n{escaped}\n{fence}")
+    } else {
+        let ticks = "`".repeat(run + 1);
+        if escaped.starts_with('`') || escaped.ends_with('`') {
+            format!("{ticks} {escaped} {ticks}")
+        } else {
+            format!("{ticks}{escaped}{ticks}")
+        }
+    }
+}
+
 impl TsWriter {
     fn new() -> Self {
         Self {
@@ -59,13 +89,7 @@ impl TsWriter {
         if let Some(p) = preview
             && !p.is_empty()
         {
-            blocks.push(format_jsdoc_lines(p, |line| {
-                if line.is_empty() {
-                    ">".to_string()
-                } else {
-                    format!("> {line}")
-                }
-            }));
+            blocks.push(format_jsdoc_preview(p));
         }
         if let Some(c) = comment
             && !c.is_empty()

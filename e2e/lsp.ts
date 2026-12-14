@@ -305,15 +305,31 @@ export function findFtlAttributeRange(
 	return match;
 }
 
+function maxBacktickRun(text: string): number {
+	let max = 0;
+	for (const match of text.matchAll(/`+/g)) {
+		if (match[0].length > max) {
+			max = match[0].length;
+		}
+	}
+	return max;
+}
+
+function formatPreview(preview: string): string {
+	const run = maxBacktickRun(preview);
+	if (preview.includes("\n")) {
+		const fence = "`".repeat(Math.max(3, run + 1));
+		return `${fence}\n${preview}\n${fence}`;
+	}
+	const ticks = "`".repeat(run + 1);
+	const needsPadding = preview.startsWith("`") || preview.endsWith("`");
+	return needsPadding ? `${ticks} ${preview} ${ticks}` : `${ticks}${preview}${ticks}`;
+}
+
 export function expectedJsdocBody(preview?: string, comment?: string): string {
 	const sections: string[] = [];
 	if (preview !== undefined && preview.length > 0) {
-		sections.push(
-			preview
-				.split("\n")
-				.map((line) => (line.length > 0 ? `> ${line}` : ">"))
-				.join("\n"),
-		);
+		sections.push(formatPreview(preview));
 	}
 	if (comment !== undefined && comment.length > 0) {
 		sections.push(

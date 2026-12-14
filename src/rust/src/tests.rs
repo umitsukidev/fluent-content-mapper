@@ -882,7 +882,7 @@ step =
 }
 
 #[wasm_bindgen_test]
-fn formats_jsdoc_with_blockquote_preview_italic_comment_and_separator() {
+fn formats_jsdoc_with_code_preview_italic_comment_and_separator() {
     let source = "\
 value-only = Simple text
 
@@ -901,6 +901,8 @@ multiline =
     Line two
 
 escape-comment = /* stay */
+
+backtick = Use `code` here
 ";
     let out = compile_both(AnalyzeInput {
         file_name: "jsdoc.ftl".to_string(),
@@ -920,7 +922,7 @@ escape-comment = /* stay */
     assert!(out.ts_code.contains(
         "\
 /**
- * > Simple text
+ * `Simple text`
  *
  * ---
  *
@@ -940,7 +942,7 @@ export declare const valueOnly:"
  */
 export declare const commentOnly: {
 \t/**
-\t * > Label text
+\t * `Label text`
 \t *
 \t * ---
 \t *
@@ -951,7 +953,7 @@ export declare const commentOnly: {
     assert!(out.ts_code.contains(
         "\
 /**
- * > Hello, { $name }!
+ * `Hello, { $name }!`
  *
  * *Greeting shown on the home screen*
  *
@@ -964,9 +966,11 @@ export declare const welcome:"
     assert!(out.ts_code.contains(
         "\
 /**
- * > Line one
- * >
- * > Line two
+ * ```
+ * Line one
+ *
+ * Line two
+ * ```
  *
  * ---
  *
@@ -977,11 +981,22 @@ export declare const multiline:"
     assert!(out.ts_code.contains(
         "\
 /**
- * > /* stay *\\/
+ * `/* stay *\\/`
  *
  * ---
  *
  */
 export declare const escapeComment:"
+    ));
+
+    assert!(out.ts_code.contains(
+        "\
+/**
+ * ``Use `code` here``
+ *
+ * ---
+ *
+ */
+export declare const backtick:"
     ));
 }

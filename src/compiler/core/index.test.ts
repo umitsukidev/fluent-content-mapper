@@ -277,7 +277,7 @@ describe("FTL compilation (WASM)", () => {
 		expect(allowedTs.tsCode).toContain("readonly arguments:");
 	});
 
-	it("formats JSDoc with blockquote previews, italic comments, and trailing separators", () => {
+	it("formats JSDoc with code previews, italic comments, and trailing separators", () => {
 		const res = compileFtlToTs({
 			fileName: "jsdoc.ftl",
 			source: [
@@ -295,14 +295,14 @@ describe("FTL compilation (WASM)", () => {
 
 		expect(res.diagnostics).toEqual([]);
 		expect(res.tsCode).toContain(
-			["/**", " * > Hello", " *", " * ---", " *", " */", "export declare const plain:"].join(
+			["/**", " * `Hello`", " *", " * ---", " *", " */", "export declare const plain:"].join(
 				"\n",
 			),
 		);
 		expect(res.tsCode).toContain(
 			[
 				"/**",
-				" * > Hello, { $name }!",
+				" * `Hello, { $name }!`",
 				" *",
 				" * *Home screen greeting*",
 				" *",
@@ -322,7 +322,7 @@ describe("FTL compilation (WASM)", () => {
 				" */",
 				"export declare const loginInput: {",
 				"\t/**",
-				"\t * > Email",
+				"\t * `Email`",
 				"\t *",
 				"\t * ---",
 				"\t *",
