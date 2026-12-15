@@ -95,6 +95,8 @@ The lightweight, environment-agnostic runtime invoked by compiled ES modules.
    The shared compiler layer owns the in-memory shared-terms cache and invalidation API, while host integrations (dev server watchers, build-watch hooks) trigger invalidation. Missing-file error states are never cached so newly created files recover immediately.
 6. **Separation of Browser-Facing and Node.js-Only Code**
    Code distributed to browsers (such as the universal runtime) avoids Explicit Resource Management (`using` / `await using`) for Safari compatibility, whereas Node.js-only modules (loader handles, scripts, tests) use disposable resource management.
+7. **Separation of I/O, State, and Pure Computation**
+   Domain logic computes results from explicit inputs, independently of filesystem access and mutable application state. Integration boundaries isolate environment-specific operations. Stateful components manage the lifecycle of the state they own and coordinate these operations.
 
 ---
 
@@ -111,11 +113,13 @@ The lightweight, environment-agnostic runtime invoked by compiled ES modules.
 
 ---
 
-## 5. End-to-End Testing Architecture
+## 5. Testing Architecture
 
-### 5.1. Purpose and Scope
+### 5.1. Unit and End-to-End Testing Boundaries
 
-The end-to-end suite uses the package as distributed to users. It exercises the same module resolution path as a consumer application, from loading public entry points to resolving the runtime imported by generated modules and integrating with TypeScript.
+Unit tests verify domain logic and state transitions using explicit, in-memory inputs. They run independently of the host filesystem and external tools.
+
+The end-to-end suite verifies integration with real filesystems, host environments, and external tools through the package as distributed to users. It exercises the same module resolution path as a consumer application, from loading public entry points to resolving the runtime imported by generated modules and integrating with TypeScript.
 
 Coverage is split along the two paths of the library:
 
