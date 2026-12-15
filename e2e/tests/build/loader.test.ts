@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
+import { mkdir, mkdtempDisposable, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -8,6 +8,28 @@ import { describe, expect, inject, it } from "vitest";
 const execFileAsync = promisify(execFile);
 
 describe("Node.js direct execution loader (registerHooks)", () => {
+	it("reports the resolved path of a missing shared term file", async () => {
+		await using tmp = await mkdtempDisposable(
+			path.join(inject("consumerRoot"), "fluent-node-missing-"),
+		);
+		await writeFile(path.join(tmp.path, "messages.ftl"), "hello = Hello\n");
+		await writeFile(
+			path.join(tmp.path, "run.mjs"),
+			[
+				'import { registerFluentHooks } from "fluent-content-mapper/node";',
+				'using hooks = registerFluentHooks({ sharedTerms: ["./missing.ftl"] });',
+				'await import("./messages.ftl");',
+			].join("\n"),
+		);
+		await expect(
+			execFileAsync(process.execPath, ["run.mjs"], { cwd: tmp.path }),
+		).rejects.toMatchObject({
+			stderr: expect.stringContaining(
+				`[fluent] Shared term file not found: ${path.join(await realpath(tmp.path), "missing.ftl")}`,
+			),
+		});
+	});
+
 	it("loads .ftl and sharedTerms directly via registerFluentHooks and cleans up on dispose", async () => {
 		await using tmp = await mkdtempDisposable(
 			path.join(inject("consumerRoot"), "fluent-node-api-"),
