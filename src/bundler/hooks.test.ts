@@ -13,11 +13,89 @@ function setup(framework: Parameters<typeof createFluentHooks>[1]) {
 		handleFileChange: vi.fn(() => ({ isTsconfig: false, isSharedTerm: true })),
 		getTsconfigPath: () => "/app/tsconfig.json",
 		setProjectRoot: vi.fn(),
-		isRelevantWatchPath: () => false,
+		isRelevantWatchPath: (file: string) => file === "terms.ftl" || file === "tsconfig.json",
 	};
 	const context = { addWatchFile: vi.fn(), error: vi.fn() };
 	return { compiler, context, hooks: createFluentHooks(compiler, framework) };
 }
+
+describe("Vite asset queries", () => {
+	it.each(["?raw", "?url", "?import&raw", "?url&t=1", "?foo&url&bar"])(
+		"leaves %s to Vite without registering Fluent dependencies",
+		(query) => {
+			const { hooks, compiler, context } = setup("vite");
+			expect(hooks.vite.transform.call(context, "source", "messages.ftl" + query)).toBeNull();
+			expect(compiler.compileFtl).not.toHaveBeenCalled();
+			expect(context.addWatchFile).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each(["", "?import", "?raw=true", "?urlSuffix", "?type=raw"])(
+		"compiles ordinary Vite imports with query %j",
+		(query) => {
+			const { hooks, compiler, context } = setup("vite");
+			hooks.vite.transform.call(context, "source", "messages.ftl" + query);
+			expect(compiler.compileFtl).toHaveBeenCalledWith("messages.ftl", "source");
+		},
+	);
+
+	it("keeps compiling raw queries outside Vite", () => {
+		const { hooks, compiler, context } = setup("rollup");
+		hooks.rollup.transform.call(context, "source", "messages.ftl?raw");
+		expect(compiler.compileFtl).toHaveBeenCalledWith("messages.ftl", "source");
+	});
+});
+
+describe("Vite hot updates", () => {
+	function setupUpdate() {
+		const { hooks } = setup("vite");
+		type HotUpdate = typeof hooks.vite.hotUpdate;
+		const virtual = { id: "\0fluent-content-mapper:shared-terms" };
+		const existing = [{ id: "entry.ts" }, { id: "existing.ftl?raw" }];
+		const ids = [
+			"messages.ftl",
+			"messages.ftl?import",
+			"messages.ftl?raw",
+			"messages.ftl?url",
+			"messages.ftl?import&raw",
+			"messages.ftl?url&t=1",
+			"other.ts",
+		];
+		const moduleGraph = {
+			getModuleById(id: string) {
+				return id === virtual.id ? virtual : undefined;
+			},
+			idToModuleMap: new Map(ids.map((id) => [id, { id }])),
+		};
+		function update(file: string) {
+			return hooks.vite.hotUpdate.call(
+				{ environment: { moduleGraph } } as ThisParameterType<HotUpdate>,
+				{ file, modules: existing } as Parameters<HotUpdate>[0],
+			);
+		}
+		return { update, moduleGraph, existing, virtual };
+	}
+
+	it.each(["terms.ftl", "tsconfig.json"])(
+		"preserves Vite's modules and adds only Fluent dependencies for %s",
+		(file) => {
+			const { update, existing, virtual } = setupUpdate();
+			expect(update(file)).toEqual([
+				...existing,
+				virtual,
+				{ id: "messages.ftl" },
+				{ id: "messages.ftl?import" },
+			]);
+		},
+	);
+
+	it("ignores unrelated changes before looking up modules", () => {
+		const { update, moduleGraph } = setupUpdate();
+		const getModuleById = vi.spyOn(moduleGraph, "getModuleById");
+		expect(update("other.ts")).toBeUndefined();
+		expect(getModuleById).not.toHaveBeenCalled();
+	});
+});
 
 describe("bundler hooks", () => {
 	it.each(["webpack", "rspack"] as const)("uses the %s compiler context", (framework) => {

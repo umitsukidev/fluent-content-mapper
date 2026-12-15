@@ -1,3 +1,5 @@
+import type { Bundler, Target } from "./targets.ts";
+
 export type Edit =
 	| { file: string; source: string; recreate?: boolean }
 	| { options: { useIsolating?: boolean; sharedTerms?: string[] } };
@@ -9,7 +11,7 @@ interface Scenario {
 	changes: { edit: Edit; expected?: string; error?: string | RegExp }[];
 }
 
-export const scenarios: Scenario[] = [
+const scenarios: Scenario[] = [
 	{
 		name: "message updates and recreation",
 		fixture: "isolation",
@@ -132,3 +134,25 @@ export const scenarios: Scenario[] = [
 		changes: [{ edit: { options: { useIsolating: false } }, expected: "Hello, Alice!" }],
 	},
 ];
+
+export const viteQueries: Scenario = {
+	name: "Vite asset queries",
+	fixture: "vite-queries",
+	initial: "Hello | title = Hello | title = Hello",
+	changes: [
+		{
+			edit: { file: "messages.ftl", source: "title = Updated" },
+			expected: "Updated | title = Updated | title = Updated",
+		},
+	],
+};
+
+export function supportsViteQueries(target: Target): target is "vite" | "vite-environment-api" {
+	// Both Vite adapters inline ?url assets in library builds and serve them in dev.
+	// Other bundlers may interpret ?raw and ?url differently or not support them.
+	return target === "vite" || target === "vite-environment-api";
+}
+
+export function updateScenarios(target: Bundler) {
+	return supportsViteQueries(target) ? [...scenarios, viteQueries] : scenarios;
+}

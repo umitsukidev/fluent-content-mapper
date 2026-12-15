@@ -1,0 +1,10 @@
+{
+	"compilerOptions": { "types": ["vite/client"] },
+	"contentMappers": [
+		{
+			"package": "fluent-content-mapper",
+			"extensions": [".ftl"],
+			"options": { "defaultLocale": "en" }
+		}
+	]
+}

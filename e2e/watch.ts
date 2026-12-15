@@ -1,6 +1,6 @@
 import { describe, it, expect, inject } from "vitest";
 
-import { scenarios } from "./changes.ts";
+import { updateScenarios } from "./changes.ts";
 import { execute, fixture, watch } from "./consumer.ts";
 import type { Bundler } from "./targets.ts";
 import { applyEdit } from "./updates.ts";
@@ -8,7 +8,7 @@ import { applyEdit } from "./updates.ts";
 export function watchSuite(target: Bundler) {
 	const base = inject("consumerRoot");
 	describe(target, () => {
-		it.each(scenarios)("watch: $name", async (scenario) => {
+		it.each(updateScenarios(target))("watch: $name", async (scenario) => {
 			await using tmp = await fixture(base, scenario.fixture);
 			await using watcher = watch(tmp.path, target, false);
 			async function check(expected: string) {

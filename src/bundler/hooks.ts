@@ -28,7 +28,16 @@ function registerWatchTargets(
 	}
 }
 
-function createSideEffectFreeRollupHooks(compiler: HookCompiler, resolvedVirtualId: string) {
+function viteFtlId(id: string): string | null {
+	// Match Vite's asset plugin flags, including when combined with other queries.
+	return /[?&](?:raw|url)(?:&|$)/.test(id) ? null : isTargetFtlId(id);
+}
+
+function createSideEffectFreeRollupHooks(
+	compiler: HookCompiler,
+	resolvedVirtualId: string,
+	resolveFtlId: typeof isTargetFtlId,
+) {
 	return {
 		load(this: WatchAwareContext, id: string) {
 			if (id !== resolvedVirtualId) {
@@ -42,7 +51,7 @@ function createSideEffectFreeRollupHooks(compiler: HookCompiler, resolvedVirtual
 			};
 		},
 		transform(this: WatchAwareContext, code: string, id: string) {
-			const cleanId = isTargetFtlId(id);
+			const cleanId = resolveFtlId(id);
 			if (cleanId === null) {
 				return null;
 			}
@@ -109,7 +118,8 @@ export function createFluentHooks(
 		? ROLLUP_VIRTUAL_SHARED_TERMS_ID
 		: VIRTUAL_SHARED_TERMS_ID;
 	const virtualFilterPattern = isRollupLike ? ROLLUP_VIRTUAL_PATTERN : VIRTUAL_SPECIFIER_PATTERN;
-	const rollupHooks = createSideEffectFreeRollupHooks(compiler, resolvedVirtualId);
+	const resolveFtlId = framework === "vite" ? viteFtlId : isTargetFtlId;
+	const rollupHooks = createSideEffectFreeRollupHooks(compiler, resolvedVirtualId, resolveFtlId);
 
 	function applyContext({ context }: { context: string }) {
 		compiler.setProjectRoot(context);
@@ -156,7 +166,7 @@ export function createFluentHooks(
 		transform: {
 			filter: { id: FTL_ID_PATTERN },
 			handler(this: WatchAwareContext & { error(message: string): void }, code, id) {
-				const cleanId = isTargetFtlId(id);
+				const cleanId = resolveFtlId(id);
 				if (cleanId === null) {
 					return null;
 				}
@@ -189,7 +199,7 @@ export function createFluentHooks(
 					affected.add(virtualMod);
 				}
 				for (const mod of this.environment.moduleGraph.idToModuleMap.values()) {
-					if (mod.id && isTargetFtlId(mod.id) !== null) {
+					if (mod.id && viteFtlId(mod.id) !== null) {
 						affected.add(mod);
 					}
 				}
