@@ -521,7 +521,7 @@ fn assemble_js_module(
                 "const _scope = /* @__PURE__ */ {scope_fn}({}, {{ useIsolating: {} }});",
                 locale
                     .map(|loc| serde_json::to_string(loc).expect("string serializes"))
-                    .unwrap_or_else(|| String::from("undefined")),
+                    .unwrap_or_else(|| String::from("void 0")),
                 isolating
             ),
             (Some(loc), None) => format!(
