@@ -49,7 +49,7 @@ describe("Vite asset queries", () => {
 describe("Vite hot updates", () => {
 	function setupUpdate() {
 		const { hooks } = setup("vite");
-		const { hotUpdate } = hooks.vite;
+		type HotUpdate = typeof hooks.vite.hotUpdate;
 		const virtual = { id: "\0fluent-content-mapper:shared-terms" };
 		const existing = [{ id: "entry.ts" }, { id: "existing.ftl?raw" }];
 		const ids = [
@@ -68,9 +68,9 @@ describe("Vite hot updates", () => {
 			idToModuleMap: new Map(ids.map((id) => [id, { id }])),
 		};
 		function update(file: string) {
-			return hotUpdate.call(
-				{ environment: { moduleGraph } } as ThisParameterType<typeof hotUpdate>,
-				{ file, modules: existing } as Parameters<typeof hotUpdate>[0],
+			return hooks.vite.hotUpdate.call(
+				{ environment: { moduleGraph } } as ThisParameterType<HotUpdate>,
+				{ file, modules: existing } as Parameters<HotUpdate>[0],
 			);
 		}
 		return { update, moduleGraph, existing, virtual };
