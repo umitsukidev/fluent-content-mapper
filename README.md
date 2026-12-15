@@ -183,6 +183,8 @@ loaded.close(); // => "Close"
 
 No fixed directory layout or file naming convention is required. Import each locale's `.ftl` file normally and combine them with `createMessages` or `createAsyncMessages`.
 
+If there is no exact match, locale resolution falls back to a more specific locale only when exactly one such locale matches.
+
 ### Synchronous Bundle with Static Imports (`createMessages`)
 
 ```ts
