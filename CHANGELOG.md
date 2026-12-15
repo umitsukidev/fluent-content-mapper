@@ -1,5 +1,23 @@
 # fluent-content-mapper
 
+## 0.6.2
+
+### Patch Changes
+
+- [#109](https://github.com/umitsukidev/fluent-content-mapper/pull/109) [`1e86945`](https://github.com/umitsukidev/fluent-content-mapper/commit/1e86945df2daf4111f572acf369ddf5a18f9ec5c) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Resolve `tsconfig.json` and relative plugin `sharedTerms` paths from esbuild's `absWorkingDir` or the webpack and Rspack compiler `context` when building a package from a different working directory.
+
+- [#106](https://github.com/umitsukidev/fluent-content-mapper/pull/106) [`8d069bd`](https://github.com/umitsukidev/fluent-content-mapper/commit/8d069bd192885e691ef7ebf18aa60d1620fd7a4d) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Parse `tsconfig.json` with `jsonc-parser` so trailing commas followed by comments, UTF-8 BOMs, and CR-only line endings are handled consistently with TypeScript.
+
+- [#106](https://github.com/umitsukidev/fluent-content-mapper/pull/106) [`8d069bd`](https://github.com/umitsukidev/fluent-content-mapper/commit/8d069bd192885e691ef7ebf18aa60d1620fd7a4d) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Resolve `tsconfig.json` `extends` inheritance chains across bundler plugins, the Node.js loader, and the Content Mapper, resolving relative `sharedTerms` paths from the declaring config and watching inherited config files.
+
+- [#106](https://github.com/umitsukidev/fluent-content-mapper/pull/106) [`8d069bd`](https://github.com/umitsukidev/fluent-content-mapper/commit/8d069bd192885e691ef7ebf18aa60d1620fd7a4d) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Validate `sharedTerms`, `defaultLocale`, and `useIsolating` configuration options consistently across the Content Mapper, bundler plugins, and Node.js loader, reporting option diagnostics with targeted JSON paths.
+
+- [#110](https://github.com/umitsukidev/fluent-content-mapper/pull/110) [`41294c8`](https://github.com/umitsukidev/fluent-content-mapper/commit/41294c809a622e0fe3852a4793979f98656d27e5) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Preserve Vite's native `?raw` and `?url` imports for `.ftl` files in development and production builds, including when combined with other query parameters.
+
+- [#106](https://github.com/umitsukidev/fluent-content-mapper/pull/106) [`8d069bd`](https://github.com/umitsukidev/fluent-content-mapper/commit/8d069bd192885e691ef7ebf18aa60d1620fd7a4d) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Invalidate shared-term and `.ftl` modules per Vite environment via `hotUpdate` so custom Vite environments reflect shared-term and `tsconfig` updates during development.
+
+- [#106](https://github.com/umitsukidev/fluent-content-mapper/pull/106) [`8d069bd`](https://github.com/umitsukidev/fluent-content-mapper/commit/8d069bd192885e691ef7ebf18aa60d1620fd7a4d) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Retain configuration parse and validation errors during reload so watch builds and development servers stay alive on temporarily invalid `tsconfig.json` edits and recover once corrected.
+
 ## 0.6.1
 
 ### Patch Changes
