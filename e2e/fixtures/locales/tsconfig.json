@@ -16,7 +16,7 @@
 				"defaultLocale": "en",
 				"sharedTerms": {
 					"en": ["./en/terms.ftl"],
-					"ja": ["./ja/terms.ftl"]
+					"ja-JP": ["./ja/terms.ftl"]
 				}
 			}
 		}

@@ -183,6 +183,8 @@ loaded.close(); // => "Close"
 
 No fixed directory layout or file naming convention is required. Import each locale's `.ftl` file normally and combine them with `createMessages` or `createAsyncMessages`.
 
+If there is no exact match, locale resolution falls back to a more specific locale only when exactly one such locale matches.
+
 ### Synchronous Bundle with Static Imports (`createMessages`)
 
 ```ts
@@ -205,7 +207,7 @@ t.close(); // => "Close"
 
 // Specify a locale for an individual call
 t.welcome({ name: "太郎" }, { locale: "ja" }); // => "ようこそ、太郎さん！"
-t.close({ locale: "ja" }); // => "閉じる"
+t.close({}, { locale: "ja" }); // => "閉じる"
 ```
 
 - Object keys (`"en"`, `"ja"`) are used directly as locale identifiers, backed by separate `FluentBundle` instances so pluralization rules and `NUMBER` / `DATETIME` formatting match each locale.

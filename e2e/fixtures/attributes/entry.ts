@@ -8,11 +8,11 @@ function read(profile: typeof messages.profile, options?: FormatOptions) {
 	return [
 		profile({ user: "Ada" }, options),
 		profile.name({ user: "Ada" }, options),
-		profile.length(options),
-		profile.prototype(options),
-		profile.call(options),
-		profile.bind(options),
-		profile.this(options),
+		profile.length({}, options),
+		profile.prototype({}, options),
+		profile.call({}, options),
+		profile.bind({}, options),
+		profile.this({}, options),
 		Object.keys(profile).sort(),
 	];
 }

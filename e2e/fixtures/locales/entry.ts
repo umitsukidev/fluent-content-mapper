@@ -15,13 +15,18 @@ export async function run() {
 
 	const t = createMessages({
 		en: [enCommon, en],
-		ja: [jaCommon, ja],
+		"ja-JP": [jaCommon, ja],
 	});
 	setLocale("en");
 	const loader = createAsyncMessages({
 		en: () => [import("./en/common.ftl"), import("./en/messages.ftl")],
-		ja: () => [import("./ja/common.ftl"), import("./ja/messages.ftl")],
+		"ja-JP": () => [import("./ja/common.ftl"), import("./ja/messages.ftl")],
 	});
+	async function brandGreeting(locale: "en" | "ja") {
+		const messages = await loader.load(locale);
+		return messages.brandGreeting({ locale: "en" }, { locale: "ja" });
+	}
+	await loader.preload("JA");
 	const asyncJa = await loader.load("ja");
 	return [
 		single.close(),
@@ -30,9 +35,11 @@ export async function run() {
 		singleAsync.greeting({ name: "Bob" }),
 		t.close(),
 		t.greeting({ name: "Alice" }),
-		t.close({ locale: "ja" }),
+		t.close({}, { locale: "ja" }),
 		t.greeting({ name: "太郎" }, { locale: "ja" }),
 		asyncJa.close(),
 		asyncJa.greeting({ name: "花子" }),
+		await brandGreeting("en"),
+		await brandGreeting("ja"),
 	];
 }

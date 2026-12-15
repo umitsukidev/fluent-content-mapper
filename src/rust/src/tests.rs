@@ -55,18 +55,17 @@ brand-title = { -brand } App
     assert!(out.ts_code.contains("export declare const welcome: (args: { readonly name: string | number }, options?: FormatOptions) => string;"));
     assert!(
         out.ts_code
-            .contains("export declare const saveButton: (options?: FormatOptions) => string;")
+            .contains("export declare const saveButton: (args?: Record<string, never>, options?: FormatOptions) => string;")
     );
     assert!(out.ts_code.contains("readonly count: number"));
     assert!(out.ts_code.contains("readonly date: Date | number"));
     assert!(out.ts_code.contains("export declare const loginInput: {"));
+    assert!(out.ts_code.contains(
+        "readonly ariaLabel: (args?: Record<string, never>, options?: FormatOptions) => string;"
+    ));
     assert!(
         out.ts_code
-            .contains("readonly ariaLabel: (options?: FormatOptions) => string;")
-    );
-    assert!(
-        out.ts_code
-            .contains("export declare const searchBox: ((options?: FormatOptions) => string) & {")
+            .contains("export declare const searchBox: ((args?: Record<string, never>, options?: FormatOptions) => string) & {")
     );
     assert!(out.ts_code.contains("Greeting"));
     assert!(out.ts_code.contains("Welcome, { $name }!"));
@@ -190,11 +189,11 @@ shared-title = { -shared-brand(kind: \"Pro\") }
     );
     assert!(
         out.ts_code
-            .contains("export declare const title: (options?: FormatOptions) => string;")
+            .contains("export declare const title: (args?: Record<string, never>, options?: FormatOptions) => string;")
     );
     assert!(
         out.ts_code
-            .contains("export declare const sharedTitle: (options?: FormatOptions) => string;")
+            .contains("export declare const sharedTitle: (args?: Record<string, never>, options?: FormatOptions) => string;")
     );
     assert!(
         out.ts_code.contains(

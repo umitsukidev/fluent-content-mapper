@@ -165,18 +165,18 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(() => getLocale()).toThrow("Fluent locale is not configured");
 		expect(() => mod.saveButton()).toThrow("Fluent locale is not configured");
 		expect(() => multi.saveButton()).toThrow("Fluent locale is not configured");
-		expect(mod.saveButton({ locale: "en" })).toBe("Save");
+		expect(mod.saveButton({}, { locale: "en" })).toBe("Save");
 	});
 
-	it("supports scope defaultLocale and falls back to first defined locale term without en", () => {
+	it("supports scope defaultLocale and rejects missing locale terms", () => {
 		const scope = createFluentScope("ja");
 		const greet = scope.defineMessage("greet", "greet = こんにちは");
 		expect(greet()).toBe("こんにちは");
-		expect(greet({ locale: "fr" })).toBe("こんにちは");
+		expect(greet({}, { locale: "fr" })).toBe("こんにちは");
 
 		const mod = createTestEnModule();
-		expect(mod.brandGreeting({ locale: "fr" })).toBe("\u2068Example FR\u2069!");
-		expect(mod.brandGreeting({ locale: "de" })).toBe("\u2068Example FR\u2069!");
+		expect(mod.brandGreeting({}, { locale: "fr" })).toBe("\u2068Example FR\u2069!");
+		expect(() => mod.brandGreeting({}, { locale: "de" })).toThrow("not registered");
 	});
 
 	it("disambiguates $locale variable args from FormatOptions", () => {
@@ -204,8 +204,8 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(mod.loginInput.ariaLabel()).toBe("Email address");
 		expect(mod.searchBox()).toBe("Search");
 		expect(mod.searchBox.placeholder()).toBe("Type a keyword...");
-		expect(mod.brandGreeting()).toBe("\u2068Example FR\u2069!");
-		expect(mod.brandGreeting({ locale: "ja" })).toBe("\u2068サンプル JA\u2069!");
+		expect(() => mod.brandGreeting()).toThrow("not registered");
+		expect(mod.brandGreeting({}, { locale: "ja" })).toBe("\u2068サンプル JA\u2069!");
 	});
 
 	it("avoids message ID collisions across independent Fluent scopes", () => {
@@ -245,7 +245,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 
 		// Per-call override
 		expect(t.welcome({ name: "Alice" }, { locale: "en" })).toBe("Welcome, \u2068Alice\u2069!");
-		expect(t.saveButton({ locale: "en" })).toBe("Save");
+		expect(t.saveButton({}, { locale: "en" })).toBe("Save");
 	});
 
 	it("combines differing attributes and argument requirements in either locale order", () => {
@@ -289,7 +289,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 			setLocaleResolver(() => "en");
 			expect(t.message.length()).toBeUndefined();
 			expect(t.message.name()).toBe("Name");
-			expect(t.group.onlyJa({ locale: "ja" })).toBe("日本");
+			expect(t.group.onlyJa({}, { locale: "ja" })).toBe("日本");
 			const bound = bindLocale(t, "ja");
 			expect(bound.message({ locale: "bound" })).toBe("bound");
 			expect(bound.message.name()).toBeUndefined();
@@ -361,6 +361,44 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(boundJa.welcome({ name: "花子" })).toBe("ようこそ、\u2068花子\u2069 さん！");
 		expect(boundJa.language({ locale: "en" })).toBe("言語：\u2068en\u2069");
 		expect(boundJa.saveButton()).toBe("保存");
+	});
+
+	it("keeps dynamic async variables separate from locale overrides", async () => {
+		const scope = createFluentScope();
+		const term = defineLocaleTerm({
+			en: defineTerm("-brand = English"),
+			ja: defineTerm("-brand = Japanese"),
+		});
+		const en = scope.defineMessageWithArgs<{ locale: string }>(
+			"english",
+			"english = { $locale }",
+		);
+		const ja = scope.defineMessage("japanese", "japanese = { -brand }", [term]);
+		let calls = 0;
+		const loader = createAsyncMessages({
+			en: () => {
+				calls++;
+				return [
+					Promise.resolve({
+						greeting: defineMessageWithAttributes(en, { label: en.bind(undefined) }),
+					}),
+				];
+			},
+			ja: () => [
+				Promise.resolve({
+					greeting: defineMessageWithAttributes(ja, { label: ja.bind(undefined) }),
+				}),
+			],
+		});
+		async function read(locale: "en" | "ja") {
+			const loaded = await loader.load(locale);
+			expect(loaded.greeting({ locale: "en" }, { locale: "ja" })).toBe("Japanese");
+			expect(loaded.greeting.label({ locale: "en" }, { locale: "ja" })).toBe("Japanese");
+		}
+		await read("ja");
+		const loaded = await loader.load("ja");
+		expect(loaded.greeting(undefined, { locale: "en" })).toBe("English");
+		expect(calls).toBe(0);
 	});
 
 	it("loads and caches code-split locales with createAsyncMessages", async () => {
@@ -446,20 +484,24 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		};
 
 		const m = createMessages([common, home]);
-		expectTypeOf(m.close).toEqualTypeOf<(options?: FormatOptions) => string>();
+		expectTypeOf(m.close).toEqualTypeOf<
+			(args?: Record<string, never>, options?: FormatOptions) => string
+		>();
 		expectTypeOf(m.welcome).toEqualTypeOf<
 			(args: { readonly name: string | number }, options?: FormatOptions) => string
 		>();
 
 		const tuple = [common, home] as const;
 		const fromTuple = createMessages(tuple);
-		expectTypeOf(fromTuple.close).toEqualTypeOf<(options?: FormatOptions) => string>();
-		expect(fromTuple.close({ locale: "en" })).toBe("Close");
+		expectTypeOf(fromTuple.close).toEqualTypeOf<
+			(args?: Record<string, never>, options?: FormatOptions) => string
+		>();
+		expect(fromTuple.close({}, { locale: "en" })).toBe("Close");
 
 		// defaultLocale on home.welcome works without setLocale; common.close requires locale
 		expect(m.welcome({ name: "Alice" })).toBe("Welcome, \u2068Alice\u2069!");
 		expect(() => m.close()).toThrow("Fluent locale is not configured");
-		expect(m.close({ locale: "en" })).toBe("Close");
+		expect(m.close({}, { locale: "en" })).toBe("Close");
 
 		setLocale("en");
 		expect(m.close()).toBe("Close");
@@ -504,7 +546,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		setLocale("en");
 		expect(t.close()).toBe("Close");
 		expect(t.welcome({ name: "Alice" })).toBe("Welcome, \u2068Alice\u2069!");
-		expect(t.close({ locale: "ja" })).toBe("閉じる");
+		expect(t.close({}, { locale: "ja" })).toBe("閉じる");
 		expect(t.welcome({ name: "太郎" }, { locale: "ja" })).toBe(
 			"ようこそ、\u2068太郎\u2069さん！",
 		);

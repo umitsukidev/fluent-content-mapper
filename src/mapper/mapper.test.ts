@@ -61,6 +61,19 @@ describe("mapper project resolution", () => {
 		});
 	});
 
+	it("reports invalid and duplicate locale keys before watching their files", () => {
+		const sharedTerms = { en_US: ["invalid.ftl"], he: [], iw: ["duplicate.ftl"] };
+		const { response } = resolveProject(
+			{ ...params, options: { sharedTerms } },
+			memoryProject(),
+		);
+		expect(response.watchedFiles).toEqual([]);
+		expect(response.optionDiagnostics).toEqual([
+			expect.objectContaining({ path: ["sharedTerms", "en_US"], code: 1008 }),
+			expect.objectContaining({ path: ["sharedTerms", "iw"], code: 1008 }),
+		]);
+	});
+
 	it("isolates handles and replaces or releases their terms on reopen and close", () => {
 		const io = memoryProject();
 		const session = createMapperSession((input) => resolveProject(input, io));

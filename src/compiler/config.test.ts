@@ -169,6 +169,26 @@ describe("tsconfig JSONC and extends resolution", () => {
 });
 
 describe("Fluent option validation", () => {
+	it.each([
+		["ja-JP", "JA-jp"],
+		["he", "iw"],
+	])("reports conflicting shared term keys %s and %s even for empty lists", (first, second) => {
+		const options = { sharedTerms: { [first]: [], [second]: [] } };
+		const result = validateAndResolveFluentOptions(options, "/app");
+		expect(result.diagnostics).toEqual([
+			expect.objectContaining({ path: ["sharedTerms", second], code: 1008 }),
+		]);
+		expect(result.diagnostics[0]!.messageText).toContain(`"${first}" and "${second}"`);
+		expect(() => mergeCompilerOptions(result, undefined, "/app")).toThrow(
+			`(sharedTerms.${second})`,
+		);
+	});
+
+	it("allows distinct shared term locales with overlapping prefixes", () => {
+		const sharedTerms = { ja: [], "ja-JP": [], "en-US": [], "en-GB": [] };
+		expect(validateAndResolveFluentOptions({ sharedTerms }, "/app").diagnostics).toEqual([]);
+	});
+
 	it("accepts omitted and valid options and reports pinpointed diagnostics for invalid values", () => {
 		expect(validateAndResolveFluentOptions(undefined, "/app")).toEqual({
 			sharedTerms: [],
@@ -265,6 +285,9 @@ describe("compiler option precedence", () => {
 	});
 
 	it("filters only overridden diagnostics and reports invalid explicit options", () => {
+		expect(() => mergeCompilerOptions(config, { sharedTerms: { en_US: [] } }, "/app")).toThrow(
+			"(sharedTerms.en_US)",
+		);
 		const invalid = validateAndResolveFluentOptions(
 			{ sharedTerms: [42], defaultLocale: "", useIsolating: 1 },
 			"/base",

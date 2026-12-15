@@ -62,6 +62,8 @@ const cases = [
 			"\u2068サンプル JA\u2069: こんにちは、\u2068太郎\u2069 さん！",
 			"閉じる",
 			"\u2068サンプル JA\u2069: こんにちは、\u2068花子\u2069 さん！",
+			"\u2068サンプル JA\u2069 (\u2068en\u2069)",
+			"サンプル JA",
 		],
 	},
 	{ name: "lazy", expected: ["Hello", "Bonjour LAZY_LOCALE_SENTINEL"] },

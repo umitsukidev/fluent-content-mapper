@@ -1,11 +1,12 @@
-import { getExplicitLocale } from "./locale.js";
 import {
-	HAS_ARGS_SYMBOL,
-	defineMessageWithAttributes,
-	markWithArgs,
-	type FluentVariable,
-	type FormatOptions,
-} from "./runtime.js";
+	canonicalLocale,
+	createLocaleLookup,
+	type IsUnion,
+	type RegisteredLocale,
+	type ValidLocale,
+} from "./locale-lookup.js";
+import { getExplicitLocale } from "./locale.js";
+import { defineMessageWithAttributes, type FluentVariable, type FormatOptions } from "./runtime.js";
 
 type UnionKeys<T> = T extends unknown ? keyof T : never;
 
@@ -30,9 +31,7 @@ export type MergedMessages<TModules extends readonly object[]> = TModules extend
 			? Head & MergedMessages<Tail>
 			: EmptyMessages;
 
-type DuplicateKeyCheck<TModule extends object, TSeen extends string> = {
-	[K in keyof TModule]: K extends TSeen ? never : TModule[K];
-};
+type ModuleKeys<T> = Extract<UnionKeys<T>, string>;
 
 type NoDuplicateKeys<
 	TModules extends readonly object[],
@@ -46,8 +45,8 @@ type NoDuplicateKeys<
 					...infer Tail extends readonly object[],
 			  ]
 			? readonly [
-					DuplicateKeyCheck<Head, TSeen>,
-					...NoDuplicateKeys<Tail, TSeen | Extract<keyof Head, string>>,
+					[ModuleKeys<Head> & TSeen] extends [never] ? Head : never,
+					...NoDuplicateKeys<Tail, TSeen | ModuleKeys<Head>>,
 				]
 			: never;
 
@@ -84,7 +83,7 @@ type SimplifyArgs<T> = {
 type ArgsOf<T> = T extends (...args: infer P) => string ? ([] extends P ? never : P[0]) : never;
 type CallResult<Optional extends boolean> = Optional extends true ? string | undefined : string;
 type MappedCallable<T, Optional extends boolean> = [ArgsOf<T>] extends [never]
-	? (options?: FormatOptions) => CallResult<Optional>
+	? (args?: Record<string, never>, options?: FormatOptions) => CallResult<Optional>
 	: (
 			args: SimplifyArgs<UnionToIntersection<ArgsOf<T>>>,
 			options?: FormatOptions,
@@ -113,13 +112,6 @@ export type MappedMessages<TLocales extends Record<string, object>> = {
 	readonly [K in keyof TLocales[keyof TLocales]]: MappedEntry<TLocales[keyof TLocales][K]>;
 };
 
-type ArglessCallable = (options?: FormatOptions) => string;
-type ArgsCallable = (args: Record<string, FluentVariable>, options?: FormatOptions) => string;
-
-function hasMessageArgs(fn: object): boolean {
-	return Reflect.get(fn, HAS_ARGS_SYMBOL) === true;
-}
-
 function resolveLocaleOrThrow(
 	options: FormatOptions | undefined,
 	fallbackLocale: () => string | undefined,
@@ -130,7 +122,7 @@ function resolveLocaleOrThrow(
 			"Fluent locale is not configured. Call setLocale() or setLocaleResolver(), use bindLocale(), or pass { locale }.",
 		);
 	}
-	return locale;
+	return canonicalLocale(locale);
 }
 
 function wrapEntry(
@@ -141,30 +133,21 @@ function wrapEntry(
 ): unknown {
 	const sample = samples.find((entry) => entry !== undefined);
 	if (typeof sample === "function") {
-		const takesArgs = samples.some(
-			(entry) => typeof entry === "function" && hasMessageArgs(entry),
-		);
-		function invoke(
+		// Arrow functions leave the prototype property available for Fluent attributes.
+		const invoke = (
 			args: Record<string, FluentVariable> | undefined,
 			options?: FormatOptions,
-		): string | undefined {
+		): string | undefined => {
 			const locale = resolveLocaleOrThrow(options, fallbackLocale);
 			const target = resolveTarget(locale);
 			if (target === undefined && optional) return undefined;
 			if (typeof target !== "function") {
 				throw new Error(`Expected callable Fluent message for locale "${locale}".`);
 			}
-			return hasMessageArgs(target)
-				? (target as ArgsCallable)(args ?? {}, { locale })
-				: (target as ArglessCallable)({ locale });
-		}
-		const fn = takesArgs
-			? markWithArgs((args: Record<string, FluentVariable>, options?: FormatOptions) =>
-					invoke(args, options),
-				)
-			: (options?: FormatOptions) => invoke(undefined, options);
+			return target(args, { locale }) as string;
+		};
 		const attrs = wrapAttributes(samples, resolveTarget, fallbackLocale);
-		return defineMessageWithAttributes(fn, attrs);
+		return defineMessageWithAttributes(invoke, attrs);
 	}
 	if (sample !== null && typeof sample === "object") {
 		return wrapAttributes(samples, resolveTarget, fallbackLocale);
@@ -251,33 +234,18 @@ export function createMessages(input: readonly object[] | LocaleModules): object
 	}
 
 	const localeEntries = Object.entries(input) as [string, readonly object[]][];
-	const first = localeEntries[0];
-	if (first === undefined) {
-		return {};
-	}
-
-	const mergedLocales: Record<string, Record<string, unknown>> = {};
-	for (const [locale, modules] of localeEntries) {
-		mergedLocales[locale] = mergeModuleList(modules);
-	}
-
-	const firstMerged = mergedLocales[first[0]];
-	if (firstMerged === undefined) {
-		return {};
-	}
-	const mergedEntries = Object.entries(mergedLocales);
+	const mergedEntries = localeEntries.map(
+		([locale, modules]) => [locale, mergeModuleList(modules)] as const,
+	);
+	const lookup = createLocaleLookup(mergedEntries, "createMessages");
+	const firstMerged = mergedEntries[0]?.[1];
+	if (firstMerged === undefined) return {};
 	const result: Record<string, unknown> = {};
 
 	for (const key of Object.keys(firstMerged)) {
 		result[key] = wrapEntry(
 			mergedEntries.map(([, mod]) => mod[key]),
-			(locale) => {
-				const mod = mergedLocales[locale];
-				if (mod === undefined) {
-					throw new Error(`Locale "${locale}" is not registered in createMessages.`);
-				}
-				return mod[key];
-			},
+			(locale) => lookup(locale)[key],
 			getExplicitLocale,
 		);
 	}
@@ -309,11 +277,27 @@ export interface SingleAsyncMessagesLoader<TResult extends object> {
 	preload(): Promise<void>;
 }
 
+// A loaded module only exposes attributes present in that module. For a dynamic
+// locale, combine argument requirements only for the members common to all choices.
+type LoadedEntry<T> = ([T] extends [(...args: never[]) => string]
+	? MappedCallable<T, false>
+	: unknown) & {
+	readonly [A in keyof T & string]: MappedCallable<T[A], false>;
+};
+
+type LoadedMessages<
+	TLocales extends AsyncLocaleModules,
+	L extends keyof TLocales,
+	M = MergedLoadedLocales<TLocales>[L],
+> = IsUnion<L> extends true ? { readonly [K in keyof M & string]: LoadedEntry<M[K]> } : M;
+
 export interface AsyncMessagesLoader<TLocales extends AsyncLocaleModules> {
-	load<TLocale extends keyof TLocales & string>(
-		locale: TLocale,
-	): Promise<MergedMessages<AwaitedModules<TLocales[TLocale]>>>;
-	preload<TLocale extends keyof TLocales & string>(locale: TLocale): Promise<void>;
+	load<TLocale extends string>(
+		locale: TLocale & ValidLocale<TLocales, TLocale>,
+	): Promise<LoadedMessages<TLocales, RegisteredLocale<TLocales, TLocale>>>;
+	preload<TLocale extends string>(
+		locale: TLocale & ValidLocale<TLocales, TLocale>,
+	): Promise<void>;
 }
 
 type MergedLoadedLocales<TLocales extends AsyncLocaleModules> = {
@@ -349,65 +333,69 @@ export function createAsyncMessages(
 	input: (() => readonly Promise<object>[]) | Record<string, () => readonly Promise<object>[]>,
 ): SingleAsyncMessagesLoader<object> | AsyncMessagesLoader<AsyncLocaleModules> {
 	if (typeof input === "function") {
-		const loader = input;
-		let cached: Promise<object> | undefined;
-
-		function load(): Promise<object> {
-			if (cached !== undefined) {
-				return cached;
-			}
-			const promise = Promise.resolve()
-				.then(() => Promise.all(loader()))
-				.then((modules) => mergeModuleList(modules))
-				.catch((error: unknown) => {
-					cached = undefined;
-					throw error;
-				});
-			cached = promise;
-			return promise;
-		}
-
-		async function preload(): Promise<void> {
-			await load();
-		}
-
-		return {
-			load,
-			preload,
-		};
+		return createModuleLoader(input);
 	}
 
-	const loaders = input;
-	const cache = new Map<string, Promise<object>>();
+	const lookup = createLocaleLookup(
+		Object.entries(input).map(
+			([locale, loader]) => [locale, createModuleLoader(loader)] as const,
+		),
+		"createAsyncMessages",
+	);
+	const views = new Map<string, Promise<object>>();
 
-	function loadLocale(locale: string): Promise<object> {
-		const existing = cache.get(locale);
-		if (existing !== undefined) {
-			return existing;
+	function loadLocale(requested: string): Promise<object> {
+		try {
+			const locale = canonicalLocale(requested);
+			const existing = views.get(locale);
+			if (existing) return existing;
+			const promise = lookup(locale)
+				.load()
+				.then((mod) => bindLocale(mod, locale))
+				.catch((error: unknown) => {
+					views.delete(locale);
+					throw error;
+				});
+			views.set(locale, promise);
+			return promise;
+		} catch (error) {
+			return Promise.reject(error);
 		}
-		const loaderFn = loaders[locale];
-		if (loaderFn === undefined) {
-			return Promise.reject(
-				new Error(`Locale "${locale}" is not registered in createAsyncMessages.`),
-			);
-		}
-		const promise = Promise.resolve()
-			.then(() => Promise.all(loaderFn()))
-			.then((modules) => bindLocale(mergeModuleList(modules), locale))
-			.catch((error: unknown) => {
-				cache.delete(locale);
-				throw error;
-			});
-		cache.set(locale, promise);
-		return promise;
 	}
 
 	async function preload(locale: string): Promise<void> {
-		await loadLocale(locale);
+		await lookup(canonicalLocale(locale)).preload();
+	}
+
+	return { load: loadLocale, preload };
+}
+
+function createModuleLoader(
+	loader: () => readonly Promise<object>[],
+): SingleAsyncMessagesLoader<object> {
+	let cached: Promise<object> | undefined;
+
+	function load(): Promise<object> {
+		if (cached !== undefined) {
+			return cached;
+		}
+		const promise = Promise.resolve()
+			.then(() => Promise.all(loader()))
+			.then((modules) => mergeModuleList(modules))
+			.catch((error: unknown) => {
+				cached = undefined;
+				throw error;
+			});
+		cached = promise;
+		return promise;
+	}
+
+	async function preload(): Promise<void> {
+		await load();
 	}
 
 	return {
-		load: loadLocale,
+		load,
 		preload,
 	};
 }

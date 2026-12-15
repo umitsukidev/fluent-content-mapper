@@ -41,6 +41,24 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function registerSharedLocale(locale: string, registered: Map<string, string>): string | undefined {
+	if (locale.trim().length === 0) {
+		return 'Invalid "sharedTerms" locale key: expected a non-empty locale string.';
+	}
+	let canonical: string;
+	try {
+		canonical = Intl.getCanonicalLocales(locale)[0]!;
+	} catch (error) {
+		if (!(error instanceof RangeError)) throw error;
+		return `Invalid "sharedTerms" locale key "${locale}": expected a valid locale tag.`;
+	}
+	const previous = registered.get(canonical);
+	if (previous !== undefined) {
+		return `Duplicate "sharedTerms" locale keys "${previous}" and "${locale}" both resolve to "${canonical}".`;
+	}
+	registered.set(canonical, locale);
+}
+
 function resolveSharedTermsWithDiagnostics(
 	option: unknown,
 	baseDir: string,
@@ -80,12 +98,13 @@ function resolveSharedTermsWithDiagnostics(
 	}
 
 	if (isPlainObject(option)) {
+		const registered = new Map<string, string>();
 		for (const [locale, list] of Object.entries(option)) {
-			if (locale.trim().length === 0) {
+			const messageText = registerSharedLocale(locale, registered);
+			if (messageText !== undefined) {
 				diagnostics.push({
 					path: ["sharedTerms", locale],
-					messageText:
-						'Invalid "sharedTerms" locale key: expected a non-empty locale string.',
+					messageText,
 					code: INVALID_CONFIG_OPTION_CODE,
 				});
 				continue;
