@@ -135,8 +135,6 @@ export const scenarios: Scenario[] = [
 	},
 ];
 
-// Vite owns ?raw and ?url. Its dev server serves an asset URL while its library
-// build inlines the asset, so both paths must return the original Fluent source.
 export const viteQueries: Scenario = {
 	name: "Vite asset queries",
 	fixture: "vite-queries",
@@ -150,5 +148,7 @@ export const viteQueries: Scenario = {
 };
 
 export function devScenarios(target: Bundler) {
+	// Only run this against Vite because it relies on the dev server updating
+	// both the asset served via ?url and the source imported via ?raw after an edit.
 	return target === "vite" ? [...scenarios, viteQueries] : scenarios;
 }

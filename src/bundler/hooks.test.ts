@@ -19,7 +19,7 @@ function setup(framework: Parameters<typeof createFluentHooks>[1]) {
 	return { compiler, context, hooks: createFluentHooks(compiler, framework) };
 }
 
-describe("bundler hooks", () => {
+describe("Vite asset queries", () => {
 	it.each(["?raw", "?url", "?import&raw", "?url&t=1", "?foo&url&bar"])(
 		"leaves %s to Vite without registering Fluent dependencies",
 		(query) => {
@@ -44,7 +44,9 @@ describe("bundler hooks", () => {
 		hooks.rollup.transform.call(context, "source", "messages.ftl?raw");
 		expect(compiler.compileFtl).toHaveBeenCalledWith("messages.ftl", "source");
 	});
+});
 
+describe("bundler hooks", () => {
 	it("filters IDs and marks Rollup modules as side effect free", () => {
 		const { hooks, compiler, context } = setup("rollup");
 		const id = "\0fluent-content-mapper:shared-terms";
