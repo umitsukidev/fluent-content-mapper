@@ -168,7 +168,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(mod.saveButton({}, { locale: "en" })).toBe("Save");
 	});
 
-	it("supports scope defaultLocale and falls back to first defined locale term without en", () => {
+	it("supports scope defaultLocale and rejects missing locale terms", () => {
 		const scope = createFluentScope("ja");
 		const greet = scope.defineMessage("greet", "greet = こんにちは");
 		expect(greet()).toBe("こんにちは");
@@ -176,7 +176,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 
 		const mod = createTestEnModule();
 		expect(mod.brandGreeting({}, { locale: "fr" })).toBe("\u2068Example FR\u2069!");
-		expect(mod.brandGreeting({}, { locale: "de" })).toBe("\u2068Example FR\u2069!");
+		expect(() => mod.brandGreeting({}, { locale: "de" })).toThrow("not registered");
 	});
 
 	it("disambiguates $locale variable args from FormatOptions", () => {
@@ -204,7 +204,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(mod.loginInput.ariaLabel()).toBe("Email address");
 		expect(mod.searchBox()).toBe("Search");
 		expect(mod.searchBox.placeholder()).toBe("Type a keyword...");
-		expect(mod.brandGreeting()).toBe("\u2068Example FR\u2069!");
+		expect(() => mod.brandGreeting()).toThrow("not registered");
 		expect(mod.brandGreeting({}, { locale: "ja" })).toBe("\u2068サンプル JA\u2069!");
 	});
 

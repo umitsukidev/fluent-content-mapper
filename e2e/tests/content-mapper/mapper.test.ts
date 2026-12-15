@@ -200,7 +200,11 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				'  en: () => [import("./locales/en/common.ftl"), import("./locales/en/messages.ftl")],',
 				'  ja: () => [import("./locales/ja/common.ftl"), import("./locales/ja/messages.ftl")],',
 				"});",
+				'const regional = createAsyncMessages({ "ja-JP": () => [Promise.resolve(ja)], "zh-Hant-TW": () => [Promise.resolve(en)] });',
 				"async function checkLoaded() {",
+				'  await regional.preload("JA");',
+				'  (await regional.load("ja")).different.length();',
+				'  (await regional.load("zh-HANT")).different.name();',
 				"  const loadedSingle = await singleLoader.load();",
 				"  const singleAsyncClose: string = loadedSingle.close();",
 				'  const loaded = await loader.load("ja");',
@@ -263,12 +267,19 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				"createAsyncMessages(() => [Promise.resolve(en), Promise.resolve(choice)]);",
 				"createAsyncMessages(() => [Math.random() ? Promise.resolve(dup) : Promise.resolve(missing), Promise.resolve(en)]);",
 				"createAsyncMessages(() => [Promise.resolve(en), Math.random() ? Promise.resolve(dup) : Promise.resolve(missing)]);",
+				'const loader = createAsyncMessages({ "en-US": () => [Promise.resolve(en)], "en-GB": () => [Promise.resolve(en)], ja: () => [Promise.resolve(ja)] });',
+				'loader.load("en");',
+				'loader.preload("EN");',
+				'loader.load("ja-JP");',
+				'loader.preload("fr");',
+				'loader.load(Math.random() ? "ja" : "fr");',
 			].join("\n"),
 		);
 		const invalid = await runTsc(root);
 		expect(invalid.exitCode).not.toBe(0);
 		for (const line of [
 			7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33,
+			35, 36, 37, 38, 39,
 		]) {
 			expect(invalid.stdout).toContain(`invalid.ts(${line},`);
 		}

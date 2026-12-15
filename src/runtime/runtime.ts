@@ -1,5 +1,6 @@
 import { FluentBundle, FluentResource, type FluentVariable } from "@fluent/bundle";
 
+import { canonicalLocale, createLocaleLookup } from "./locale-lookup.js";
 import { getExplicitLocale } from "./locale.js";
 
 export type { FluentVariable };
@@ -90,32 +91,16 @@ export function defineTerm(
 export function defineLocaleTerm(
 	handlesByLocale: Record<string, FluentResourceHandle>,
 ): FluentResourceHandle {
+	const lookup = createLocaleLookup(Object.entries(handlesByLocale), "defineLocaleTerm");
 	const registeredBundles = new WeakSet<FluentBundle>();
 	return {
 		register(bundle: FluentBundle): void {
 			if (registeredBundles.has(bundle)) {
 				return;
 			}
-			let selected: FluentResourceHandle | undefined;
-			for (const loc of bundle.locales) {
-				selected = handlesByLocale[loc];
-				if (selected !== undefined) {
-					break;
-				}
-				const base = loc.split("-")[0];
-				if (base !== undefined) {
-					selected = handlesByLocale[base];
-					if (selected !== undefined) {
-						break;
-					}
-				}
-			}
-			if (selected === undefined) {
-				selected = Object.values(handlesByLocale)[0];
-			}
-			if (selected !== undefined) {
-				selected.register(bundle);
-			}
+			const locale = bundle.locales[0];
+			if (locale === undefined) throw new Error("Fluent bundle has no locale.");
+			lookup(canonicalLocale(locale)).register(bundle);
 			registeredBundles.add(bundle);
 		},
 	};
@@ -177,7 +162,7 @@ export function createFluentScope(
 				"Fluent locale is not configured. Set defaultLocale, call setLocale() or setLocaleResolver(), or pass { locale }.",
 			);
 		}
-		return candidate;
+		return canonicalLocale(candidate);
 	}
 
 	function scopeDefineMessage(

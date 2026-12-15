@@ -15,13 +15,14 @@ export async function run() {
 
 	const t = createMessages({
 		en: [enCommon, en],
-		ja: [jaCommon, ja],
+		"ja-JP": [jaCommon, ja],
 	});
 	setLocale("en");
 	const loader = createAsyncMessages({
 		en: () => [import("./en/common.ftl"), import("./en/messages.ftl")],
-		ja: () => [import("./ja/common.ftl"), import("./ja/messages.ftl")],
+		"ja-JP": () => [import("./ja/common.ftl"), import("./ja/messages.ftl")],
 	});
+	await loader.preload("JA");
 	const asyncJa = await loader.load("ja");
 	return [
 		single.close(),

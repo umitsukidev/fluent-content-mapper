@@ -210,7 +210,9 @@ t.close({}, { locale: "ja" }); // => "閉じる"
 
 Message and attribute functions take variables first and formatting options second. For messages without variables, use `close()`, `close({}, { locale: "ja" })` or `close(undefined, { locale: "ja" })`. A first argument such as `{ locale: "ja" }` supplies a Fluent `$locale` variable.
 
-- Object keys (`"en"`, `"ja"`) are used directly as locale identifiers, backed by separate `FluentBundle` instances so pluralization rules and `NUMBER` / `DATETIME` formatting match each locale.
+- Locale maps, async loaders and shared terms use the same lookup rules. Runtime lookup canonicalizes tags with `Intl.getCanonicalLocales` and rejects duplicate canonical registrations.
+- An exact match wins. Otherwise, a request can select one more specific tag at a subtag boundary. For example, `ja` can select `ja-JP`, and `zh-Hant` can select `zh-Hant-TW`. With only `en-US` and `en-GB`, requesting `en` is ambiguous. Requesting `ja-JP` with only `ja` registered also fails. Register an explicit key to resolve either error.
+- Plural rules, `NUMBER`, `DATETIME` and independent shared term lookup use the requested canonical locale. Registration order never decides a match.
 - Duplicate message IDs within the same locale array are reported as both TypeScript type errors and runtime errors. TypeScript checks every possible module in a union, regardless of the order of the imports.
 - TypeScript statically verifies that the aggregated message keys and argument types match across all locales.
 
@@ -229,6 +231,8 @@ const t = await loader.load("en");
 t.welcome({ name: "Alice" }); // => "Welcome, Alice!"
 t.close(); // => "Close"
 ```
+
+`load` and `preload` share imports for requests that select the same registration. TypeScript checks literal tags case-insensitively and infers the selected module. Use canonical tags for aliases because TypeScript cannot perform the alias conversions provided by `Intl`.
 
 Because this uses standard dynamic `import()`, bundlers split each locale into its own chunk automatically without extra configuration.
 
