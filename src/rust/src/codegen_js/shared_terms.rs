@@ -1,6 +1,6 @@
 use super::graph::strongly_connected_components;
 use crate::{
-    analyzer::{SharedTermDef, collect_shared_terms},
+    analyzer::{SharedTermDef, check_shared_cycles, collect_shared_terms},
     identifier::{shared_term_export_name, to_internal_const_name},
     pattern::RefKind,
     types::{SharedTermsJsInput, SharedTermsJsOutput},
@@ -218,6 +218,7 @@ pub fn emit_shared_terms_js(input: &SharedTermsJsInput) -> SharedTermsJsOutput {
     let mut diagnostics = Vec::new();
 
     let (defs, locales) = collect_shared_terms(&input.shared_terms, &mut diagnostics);
+    check_shared_cycles(&defs, &locales, &mut diagnostics);
     let mut common = BTreeMap::new();
     let mut localized = BTreeMap::<String, BTreeMap<String, ParsedTermEntry>>::new();
     for (id, variants) in defs {

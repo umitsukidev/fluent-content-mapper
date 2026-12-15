@@ -1,6 +1,6 @@
-use super::{AnalyzedMessage, AnalyzedTerm};
+use super::{AnalyzedMessage, AnalyzedTerm, SharedTermDef};
 use crate::pattern::{AnalyzedPattern, RefKind, ReferenceTarget};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(super) enum NodeKey {
@@ -30,14 +30,20 @@ fn ref_to_node_key(r: &ReferenceTarget) -> NodeKey {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Node<'a> {
+    pub shared: Option<&'a SharedTermDef>,
     pub span: (u32, u32),
     pub pattern: &'a AnalyzedPattern,
 }
 
 impl<'a> Node<'a> {
     fn new(pattern: &'a AnalyzedPattern, span: (u32, u32)) -> Self {
-        Self { span, pattern }
+        Self {
+            span,
+            pattern,
+            shared: None,
+        }
     }
 
     pub fn edges(&self) -> impl Iterator<Item = NodeKey> + '_ {
@@ -80,4 +86,38 @@ pub(super) fn build_graph<'a>(
         }
     }
     graph
+}
+
+pub(super) fn for_each_locale<'a>(
+    local: &ReferenceGraph<'a>,
+    defs: &'a BTreeMap<String, Vec<SharedTermDef>>,
+    locales: &BTreeSet<String>,
+    mut visit: impl FnMut(Option<&str>, &ReferenceGraph<'a>),
+) {
+    let scopes = locales
+        .iter()
+        .map(|locale| Some(locale.as_str()))
+        .chain(locales.is_empty().then_some(None));
+    for locale in scopes {
+        let mut graph = local.clone();
+        for (id, variants) in defs {
+            let Some(def) = variants.iter().find(|def| def.locale.as_deref() == locale) else {
+                continue;
+            };
+            let key = NodeKey::TermValue(id.clone());
+            if local.contains_key(&key) {
+                continue;
+            }
+            let node = |pattern| Node {
+                span: (0, 0),
+                pattern,
+                shared: Some(def),
+            };
+            graph.insert(key, node(&def.value_pattern));
+            for (attr, pattern) in &def.attribute_patterns {
+                graph.insert(NodeKey::TermAttr(id.clone(), attr.clone()), node(pattern));
+            }
+        }
+        visit(locale, &graph);
+    }
 }

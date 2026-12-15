@@ -34,15 +34,27 @@ impl CycleDetector<'_> {
                         .collect::<Vec<_>>()
                         .join(" -> ");
                     if self.reported_cycles.insert(cycle_str.clone()) {
-                        let (start, length) = self.graph[node].span;
-                        self.diagnostics.push(FtlDiagnostic {
+                        let (start, length) = cycle_nodes
+                            .iter()
+                            .map(|key| &self.graph[key])
+                            .find(|node| node.shared.is_none())
+                            .map_or((0, 0), |node| node.span);
+                        let context = cycle_nodes
+                            .iter()
+                            .find_map(|key| self.graph[key].shared)
+                            .map(|def| def.context())
+                            .unwrap_or_default();
+                        let diagnostic = FtlDiagnostic {
                             message_text: format!(
-                                "Circular Fluent reference detected: {cycle_str}"
+                                "Circular Fluent reference detected{context}: {cycle_str}"
                             ),
                             start,
                             length,
                             code: diag_code::CIRCULAR_REFERENCE,
-                        });
+                        };
+                        if !self.diagnostics.contains(&diagnostic) {
+                            self.diagnostics.push(diagnostic);
+                        }
                     }
                 }
                 return;

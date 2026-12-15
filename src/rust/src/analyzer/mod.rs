@@ -64,10 +64,30 @@ pub struct AnalyzedTerm {
 
 #[derive(Clone, Debug)]
 pub struct SharedTermDef {
+    pub path: String,
     pub locale: Option<String>,
     pub snippet: String,
     pub value_pattern: AnalyzedPattern,
     pub attribute_patterns: BTreeMap<String, AnalyzedPattern>,
+}
+
+impl SharedTermDef {
+    fn context(&self) -> String {
+        match &self.locale {
+            Some(locale) => format!(" in {} for locale \"{locale}\"", self.path),
+            None => format!(" in {}", self.path),
+        }
+    }
+}
+
+pub(crate) fn check_shared_cycles(
+    defs: &BTreeMap<String, Vec<SharedTermDef>>,
+    locales: &BTreeSet<String>,
+    diagnostics: &mut Vec<FtlDiagnostic>,
+) {
+    graph::for_each_locale(&BTreeMap::new(), defs, locales, |_, graph| {
+        cycle::detect_cycles(graph, diagnostics);
+    });
 }
 
 #[derive(Clone, Debug)]
@@ -97,7 +117,15 @@ pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
         }
     }
     let graph = graph::build_graph(&entries.terms, &entries.messages);
-    let cyclic_nodes = cycle::detect_cycles(&graph, &mut diagnostics);
+    let mut cyclic_nodes = std::collections::HashSet::new();
+    graph::for_each_locale(
+        &graph,
+        &shared_term_defs,
+        &configured_locales,
+        |_, graph| {
+            cyclic_nodes.extend(cycle::detect_cycles(graph, &mut diagnostics));
+        },
+    );
 
     let mut variables = variables::infer_external_variables(&graph, &cyclic_nodes);
     for (id, message) in &mut entries.messages {

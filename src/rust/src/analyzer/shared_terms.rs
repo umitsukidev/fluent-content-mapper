@@ -80,6 +80,7 @@ pub(crate) fn collect_shared_terms(
                     );
                 }
                 let def = SharedTermDef {
+                    path: file.path.clone(),
                     locale: file.locale.clone(),
                     snippet: serialize_term_snippet(&term),
                     value_pattern: analyze_pattern(&term.value, &file.source, &index),
