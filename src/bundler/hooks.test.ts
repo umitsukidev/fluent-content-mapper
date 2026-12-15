@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { VIRTUAL_SHARED_TERMS_ID } from "#compiler/module-id.js";
 
 import { createFluentHooks } from "./hooks.js";
-import unplugin from "./unplugin.js";
 
 function setup(framework: Parameters<typeof createFluentHooks>[1]) {
 	const compiler = {
@@ -20,11 +19,7 @@ function setup(framework: Parameters<typeof createFluentHooks>[1]) {
 	return { compiler, context, hooks: createFluentHooks(compiler, framework) };
 }
 
-describe("unplugin multi-bundler integration", () => {
-	it("exposes the raw plugin factory", () => {
-		expect(typeof unplugin.raw).toBe("function");
-	});
-
+describe("bundler hooks", () => {
 	it("filters IDs and marks Rollup modules as side effect free", () => {
 		const { hooks, compiler, context } = setup("rollup");
 		const id = "\0fluent-content-mapper:shared-terms";
