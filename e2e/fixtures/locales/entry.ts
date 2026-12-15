@@ -22,6 +22,10 @@ export async function run() {
 		en: () => [import("./en/common.ftl"), import("./en/messages.ftl")],
 		"ja-JP": () => [import("./ja/common.ftl"), import("./ja/messages.ftl")],
 	});
+	async function brandGreeting(locale: "en" | "ja") {
+		const messages = await loader.load(locale);
+		return messages.brandGreeting({ locale: "en" }, { locale: "ja" });
+	}
 	await loader.preload("JA");
 	const asyncJa = await loader.load("ja");
 	return [
@@ -35,5 +39,7 @@ export async function run() {
 		t.greeting({ name: "太郎" }, { locale: "ja" }),
 		asyncJa.close(),
 		asyncJa.greeting({ name: "花子" }),
+		await brandGreeting("en"),
+		await brandGreeting("ja"),
 	];
 }
