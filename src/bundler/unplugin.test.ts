@@ -1,42 +1,22 @@
-import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-
-import type { UnpluginContext, UnpluginContextMeta } from "unplugin";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { VIRTUAL_SHARED_TERMS_ID } from "#compiler/index.js";
 
-import unplugin from "./unplugin.js";
+import unplugin, { createFluentHooks } from "./unplugin.js";
 
-const mockContext = {
-	addWatchFile() {},
-	emitFile() {},
-	getWatchFiles: () => [],
-	parse: () => ({}),
-	error(message: string | { message: string }) {
-		throw new Error(typeof message === "string" ? message : message.message);
-	},
-	warn() {},
-};
-
-function createMeta(framework: UnpluginContextMeta["framework"]): UnpluginContextMeta {
-	switch (framework) {
-		case "webpack":
-			return {
-				framework: "webpack",
-				versions: {},
-				webpack: { compiler: {} as never },
-			};
-		case "rspack":
-			return {
-				framework: "rspack",
-				versions: {},
-				rspack: { compiler: {} as never },
-			};
-		default:
-			return { framework, versions: {} };
-	}
+function setup(framework: Parameters<typeof createFluentHooks>[1]) {
+	const compiler = {
+		getWatchTargets: () => ["tsconfig.json", "terms.ftl"],
+		loadSharedTermsModule: vi.fn(() => "terms"),
+		compileFtl: vi.fn(() => "compiled"),
+		refreshConfig: vi.fn(),
+		handleFileChange: vi.fn(() => ({ isTsconfig: false, isSharedTerm: true })),
+		getTsconfigPath: () => "/app/tsconfig.json",
+		setProjectRoot: vi.fn(),
+		isRelevantWatchPath: () => false,
+	};
+	const context = { addWatchFile: vi.fn(), error: vi.fn() };
+	return { compiler, context, hooks: createFluentHooks(compiler, framework) };
 }
 
 describe("unplugin multi-bundler integration", () => {
@@ -44,108 +24,57 @@ describe("unplugin multi-bundler integration", () => {
 		expect(typeof unplugin.raw).toBe("function");
 	});
 
-	it("uses Rollup virtual IDs and moduleSideEffects: false for Rollup-like bundlers", async () => {
-		await using tmp = await mkdtempDisposable(
-			path.join(os.tmpdir(), "fluent-unplugin-rollup-"),
-		);
-		const termsPath = path.join(tmp.path, "terms.ftl");
-		await writeFile(termsPath, "-brand = Fluent\n");
-
-		const raw = unplugin.raw(
-			{ defaultLocale: "en", sharedTerms: [termsPath] },
-			createMeta("rollup"),
-		);
-
-		const resolveId =
-			typeof raw.resolveId === "function" ? raw.resolveId : raw.resolveId?.handler;
-		const resolved = await resolveId?.call(
-			mockContext as unknown as UnpluginContext & typeof mockContext,
-			VIRTUAL_SHARED_TERMS_ID,
-			undefined,
-			{ isEntry: false },
-		);
-		expect(resolved).toBe("\0fluent-content-mapper:shared-terms");
-
-		const loadFilter = typeof raw.load === "object" ? raw.load.filter : undefined;
-		expect(loadFilter).toEqual({ id: /^\0fluent-content-mapper:shared-terms$/ });
-
-		const transformFilter =
-			typeof raw.transform === "object" ? raw.transform.filter : undefined;
-		const transformIdFilter =
-			transformFilter &&
-			!Array.isArray(transformFilter) &&
-			typeof transformFilter === "object"
-				? transformFilter.id
-				: undefined;
-		expect(transformIdFilter).toBeInstanceOf(RegExp);
-		expect((transformIdFilter as RegExp).test("/app/messages.ftl?query")).toBe(true);
-		expect((transformIdFilter as RegExp).test("/app/main.ts")).toBe(false);
-
-		const rollupLoad =
-			typeof raw.rollup?.load === "function" ? raw.rollup.load : raw.rollup?.load?.handler;
-		const loaded = await rollupLoad?.call(
-			mockContext as never,
-			"\0fluent-content-mapper:shared-terms",
-		);
-		expect(loaded).toMatchObject({
+	it("filters IDs and marks Rollup modules as side effect free", () => {
+		const { hooks, compiler, context } = setup("rollup");
+		const id = "\0fluent-content-mapper:shared-terms";
+		expect(hooks.resolveId.handler(VIRTUAL_SHARED_TERMS_ID)).toBe(id);
+		expect(hooks.resolveId.handler("other")).toBeNull();
+		expect(hooks.load.filter.id.test(id)).toBe(true);
+		expect(hooks.load.filter.id.test(VIRTUAL_SHARED_TERMS_ID)).toBe(false);
+		expect(hooks.transform.filter.id.test("/app/messages.ftl?query")).toBe(true);
+		expect(hooks.transform.filter.id.test("/app/main.ts")).toBe(false);
+		expect(hooks.rollup.load.call(context, "other")).toBeNull();
+		expect(hooks.rollup.transform.call(context, "", "\0virtual.ftl")).toBeNull();
+		expect(context.addWatchFile).not.toHaveBeenCalled();
+		expect(hooks.rollup.load.call(context, id)).toEqual({
+			code: "terms",
 			map: null,
 			moduleSideEffects: false,
 		});
-		expect((loaded as { code: string }).code).toContain("_st_brand");
-
-		const rollupTransform =
-			typeof raw.rollup?.transform === "function"
-				? raw.rollup.transform
-				: raw.rollup?.transform?.handler;
-		const transformed = await rollupTransform?.call(
-			mockContext as never,
-			"title = { -brand }\n",
-			path.join(tmp.path, "messages.ftl"),
+		expect(hooks.rollup.transform.call(context, "title = Title", "messages.ftl?query")).toEqual(
+			{ code: "compiled", map: null, moduleSideEffects: false },
 		);
-		expect(transformed).toMatchObject({
-			map: null,
-			moduleSideEffects: false,
-		});
-		expect((transformed as { code: string }).code).toContain("_st_brand");
+		expect(compiler.compileFtl).toHaveBeenCalledWith("messages.ftl", "title = Title");
+		expect(context.addWatchFile.mock.calls).toEqual([
+			["tsconfig.json"],
+			["terms.ftl"],
+			["tsconfig.json"],
+			["terms.ftl"],
+		]);
 	});
 
-	it("avoids leading null-byte virtual IDs on non-Rollup bundlers such as Webpack and esbuild", async () => {
-		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-unplugin-wb-"));
-		await mkdir(path.join(tmp.path, "src"), { recursive: true });
-		const termsPath = path.join(tmp.path, "src/terms.ftl");
-		await writeFile(termsPath, "-brand = Fluent\n");
-
-		for (const framework of ["webpack", "rspack", "esbuild"] as const) {
-			const raw = unplugin.raw(
-				{ defaultLocale: "en", sharedTerms: [termsPath] },
-				createMeta(framework),
-			);
-
-			const resolveId =
-				typeof raw.resolveId === "function" ? raw.resolveId : raw.resolveId?.handler;
-			const resolved = await resolveId?.call(
-				mockContext as unknown as UnpluginContext & typeof mockContext,
-				VIRTUAL_SHARED_TERMS_ID,
-				undefined,
-				{ isEntry: false },
-			);
-			expect(resolved).toBe(VIRTUAL_SHARED_TERMS_ID);
-
-			const loadHandler = typeof raw.load === "function" ? raw.load : raw.load?.handler;
-			const loaded = await loadHandler?.call(
-				mockContext as unknown as UnpluginContext & typeof mockContext,
-				VIRTUAL_SHARED_TERMS_ID,
-			);
-			expect((loaded as { code: string }).code).toContain("_st_brand");
-
-			const transformHandler =
-				typeof raw.transform === "function" ? raw.transform : raw.transform?.handler;
-			const transformed = await transformHandler?.call(
-				mockContext as unknown as UnpluginContext & typeof mockContext,
-				"title = { -brand }\n",
-				path.join(tmp.path, "src/messages.ftl"),
-			);
-			expect((transformed as { code: string }).code).toContain("_st_brand");
-		}
-	});
+	it.each(["webpack", "rspack", "esbuild"] as const)(
+		"delegates %s hooks with bare virtual IDs",
+		(framework) => {
+			const { hooks, compiler, context } = setup(framework);
+			expect(hooks.resolveId.handler(VIRTUAL_SHARED_TERMS_ID)).toBe(VIRTUAL_SHARED_TERMS_ID);
+			expect(hooks.load.filter.id.test(VIRTUAL_SHARED_TERMS_ID)).toBe(true);
+			hooks.buildStart.call(context);
+			expect(compiler.refreshConfig).toHaveBeenCalledTimes(framework === "esbuild" ? 1 : 0);
+			expect(context.addWatchFile).toHaveBeenCalledTimes(framework === "esbuild" ? 0 : 2);
+			context.addWatchFile.mockClear();
+			expect(hooks.load.handler.call(context, VIRTUAL_SHARED_TERMS_ID)).toEqual({
+				code: "terms",
+				map: null,
+			});
+			expect(hooks.transform.handler.call(context, "source", "messages.ftl?import")).toEqual({
+				code: "compiled",
+				map: null,
+			});
+			expect(compiler.compileFtl).toHaveBeenCalledWith("messages.ftl", "source");
+			expect(context.addWatchFile).toHaveBeenCalledTimes(4);
+			hooks.watchChange("terms.ftl");
+			expect(compiler.handleFileChange).toHaveBeenCalledWith("terms.ftl");
+		},
+	);
 });
