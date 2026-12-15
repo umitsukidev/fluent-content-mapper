@@ -114,6 +114,7 @@ export function createFluentCompiler(
 	const readSharedTerms = deps?.readSharedTerms ?? readSharedTermFiles;
 	let projectRoot = process.cwd();
 	let tsconfigPath = path.resolve(projectRoot, options?.tsconfig ?? "tsconfig.json");
+	let configFiles: string[] = [tsconfigPath];
 	let resolvedSharedTerms: ResolvedSharedTermEntry[] = [];
 	let resolvedDefaultLocale: string | undefined = options?.defaultLocale;
 	let resolvedUseIsolating: boolean | undefined = options?.useIsolating;
@@ -130,6 +131,7 @@ export function createFluentCompiler(
 
 	function refreshConfig(): void {
 		const tsConfig = loadFluentConfigFromTsconfig(tsconfigPath);
+		configFiles = tsConfig.configFiles;
 		resolvedSharedTerms =
 			options?.sharedTerms !== undefined
 				? resolveSharedTermsOption(options.sharedTerms, projectRoot)
@@ -144,6 +146,7 @@ export function createFluentCompiler(
 	function setProjectRoot(root: string): void {
 		projectRoot = path.resolve(root);
 		tsconfigPath = path.resolve(projectRoot, options?.tsconfig ?? "tsconfig.json");
+		configFiles = [tsconfigPath];
 		refreshConfig();
 	}
 
@@ -173,7 +176,9 @@ export function createFluentCompiler(
 	function getWatchTargets(): string[] {
 		const targets = new Set<string>();
 		if (usesTsconfigConfig) {
-			targets.add(tsconfigPath);
+			for (const file of configFiles) {
+				targets.add(file);
+			}
 		}
 		for (const termPath of getSharedTermPaths()) {
 			targets.add(termPath);
@@ -183,7 +188,9 @@ export function createFluentCompiler(
 
 	function classifyPath(changedPath: string): FileChangeResult {
 		const resolvedChanged = canonicalizePath(changedPath);
-		const isTsconfig = usesTsconfigConfig && resolvedChanged === canonicalizePath(tsconfigPath);
+		const isTsconfig =
+			usesTsconfigConfig &&
+			configFiles.some((file) => canonicalizePath(file) === resolvedChanged);
 		const isSharedTerm = resolvedSharedTerms.some(
 			(entry) => canonicalizePath(entry.path) === resolvedChanged,
 		);

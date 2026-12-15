@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 
 import { parse as parseJsoncTree, printParseErrorCode, type ParseError } from "jsonc-parser";
@@ -99,30 +100,168 @@ export interface LoadedFluentConfig {
 	sharedTerms: ResolvedSharedTermEntry[];
 	defaultLocale?: string;
 	useIsolating?: boolean;
+	declaringConfigPath?: string;
+	configFiles: string[];
+}
+
+interface ContentMappersState {
+	contentMappers: unknown;
+	declaringConfigPath?: string;
+}
+
+function isFile(filePath: string): boolean {
+	try {
+		return statSync(filePath).isFile();
+	} catch {
+		return false;
+	}
+}
+
+function canonicalizeConfigPath(filePath: string): string {
+	const resolved = path.resolve(filePath);
+	try {
+		return realpathSync(resolved);
+	} catch {
+		return resolved;
+	}
+}
+
+function isPathSpecifier(specifier: string): boolean {
+	return (
+		path.isAbsolute(specifier) ||
+		specifier === "." ||
+		specifier === ".." ||
+		specifier.startsWith("./") ||
+		specifier.startsWith("../")
+	);
+}
+
+function resolveRelativeConfigPath(specifier: string, fromFile: string): string | null {
+	const resolved = path.resolve(path.dirname(fromFile), specifier);
+	if (isFile(resolved)) {
+		return resolved;
+	}
+	if (!resolved.endsWith(".json") && isFile(`${resolved}.json`)) {
+		return `${resolved}.json`;
+	}
+	const dirConfig = path.join(resolved, "tsconfig.json");
+	if (isFile(dirConfig)) {
+		return dirConfig;
+	}
+	return null;
+}
+
+function tryPackageResolve(requireFn: NodeJS.Require, specifier: string): string | null {
+	try {
+		const resolved = requireFn.resolve(specifier);
+		return isFile(resolved) ? resolved : null;
+	} catch {
+		return null;
+	}
+}
+
+function resolvePackageConfigPath(specifier: string, fromFile: string): string | null {
+	const requireFn = createRequire(path.resolve(fromFile));
+	const direct = tryPackageResolve(requireFn, specifier);
+	if (direct && (specifier.endsWith(".json") || direct.endsWith(".json"))) {
+		return direct;
+	}
+	if (!specifier.endsWith(".json")) {
+		const withExtension = tryPackageResolve(requireFn, `${specifier}.json`);
+		if (withExtension) {
+			return withExtension;
+		}
+		const asDirectory = tryPackageResolve(requireFn, `${specifier}/tsconfig.json`);
+		if (asDirectory) {
+			return asDirectory;
+		}
+	}
+	return direct;
+}
+
+function resolveExtendsPath(specifier: string, fromFile: string): string {
+	if (specifier.length === 0) {
+		throw new Error(`Invalid empty tsconfig extends entry in ${fromFile}`);
+	}
+	const resolved = isPathSpecifier(specifier)
+		? resolveRelativeConfigPath(specifier, fromFile)
+		: resolvePackageConfigPath(specifier, fromFile);
+	if (resolved === null) {
+		throw new Error(`Cannot resolve tsconfig extends "${specifier}" from ${fromFile}`);
+	}
+	return resolved;
+}
+
+function readExtendedConfigChain(tsconfigPath: string): {
+	state: ContentMappersState;
+	configFiles: string[];
+} {
+	const configFiles: string[] = [];
+	const seenConfigFiles = new Set<string>();
+	const visiting = new Set<string>();
+	const state: ContentMappersState = { contentMappers: undefined };
+
+	function visit(filePath: string): void {
+		const resolvedPath = path.resolve(filePath);
+		const canonical = canonicalizeConfigPath(resolvedPath);
+		if (visiting.has(canonical)) {
+			throw new Error(`Circular tsconfig extends detected at ${resolvedPath}`);
+		}
+		if (!seenConfigFiles.has(canonical)) {
+			seenConfigFiles.add(canonical);
+			configFiles.push(resolvedPath);
+		}
+		visiting.add(canonical);
+		try {
+			const raw = readFileSync(resolvedPath, "utf8");
+			const parsed = parseJsonc(raw, resolvedPath);
+			const extendsValue = parsed.extends;
+			if (typeof extendsValue === "string") {
+				visit(resolveExtendsPath(extendsValue, resolvedPath));
+			} else if (Array.isArray(extendsValue)) {
+				for (const item of extendsValue) {
+					if (typeof item !== "string") {
+						throw new Error(`Invalid tsconfig extends entry in ${resolvedPath}`);
+					}
+					visit(resolveExtendsPath(item, resolvedPath));
+				}
+			} else if (extendsValue !== undefined) {
+				throw new Error(`Invalid tsconfig extends value in ${resolvedPath}`);
+			}
+
+			if (Object.hasOwn(parsed, "contentMappers")) {
+				state.contentMappers = parsed.contentMappers;
+				state.declaringConfigPath = resolvedPath;
+			}
+		} finally {
+			visiting.delete(canonical);
+		}
+	}
+
+	visit(tsconfigPath);
+	return { state, configFiles };
 }
 
 /**
- * Load `contentMappers[].options` (`sharedTerms`, `defaultLocale`, and `useIsolating`) for `fluent-content-mapper` from a `tsconfig.json`.
+ * Load `contentMappers[].options` (`sharedTerms`, `defaultLocale`, and `useIsolating`) for `fluent-content-mapper` from a `tsconfig.json`, resolving `extends` inheritance.
  */
 export function loadFluentConfigFromTsconfig(tsconfigPath: string): LoadedFluentConfig {
-	if (!existsSync(tsconfigPath)) {
-		return { sharedTerms: [] };
+	const resolvedTsconfigPath = path.resolve(tsconfigPath);
+	if (!existsSync(resolvedTsconfigPath)) {
+		return { sharedTerms: [], configFiles: [resolvedTsconfigPath] };
 	}
-	const raw = readFileSync(tsconfigPath, "utf8");
-	const parsed = parseJsonc(raw, tsconfigPath) as {
-		contentMappers?: Array<{
-			package?: unknown;
-			options?: { sharedTerms?: unknown; defaultLocale?: unknown; useIsolating?: unknown };
-		}>;
-	};
+	const { state, configFiles } = readExtendedConfigChain(resolvedTsconfigPath);
 
-	if (!Array.isArray(parsed.contentMappers)) {
-		return { sharedTerms: [] };
+	if (!Array.isArray(state.contentMappers) || state.declaringConfigPath === undefined) {
+		return { sharedTerms: [], configFiles };
 	}
 
-	const baseDir = path.dirname(tsconfigPath);
-	for (const entry of parsed.contentMappers) {
-		if (entry && entry.package === "fluent-content-mapper") {
+	const baseDir = path.dirname(state.declaringConfigPath);
+	for (const entry of state.contentMappers as Array<{
+		package?: unknown;
+		options?: { sharedTerms?: unknown; defaultLocale?: unknown; useIsolating?: unknown };
+	}>) {
+		if (entry && typeof entry === "object" && entry.package === "fluent-content-mapper") {
 			const sharedTerms = resolveSharedTermsOption(entry.options?.sharedTerms, baseDir);
 			const rawDefaultLocale = entry.options?.defaultLocale;
 			const defaultLocale =
@@ -134,11 +273,13 @@ export function loadFluentConfigFromTsconfig(tsconfigPath: string): LoadedFluent
 				sharedTerms,
 				...(defaultLocale !== undefined ? { defaultLocale } : {}),
 				...(typeof rawUseIsolating === "boolean" ? { useIsolating: rawUseIsolating } : {}),
+				declaringConfigPath: state.declaringConfigPath,
+				configFiles,
 			};
 		}
 	}
 
-	return { sharedTerms: [] };
+	return { sharedTerms: [], declaringConfigPath: state.declaringConfigPath, configFiles };
 }
 
 /**

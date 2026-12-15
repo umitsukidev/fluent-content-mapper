@@ -1,9 +1,9 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
-import process from "node:process";
 
 import {
 	computeConfigIdentity,
-	loadSharedTermsFromTsconfig,
+	loadFluentConfigFromTsconfig,
 	readSharedTermFiles,
 	resolveSharedTermsOption,
 } from "#compiler/config.js";
@@ -41,14 +41,16 @@ export function createMapperSession() {
 			code: number;
 		}>;
 	} {
-		const baseDir = params.configFileName ? path.dirname(params.configFileName) : process.cwd();
+		if (!existsSync(params.configFileName)) {
+			throw new Error(`tsconfig file not found: ${params.configFileName}`);
+		}
+		const loaded = loadFluentConfigFromTsconfig(params.configFileName);
+		const baseDir = path.dirname(loaded.declaringConfigPath ?? params.configFileName);
 
 		const resolved =
 			params.options !== undefined
 				? resolveSharedTermsOption(params.options.sharedTerms, baseDir)
-				: params.configFileName
-					? loadSharedTermsFromTsconfig(params.configFileName)
-					: [];
+				: loaded.sharedTerms;
 
 		const { files, watchedFiles, missingPaths } = readSharedTermFiles(resolved);
 		projects.set(params.projectHandle, { sharedTermFiles: files });
