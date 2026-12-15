@@ -37,8 +37,9 @@ export async function run(plugin: Plugin, mode: string) {
 
 				server.middlewares.use("/__custom-run", async (_req, res) => {
 					try {
-						const mod: { run(): unknown } = await custom.runner.import("/entry.ts");
-						const result = String(mod.run());
+						const mod: { run(serverUrl?: string): unknown } =
+							await custom.runner.import("/entry.ts");
+						const result = String(await mod.run(server.resolvedUrls?.local[0]));
 						res.statusCode = 200;
 						res.setHeader("Content-Type", "text/plain; charset=utf-8");
 						res.end(result);

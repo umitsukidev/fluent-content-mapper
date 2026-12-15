@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { describe, it, expect, inject } from "vitest";
 
+import { supportsViteQueries, viteQueries } from "./changes.ts";
 import { build, execute, fixture, configure } from "./consumer.ts";
 import type { Target } from "./targets.ts";
 
@@ -91,6 +92,13 @@ export function buildSuite(target: Target) {
 			if (name === "lazy")
 				expect(lazyChunks.some((chunk) => files.includes(chunk))).toBe(true);
 		});
+		if (supportsViteQueries(target)) {
+			it(viteQueries.name, async () => {
+				await using tmp = await fixture(base, viteQueries.fixture);
+				await build(tmp.path, target);
+				expect((await execute(tmp.path, target)).result).toBe(viteQueries.initial);
+			});
+		}
 		it.each([
 			{ config: undefined, override: undefined, expected: "Hello, \u2068Alice\u2069!" },
 			{ config: false, override: undefined, expected: "Hello, Alice!" },
