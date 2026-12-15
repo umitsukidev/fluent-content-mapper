@@ -10,7 +10,7 @@ pub(crate) use shared_terms::collect_shared_terms;
 
 use crate::{
     pattern::AnalyzedPattern,
-    types::{AnalyzeInput, FtlDiagnostic, VarType},
+    types::{AnalyzeInput, FtlDiagnostic, VarType, diag_code},
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -86,6 +86,16 @@ pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
         collect_shared_terms(&input.shared_terms, &mut diagnostics);
 
     let mut entries = parse::parse_resource_entries(&input.source, &mut diagnostics);
+    for (id, term) in &entries.terms {
+        if shared_term_defs.contains_key(id) {
+            diagnostics.push(FtlDiagnostic {
+                message_text: format!("Local Fluent term \"-{id}\" conflicts with a shared term."),
+                start: term.id_utf16_start,
+                length: term.id_utf16_len,
+                code: diag_code::DUPLICATE_ID,
+            });
+        }
+    }
     let graph = graph::build_graph(&entries.terms, &entries.messages);
     let cyclic_nodes = cycle::detect_cycles(&graph, &mut diagnostics);
 
