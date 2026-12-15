@@ -9,6 +9,7 @@ import {
 } from "./config.js";
 import { compileFtlToJs, type FtlDiagnostic, generateSharedTermsJs } from "./core/index.js";
 import { canonicalizePath, loadFluentConfigFromTsconfig, readSharedTermFiles } from "./files.js";
+import { createSharedTermsCache } from "./shared-terms-cache.js";
 import { classifyChange, type FileChangeResult, watchTargets } from "./watch.js";
 
 export const VIRTUAL_SHARED_TERMS_ID = "fluent-content-mapper/shared-terms";
@@ -97,14 +98,12 @@ export function createFluentCompiler(
 	let resolvedSharedTerms: ResolvedSharedTermEntry[] = [];
 	let resolvedDefaultLocale: string | undefined = options?.defaultLocale;
 	let resolvedUseIsolating: boolean | undefined = options?.useIsolating;
-	let cachedSharedTerms: ReadSharedTermsResult | null = null;
+	const { get: getSharedTermFiles, invalidate: invalidateSharedTerms } = createSharedTermsCache(
+		() => readSharedTerms(resolvedSharedTerms),
+	);
 	let configError: Error | null = null;
 
 	const usesTsconfigConfig = usesTsconfig(options);
-
-	function invalidateSharedTerms(): void {
-		cachedSharedTerms = null;
-	}
 
 	function refreshConfig(): void {
 		try {
@@ -129,17 +128,6 @@ export function createFluentCompiler(
 		tsconfigPath = path.resolve(projectRoot, options?.tsconfig ?? "tsconfig.json");
 		configFiles = [tsconfigPath];
 		refreshConfig();
-	}
-
-	function getSharedTermFiles(): ReadSharedTermsResult {
-		if (cachedSharedTerms !== null) {
-			return cachedSharedTerms;
-		}
-		const result = readSharedTerms(resolvedSharedTerms);
-		if (result.missingPaths.length === 0) {
-			cachedSharedTerms = result;
-		}
-		return result;
 	}
 
 	function getSharedTermPaths(): string[] {
