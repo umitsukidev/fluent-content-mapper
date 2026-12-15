@@ -37,6 +37,31 @@ function memoryProject() {
 }
 
 describe("shared Fluent compiler", () => {
+	it("matches symlink aliases until shared term invalidation and preserves original paths", () => {
+		const { deps } = memoryProject();
+		const alias = path.join(root, "real/terms.ftl");
+		let target = alias;
+		deps.canonicalize.mockImplementation((file) => (file === termsPath ? target : file));
+		const compiler = createFluentCompiler(undefined, deps);
+		const source = "-brand = Current\ntitle = { -brand }\n";
+		expect(compiler.compileFtl(alias, source)).toContain("export const title");
+		expect(compiler.compileFtl(alias, source)).toContain("_st_brand");
+		expect(deps.canonicalize.mock.calls.filter(([file]) => file === termsPath)).toHaveLength(1);
+		expect(compiler.getSharedTermPaths()).toEqual([termsPath]);
+		expect(() => compiler.compileFtl(alias, "invalid@\n")).toThrow(alias);
+		target = path.join(root, "other/terms.ftl");
+		compiler.invalidateSharedTerms();
+		expect(() => compiler.compileFtl(alias, source)).toThrow("conflicts with a shared term");
+		expect(compiler.compileFtl(target, source)).toContain("export const title");
+	});
+
+	it("does not resolve physical paths without shared terms", () => {
+		const { deps } = memoryProject();
+		const compiler = createFluentCompiler({ sharedTerms: [] }, deps);
+		compiler.compileFtl("messages.ftl", "title = Title\n");
+		expect(deps.canonicalize).not.toHaveBeenCalled();
+	});
+
 	it("merges tsconfig.json with explicit plugin options and compiles .ftl and shared terms", () => {
 		const { deps } = memoryProject();
 		const compiler = createFluentCompiler({ defaultLocale: "en" }, deps);

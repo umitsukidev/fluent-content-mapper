@@ -16,6 +16,7 @@ import {
 	defineLocaleTerm,
 	defineMessageWithAttributes,
 	defineResource,
+	defineResourceGroup,
 	defineTerm,
 	type FormatOptions,
 } from "./runtime.js";
@@ -639,4 +640,31 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		expect(jaLoaded.close()).toBe("閉じる");
 		expect(jaLoaded.welcome({ name: "太郎" })).toBe("こんにちは、\u2068太郎\u2069さん！");
 	});
+});
+
+it("registers only the selected locale's resources once per consuming bundle on first use", () => {
+	const calls: string[] = [];
+	function resource(name: string) {
+		return {
+			register() {
+				calls.push(name);
+			},
+		};
+	}
+	const group = defineResourceGroup([resource("common")], {
+		"en-US": [resource("en")],
+		ja: [resource("ja")],
+	});
+	const first = createFluentScope("en");
+	const second = createFluentScope("en");
+	const one = first.defineMessage("one", "one = One", [group]);
+	const two = first.defineMessage("two", "two = Two", [group]);
+	const other = second.defineMessage("one", "one = Other", [group]);
+	expect(calls).toEqual([]);
+	expect(one()).toBe("One");
+	expect(two()).toBe("Two");
+	expect(calls).toEqual(["en", "common"]);
+	expect(one({}, { locale: "ja" })).toBe("One");
+	expect(other()).toBe("Other");
+	expect(calls).toEqual(["en", "common", "ja", "common", "en", "common"]);
 });

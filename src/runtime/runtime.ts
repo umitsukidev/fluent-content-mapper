@@ -75,6 +75,27 @@ export function defineResource(
 	};
 }
 
+/** Register a compiled pattern's dependencies in its consuming module's bundle. */
+export function defineResourceGroup(
+	resources: readonly FluentResourceHandle[],
+	byLocale?: Record<string, readonly FluentResourceHandle[]>,
+): FluentResourceHandle {
+	const lookup = byLocale && createLocaleLookup(Object.entries(byLocale), "defineResourceGroup");
+	const registeredBundles = new WeakSet<FluentBundle>();
+	return {
+		register(bundle) {
+			if (registeredBundles.has(bundle)) return;
+			if (lookup) {
+				const locale = bundle.locales[0];
+				if (locale === undefined) throw new Error("Fluent bundle has no locale.");
+				for (const handle of lookup(canonicalLocale(locale))) handle.register(bundle);
+			}
+			for (const handle of resources) handle.register(bundle);
+			registeredBundles.add(bundle);
+		},
+	};
+}
+
 /**
  * Alias of `defineResource` for Fluent Term definitions in compiled modules.
  */

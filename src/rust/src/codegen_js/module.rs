@@ -1,7 +1,8 @@
 use super::graph::strongly_connected_components;
 use crate::{
-    analyzer::{AnalyzedBundle, AnalyzedMessage},
+    analyzer::{AnalyzedBundle, AnalyzedMessage, PatternDependencies},
     identifier::{shared_term_export_name, to_internal_const_name},
+    pattern::{AnalyzedPattern, RefKind},
 };
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -19,102 +20,34 @@ impl ResourceKey {
     }
 }
 
-fn add_valid_deps(
-    deps: &mut BTreeSet<ResourceKey>,
-    term_deps: &BTreeSet<String>,
-    msg_deps: &BTreeSet<String>,
-    valid_keys: &BTreeSet<ResourceKey>,
-) {
-    for dep in term_deps {
-        let key = ResourceKey::Term(dep.clone());
-        if valid_keys.contains(&key) {
-            deps.insert(key);
-        }
-    }
-    for dep in msg_deps {
-        let key = ResourceKey::Msg(dep.clone());
-        if valid_keys.contains(&key) {
-            deps.insert(key);
-        }
-    }
+fn local_edges<'a>(patterns: impl Iterator<Item = &'a AnalyzedPattern>) -> BTreeSet<ResourceKey> {
+    patterns
+        .flat_map(|pattern| &pattern.references)
+        .map(|reference| match reference.kind {
+            RefKind::Term => ResourceKey::Term(reference.id.clone()),
+            RefKind::Message => ResourceKey::Msg(reference.id.clone()),
+        })
+        .collect()
 }
 
 fn build_resource_adjacency(
     bundle: &AnalyzedBundle,
 ) -> BTreeMap<ResourceKey, BTreeSet<ResourceKey>> {
-    let mut valid_keys = BTreeSet::new();
-    for id in bundle.terms.keys() {
-        valid_keys.insert(ResourceKey::Term(id.clone()));
+    let mut adjacency = BTreeMap::new();
+    for (id, term) in &bundle.terms {
+        let patterns = std::iter::once(&term.value_pattern).chain(term.attribute_patterns.values());
+        adjacency.insert(ResourceKey::Term(id.clone()), local_edges(patterns));
     }
     for (id, msg) in &bundle.messages {
         if msg.referenced_by_others {
-            valid_keys.insert(ResourceKey::Msg(id.clone()));
+            let patterns = msg
+                .value_pattern
+                .iter()
+                .chain(msg.attributes.iter().map(|attr| &attr.pattern));
+            adjacency.insert(ResourceKey::Msg(id.clone()), local_edges(patterns));
         }
     }
-
-    let mut adjacency = BTreeMap::new();
-    for (id, term) in &bundle.terms {
-        let mut deps = BTreeSet::new();
-        add_valid_deps(&mut deps, &term.term_deps, &term.message_deps, &valid_keys);
-        adjacency.insert(ResourceKey::Term(id.clone()), deps);
-    }
-
-    for (id, msg) in &bundle.messages {
-        if !msg.referenced_by_others {
-            continue;
-        }
-        let mut deps = BTreeSet::new();
-        add_valid_deps(
-            &mut deps,
-            &msg.value_term_deps,
-            &msg.value_message_deps,
-            &valid_keys,
-        );
-        for attr in &msg.attributes {
-            add_valid_deps(&mut deps, &attr.term_deps, &attr.message_deps, &valid_keys);
-        }
-        adjacency.insert(ResourceKey::Msg(id.clone()), deps);
-    }
-
     adjacency
-}
-
-fn format_deps_suffix(
-    term_deps: &BTreeSet<String>,
-    msg_deps: &BTreeSet<String>,
-    shared_term_deps: &BTreeSet<String>,
-    term_consts: &BTreeMap<String, String>,
-    msg_consts: &BTreeMap<String, String>,
-    used_shared_terms: &mut BTreeSet<String>,
-) -> String {
-    let mut refs = Vec::new();
-    let mut seen = HashSet::new();
-    for id in term_deps {
-        if let Some(name) = term_consts.get(id)
-            && seen.insert(name.clone())
-        {
-            refs.push(name.clone());
-        }
-    }
-    for id in msg_deps {
-        if let Some(name) = msg_consts.get(id)
-            && seen.insert(name.clone())
-        {
-            refs.push(name.clone());
-        }
-    }
-    for id in shared_term_deps {
-        used_shared_terms.insert(id.clone());
-        let name = shared_term_export_name(id);
-        if seen.insert(name.clone()) {
-            refs.push(name);
-        }
-    }
-    if refs.is_empty() {
-        String::new()
-    } else {
-        format!(", [{}]", refs.join(", "))
-    }
 }
 
 struct JsEmitContext<'a> {
@@ -122,10 +55,79 @@ struct JsEmitContext<'a> {
     msg_consts: &'a BTreeMap<String, String>,
     used_shared_terms: &'a mut BTreeSet<String>,
     uses_scope: &'a mut bool,
+    uses_group: &'a mut bool,
+    group: &'a str,
+}
+
+impl JsEmitContext<'_> {
+    fn resources(&mut self, deps: &PatternDependencies, root: Option<&String>) -> String {
+        let mut by_locale = BTreeMap::new();
+        for (locale, deps) in deps {
+            let mut names = BTreeSet::new();
+            names.extend(
+                deps.terms
+                    .iter()
+                    .filter_map(|id| self.term_consts.get(id))
+                    .cloned(),
+            );
+            names.extend(
+                deps.messages
+                    .iter()
+                    .filter_map(|id| self.msg_consts.get(id))
+                    .cloned(),
+            );
+            for id in &deps.shared {
+                self.used_shared_terms.insert(id.clone());
+                names.insert(shared_term_export_name(id));
+            }
+            if let Some(root) = root {
+                names.remove(root);
+            }
+            by_locale.insert(locale, names.into_iter().collect::<Vec<_>>().join(", "));
+        }
+        let first = by_locale
+            .values()
+            .next()
+            .map(String::as_str)
+            .unwrap_or_default();
+        if by_locale.values().all(|names| names == first) {
+            return match (root, first.is_empty()) {
+                (Some(name), true) => name.clone(),
+                (None, true) => String::new(),
+                (None, false) => format!(", [{first}]"),
+                (Some(name), false) => {
+                    *self.uses_group = true;
+                    format!("/* @__PURE__ */ {}([{first}, {name}])", self.group)
+                }
+            };
+        }
+        let entries = by_locale
+            .into_iter()
+            .map(|(locale, names)| {
+                format!(
+                    "{}: [{names}]",
+                    serde_json::to_string(locale).expect("locale serializes")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        *self.uses_group = true;
+        let resource = root.map(String::as_str).unwrap_or_default();
+        let group = format!(
+            "/* @__PURE__ */ {}([{resource}], {{ {entries} }})",
+            self.group
+        );
+        if root.is_some() {
+            group
+        } else {
+            format!(", [{group}]")
+        }
+    }
 }
 
 #[derive(Default)]
 struct ImportFlags {
+    uses_group: bool,
     uses_define_term: bool,
     uses_define_resource: bool,
     uses_scope: bool,
@@ -139,6 +141,7 @@ struct RuntimeBindings {
     define_message_with_attributes: String,
     define_resource: String,
     define_term: String,
+    define_group: String,
 }
 
 fn resolve_runtime_binding(
@@ -175,6 +178,7 @@ fn resolve_runtime_bindings(
             used_consts,
         ),
         define_resource: resolve_runtime_binding("defineResource", message_exports, used_consts),
+        define_group: resolve_runtime_binding("defineResourceGroup", message_exports, used_consts),
         define_term: resolve_runtime_binding("defineTerm", message_exports, used_consts),
     }
 }
@@ -232,64 +236,18 @@ fn emit_resource_sccs(
     bundle: &AnalyzedBundle,
     sccs: &[Vec<ResourceKey>],
     scc_consts: &[String],
-    term_consts: &BTreeMap<String, String>,
-    msg_consts: &BTreeMap<String, String>,
     target: &mut EmitTarget<'_>,
 ) -> Vec<String> {
     let mut body_lines = Vec::new();
     for (scc, const_name) in sccs.iter().zip(scc_consts.iter()) {
-        let mut scc_terms = HashSet::new();
-        let mut scc_msgs = HashSet::new();
-        for key in scc {
-            match key {
-                ResourceKey::Term(id) => {
-                    scc_terms.insert(id.as_str());
-                }
-                ResourceKey::Msg(id) => {
-                    scc_msgs.insert(id.as_str());
-                }
-            }
-        }
-
-        let mut snippets = Vec::with_capacity(scc.len());
-        let mut t_deps = BTreeSet::new();
-        let mut m_deps = BTreeSet::new();
-        let mut st_deps = BTreeSet::new();
-        for key in scc {
-            match key {
-                ResourceKey::Term(id) => {
-                    let term = &bundle.terms[id];
-                    snippets.push(term.snippet.as_str());
-                    t_deps.extend(term.term_deps.iter().cloned());
-                    m_deps.extend(term.message_deps.iter().cloned());
-                    st_deps.extend(term.shared_term_deps.iter().cloned());
-                }
-                ResourceKey::Msg(id) => {
-                    let msg = &bundle.messages[id];
-                    snippets.push(msg.full_snippet.as_str());
-                    t_deps.extend(msg.value_term_deps.iter().cloned());
-                    m_deps.extend(msg.value_message_deps.iter().cloned());
-                    st_deps.extend(msg.value_shared_term_deps.iter().cloned());
-                    for attr in &msg.attributes {
-                        t_deps.extend(attr.term_deps.iter().cloned());
-                        m_deps.extend(attr.message_deps.iter().cloned());
-                        st_deps.extend(attr.shared_term_deps.iter().cloned());
-                    }
-                }
-            }
-        }
-        t_deps.retain(|dep| !scc_terms.contains(dep.as_str()));
-        m_deps.retain(|dep| !scc_msgs.contains(dep.as_str()));
-
-        let deps_suffix = format_deps_suffix(
-            &t_deps,
-            &m_deps,
-            &st_deps,
-            term_consts,
-            msg_consts,
-            target.used_shared_terms,
-        );
-        let combined_snippet = snippets.join("\n\n");
+        let combined_snippet = scc
+            .iter()
+            .map(|key| match key {
+                ResourceKey::Term(id) => bundle.terms[id].snippet.as_str(),
+                ResourceKey::Msg(id) => bundle.messages[id].full_snippet.as_str(),
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n");
         let define_fn = if scc.iter().all(|k| matches!(k, ResourceKey::Term(_))) {
             target.flags.uses_define_term = true;
             target.runtime.define_term.as_str()
@@ -298,7 +256,7 @@ fn emit_resource_sccs(
             target.runtime.define_resource.as_str()
         };
         body_lines.push(format!(
-            "const {const_name} = /* @__PURE__ */ {define_fn}({}{deps_suffix});",
+            "const {const_name} = /* @__PURE__ */ {define_fn}({});",
             serde_json::to_string(&combined_snippet).expect("string serializes")
         ));
     }
@@ -317,32 +275,25 @@ fn build_value_call(
     let snippet = msg.value_snippet.as_ref()?;
     let has_args = !msg.resolved_value_vars.is_empty();
     *ctx.uses_scope = true;
-    if let Some(sc) = shared_const {
+    let resources = ctx.resources(&msg.value_dependencies, shared_const);
+    if shared_const.is_some() {
         let method = if has_args {
             "defineMessageFromResourceWithArgs"
         } else {
             "defineMessageFromResource"
         };
         Some(format!(
-            "_scope.{method}({}, {sc})",
+            "_scope.{method}({}, {resources})",
             serde_json::to_string(&msg.id).expect("string serializes")
         ))
     } else {
-        let deps_suffix = format_deps_suffix(
-            &msg.value_term_deps,
-            &msg.value_message_deps,
-            &msg.value_shared_term_deps,
-            ctx.term_consts,
-            ctx.msg_consts,
-            ctx.used_shared_terms,
-        );
         let method = if has_args {
             "defineMessageWithArgs"
         } else {
             "defineMessage"
         };
         Some(format!(
-            "_scope.{method}({}, {}{deps_suffix})",
+            "_scope.{method}({}, {}{resources})",
             serde_json::to_string(&msg.id).expect("string serializes"),
             serde_json::to_string(snippet).expect("string serializes")
         ))
@@ -361,6 +312,8 @@ fn build_export_lines(
         msg_consts,
         used_shared_terms: target.used_shared_terms,
         uses_scope: &mut target.flags.uses_scope,
+        uses_group: &mut target.flags.uses_group,
+        group: &target.runtime.define_group,
     };
 
     for id in &bundle.message_order {
@@ -389,7 +342,8 @@ fn build_export_lines(
         let mut attr_entries = Vec::new();
         for attr in &msg.attributes {
             let has_args = !attr.resolved_vars.is_empty();
-            let attr_call = if let Some(sc) = shared_const {
+            let resources = emit_ctx.resources(&attr.dependencies, shared_const);
+            let attr_call = if shared_const.is_some() {
                 *emit_ctx.uses_scope = true;
                 let method = if has_args {
                     "defineMessageFromResourceWithArgs"
@@ -397,19 +351,11 @@ fn build_export_lines(
                     "defineMessageFromResource"
                 };
                 format!(
-                    "_scope.{method}({}, {sc}, {})",
+                    "_scope.{method}({}, {resources}, {})",
                     serde_json::to_string(&msg.id).expect("string serializes"),
                     serde_json::to_string(&attr.name).expect("string serializes"),
                 )
             } else {
-                let deps_suffix = format_deps_suffix(
-                    &attr.term_deps,
-                    &attr.message_deps,
-                    &attr.shared_term_deps,
-                    emit_ctx.term_consts,
-                    emit_ctx.msg_consts,
-                    emit_ctx.used_shared_terms,
-                );
                 *emit_ctx.uses_scope = true;
                 let method = if has_args {
                     "defineMessageWithArgs"
@@ -417,7 +363,7 @@ fn build_export_lines(
                     "defineMessage"
                 };
                 format!(
-                    "_scope.{method}({}, {}{deps_suffix})",
+                    "_scope.{method}({}, {}{resources})",
                     serde_json::to_string(&attr.synthetic_id).expect("string serializes"),
                     serde_json::to_string(&attr.standalone_snippet).expect("string serializes"),
                 )
@@ -484,6 +430,12 @@ fn assemble_js_module(
         imports.push(format_import_specifier(
             "defineResource",
             &runtime.define_resource,
+        ));
+    }
+    if flags.uses_group {
+        imports.push(format_import_specifier(
+            "defineResourceGroup",
+            &runtime.define_group,
         ));
     }
     if flags.uses_define_term {
@@ -573,14 +525,7 @@ pub fn emit_js_module(
         flags: &mut flags,
         runtime: &runtime,
     };
-    let body_lines = emit_resource_sccs(
-        bundle,
-        &sccs,
-        &scc_consts,
-        &term_consts,
-        &msg_consts,
-        &mut target,
-    );
+    let body_lines = emit_resource_sccs(bundle, &sccs, &scc_consts, &mut target);
     let export_lines = build_export_lines(bundle, &term_consts, &msg_consts, &mut target);
 
     if export_lines.is_empty() {

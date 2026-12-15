@@ -16,6 +16,7 @@ import {
 	readSharedTermFiles,
 } from "./files.js";
 import { VIRTUAL_SHARED_TERMS_ID } from "./module-id.js";
+import { createSharedTermInput } from "./shared-term-input.js";
 import { createSharedTermsCache } from "./shared-terms-cache.js";
 import { type FileChangeResult, watchTargets } from "./watch.js";
 
@@ -61,7 +62,10 @@ export function createFluentCompiler(
 	let resolvedDefaultLocale: string | undefined = options?.defaultLocale;
 	let resolvedUseIsolating: boolean | undefined = options?.useIsolating;
 	const { get: getSharedTermFiles, invalidate: invalidateSharedTerms } = createSharedTermsCache(
-		() => readSharedTerms(resolvedSharedTerms),
+		() => {
+			const snapshot = readSharedTerms(resolvedSharedTerms);
+			return { ...snapshot, input: createSharedTermInput(snapshot.files, canonicalize) };
+		},
 	);
 	let configError: Error | null = null;
 
@@ -123,22 +127,23 @@ export function createFluentCompiler(
 		return status;
 	}
 
-	function requireSharedTermFiles() {
+	function requireSharedTerms() {
 		if (configError !== null) {
 			refreshConfig();
 			if (configError !== null) {
 				throw configError;
 			}
 		}
-		const { files, missingPaths } = getSharedTermFiles();
+		const snapshot = getSharedTermFiles();
+		const { missingPaths } = snapshot;
 		if (missingPaths.length > 0) {
 			throw new Error(`[fluent] Shared term file not found: ${missingPaths.join(", ")}`);
 		}
-		return files;
+		return snapshot;
 	}
 
 	function loadSharedTermsModule(): string {
-		const files = requireSharedTermFiles();
+		const { files } = requireSharedTerms();
 		const out = generateSharedTermsJs({ sharedTerms: files });
 		if (out.diagnostics.length > 0) {
 			throw new Error(
@@ -149,12 +154,10 @@ export function createFluentCompiler(
 	}
 
 	function compileFtl(fileName: string, source: string): string {
-		const files = requireSharedTermFiles();
+		const { input } = requireSharedTerms();
 		const out = compileFtlToJs({
-			fileName,
-			source,
+			...input(fileName, source),
 			sharedTermsImport: VIRTUAL_SHARED_TERMS_ID,
-			sharedTerms: files,
 			...(resolvedUseIsolating !== undefined ? { useIsolating: resolvedUseIsolating } : {}),
 			...(resolvedDefaultLocale !== undefined
 				? { defaultLocale: resolvedDefaultLocale }

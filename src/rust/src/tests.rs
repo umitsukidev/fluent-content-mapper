@@ -423,7 +423,7 @@ fn condenses_shared_term_sccs_for_common_and_per_locale_modes() {
     assert!(common.js_code.contains("export const _st_a = _scc_a;"));
     assert!(common.js_code.contains("export const _st_b = _scc_a;"));
     assert!(common.js_code.contains(
-        "export const _st_user = /* @__PURE__ */ defineTerm(\"-user = { -a } { -b }\", [_scc_a]);"
+        "export const _st_user = /* @__PURE__ */ defineTerm(\"-user = { -a } { -b }\");"
     ));
 
     let per_locale = generate_shared_terms_js(SharedTermsJsInput {

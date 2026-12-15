@@ -29,6 +29,10 @@ export async function run() {
 	await loader.preload("JA");
 	const asyncJa = await loader.load("ja");
 	return [
+		en.consumer({}, { locale: "en" }),
+		en.consumer({}, { locale: "ja" }),
+		ja.consumer({}, { locale: "en" }),
+		ja.consumer({}, { locale: "ja" }),
 		single.close(),
 		single.greeting({ name: "Alice" }),
 		singleAsync.close(),
