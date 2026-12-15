@@ -10,6 +10,13 @@ export interface ExtendedContentMappers {
 	configFiles: string[];
 }
 
+export interface TsconfigGraphNode {
+	path: string;
+	extendsPaths: readonly string[];
+	hasContentMappers: boolean;
+	contentMappers?: unknown;
+}
+
 function isFile(filePath: string): boolean {
 	try {
 		return statSync(filePath).isFile();
@@ -121,6 +128,80 @@ export function parseJsonc(input: string, filePath?: string): Record<string, unk
 }
 
 /**
+ * Validate and extract `extends` specifiers from a parsed `tsconfig.json` object.
+ */
+export function extractExtendsSpecifiers(
+	parsed: Record<string, unknown>,
+	filePath: string,
+): string[] {
+	const extendsValue = parsed.extends;
+	if (extendsValue === undefined) {
+		return [];
+	}
+	if (typeof extendsValue === "string") {
+		return [extendsValue];
+	}
+	if (Array.isArray(extendsValue)) {
+		const specifiers: string[] = [];
+		for (const item of extendsValue) {
+			if (typeof item !== "string") {
+				throw new Error(`Invalid tsconfig extends entry in ${filePath}`);
+			}
+			specifiers.push(item);
+		}
+		return specifiers;
+	}
+	throw new Error(`Invalid tsconfig extends value in ${filePath}`);
+}
+
+/**
+ * Resolve effective `contentMappers` and visited config files across an in-memory `tsconfig` `extends` graph.
+ */
+export function resolveContentMappersGraph(
+	rootKey: string,
+	graph: ReadonlyMap<string, TsconfigGraphNode>,
+): ExtendedContentMappers {
+	const configFiles: string[] = [];
+	const seenConfigFiles = new Set<string>();
+	const visiting = new Set<string>();
+	let contentMappers: unknown = undefined;
+	let declaringConfigPath: string | undefined;
+
+	function visit(nodeKey: string): void {
+		const node = graph.get(nodeKey);
+		if (!node) {
+			throw new Error(`Missing tsconfig graph node for ${nodeKey}`);
+		}
+		if (visiting.has(nodeKey)) {
+			throw new Error(`Circular tsconfig extends detected at ${node.path}`);
+		}
+		if (!seenConfigFiles.has(nodeKey)) {
+			seenConfigFiles.add(nodeKey);
+			configFiles.push(node.path);
+		}
+		visiting.add(nodeKey);
+		try {
+			for (const parentKey of node.extendsPaths) {
+				visit(parentKey);
+			}
+			if (node.hasContentMappers) {
+				contentMappers = node.contentMappers;
+				declaringConfigPath = node.path;
+			}
+		} finally {
+			visiting.delete(nodeKey);
+		}
+	}
+
+	visit(rootKey);
+	return {
+		contentMappers,
+		...(declaringConfigPath !== undefined ? { declaringConfigPath } : {}),
+		configFiles,
+	};
+}
+
+/**
  * Read a `tsconfig.json` and resolve its `extends` chain to obtain the effective `contentMappers` declaration and all visited config files.
  */
 export function readExtendedContentMappers(tsconfigPath: string): ExtendedContentMappers {
@@ -129,53 +210,36 @@ export function readExtendedContentMappers(tsconfigPath: string): ExtendedConten
 		return { contentMappers: undefined, configFiles: [resolvedRoot] };
 	}
 
-	const configFiles: string[] = [];
-	const seenConfigFiles = new Set<string>();
-	const visiting = new Set<string>();
-	let contentMappers: unknown = undefined;
-	let declaringConfigPath: string | undefined;
+	const graph = new Map<string, TsconfigGraphNode>();
+	const rootKey = canonicalizeConfigPath(resolvedRoot);
+	const queue: Array<{ key: string; filePath: string }> = [
+		{ key: rootKey, filePath: resolvedRoot },
+	];
 
-	function visit(filePath: string): void {
-		const resolvedPath = path.resolve(filePath);
-		const canonical = canonicalizeConfigPath(resolvedPath);
-		if (visiting.has(canonical)) {
-			throw new Error(`Circular tsconfig extends detected at ${resolvedPath}`);
+	while (queue.length > 0) {
+		const current = queue.shift()!;
+		if (graph.has(current.key)) {
+			continue;
 		}
-		if (!seenConfigFiles.has(canonical)) {
-			seenConfigFiles.add(canonical);
-			configFiles.push(resolvedPath);
-		}
-		visiting.add(canonical);
-		try {
-			const raw = readFileSync(resolvedPath, "utf8");
-			const parsed = parseJsonc(raw, resolvedPath);
-			const extendsValue = parsed.extends;
-			if (typeof extendsValue === "string") {
-				visit(resolveExtendsPath(extendsValue, resolvedPath));
-			} else if (Array.isArray(extendsValue)) {
-				for (const item of extendsValue) {
-					if (typeof item !== "string") {
-						throw new Error(`Invalid tsconfig extends entry in ${resolvedPath}`);
-					}
-					visit(resolveExtendsPath(item, resolvedPath));
-				}
-			} else if (extendsValue !== undefined) {
-				throw new Error(`Invalid tsconfig extends value in ${resolvedPath}`);
+		const raw = readFileSync(current.filePath, "utf8");
+		const parsed = parseJsonc(raw, current.filePath);
+		const specifiers = extractExtendsSpecifiers(parsed, current.filePath);
+		const extendsPaths: string[] = [];
+		for (const specifier of specifiers) {
+			const parentPath = path.resolve(resolveExtendsPath(specifier, current.filePath));
+			const parentKey = canonicalizeConfigPath(parentPath);
+			extendsPaths.push(parentKey);
+			if (!graph.has(parentKey)) {
+				queue.push({ key: parentKey, filePath: parentPath });
 			}
-
-			if (Object.hasOwn(parsed, "contentMappers")) {
-				contentMappers = parsed.contentMappers;
-				declaringConfigPath = resolvedPath;
-			}
-		} finally {
-			visiting.delete(canonical);
 		}
+		graph.set(current.key, {
+			path: current.filePath,
+			extendsPaths,
+			hasContentMappers: Object.hasOwn(parsed, "contentMappers"),
+			contentMappers: parsed.contentMappers,
+		});
 	}
 
-	visit(resolvedRoot);
-	return {
-		contentMappers,
-		...(declaringConfigPath !== undefined ? { declaringConfigPath } : {}),
-		configFiles,
-	};
+	return resolveContentMappersGraph(rootKey, graph);
 }
