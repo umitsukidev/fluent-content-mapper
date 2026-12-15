@@ -5,11 +5,13 @@ import { describe, expect, it } from "vitest";
 import {
 	formatConfigOptionDiagnostics,
 	INVALID_CONFIG_OPTION_CODE,
-	parseJsonc,
+	mergeCompilerOptions,
+	resolveFluentConfig,
 	validateAndResolveFluentOptions,
 } from "./config.js";
 import { createFluentCompiler } from "./index.js";
 import {
+	parseJsonc,
 	extractExtendsSpecifiers,
 	resolveContentMappersGraph,
 	type TsconfigGraphNode,
@@ -236,5 +238,58 @@ describe("Fluent option validation", () => {
 			useIsolating: "true" as unknown as boolean,
 		});
 		expect(() => badUseIsolating.loadSharedTermsModule()).toThrow(/useIsolating/);
+	});
+});
+
+describe("compiler option precedence", () => {
+	const config = resolveFluentConfig({
+		contentMappers: [
+			{
+				package: "fluent-content-mapper",
+				options: {
+					sharedTerms: ["terms.ftl"],
+					defaultLocale: "ja",
+					useIsolating: true,
+				},
+			},
+		],
+		declaringConfigPath: "/base/config.json",
+		configFiles: ["/base/config.json"],
+	});
+
+	it("resolves inherited and explicit terms against their own roots", () => {
+		expect(mergeCompilerOptions(config, undefined, "/app").sharedTerms).toEqual([
+			{ path: path.resolve("/base/terms.ftl") },
+		]);
+		expect(
+			mergeCompilerOptions(config, { sharedTerms: ["terms.ftl"] }, "/app").sharedTerms,
+		).toEqual([{ path: path.resolve("/app/terms.ftl") }]);
+		expect(
+			mergeCompilerOptions(config, { sharedTerms: [], useIsolating: false }, "/app"),
+		).toEqual({
+			sharedTerms: [],
+			useIsolating: false,
+			defaultLocale: "ja",
+		});
+	});
+
+	it("filters only overridden diagnostics and reports invalid explicit options", () => {
+		const invalid = validateAndResolveFluentOptions(
+			{ sharedTerms: [42], defaultLocale: "", useIsolating: 1 },
+			"/base",
+		);
+		expect(() =>
+			mergeCompilerOptions(invalid, { sharedTerms: [], useIsolating: false }, "/app"),
+		).toThrow(formatConfigOptionDiagnostics([invalid.diagnostics[1]!]));
+		expect(
+			mergeCompilerOptions(
+				invalid,
+				{ sharedTerms: [], useIsolating: false, defaultLocale: "en" },
+				"/app",
+			).defaultLocale,
+		).toBe("en");
+		expect(() => mergeCompilerOptions(config, { defaultLocale: "" }, "/app")).toThrow(
+			/defaultLocale/,
+		);
 	});
 });

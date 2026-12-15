@@ -2,24 +2,18 @@ import { realpathSync } from "node:fs";
 import path from "node:path";
 
 import {
-	formatConfigOptionDiagnostics,
-	loadFluentConfigFromTsconfig,
-	readSharedTermFiles,
+	type FluentPluginOptions,
+	mergeCompilerOptions,
+	usesTsconfig,
 	type ReadSharedTermsResult,
 	type ResolvedSharedTermEntry,
-	type SharedTermsOption,
-	validateAndResolveFluentOptions,
 } from "./config.js";
 import { compileFtlToJs, type FtlDiagnostic, generateSharedTermsJs } from "./core/index.js";
+import { loadFluentConfigFromTsconfig, readSharedTermFiles } from "./files.js";
 
 export const VIRTUAL_SHARED_TERMS_ID = "fluent-content-mapper/shared-terms";
 
-export interface FluentPluginOptions {
-	tsconfig?: string;
-	sharedTerms?: SharedTermsOption;
-	defaultLocale?: string;
-	useIsolating?: boolean;
-}
+export type { FluentPluginOptions } from "./config.js";
 
 export interface FluentCompilerDeps {
 	readSharedTerms?: (entries: readonly ResolvedSharedTermEntry[]) => ReadSharedTermsResult;
@@ -122,10 +116,7 @@ export function createFluentCompiler(
 	let cachedSharedTerms: ReadSharedTermsResult | null = null;
 	let configError: Error | null = null;
 
-	const usesTsconfigConfig =
-		options?.sharedTerms === undefined ||
-		options?.defaultLocale === undefined ||
-		options?.useIsolating === undefined;
+	const usesTsconfigConfig = usesTsconfig(options);
 
 	function invalidateSharedTerms(): void {
 		cachedSharedTerms = null;
@@ -136,45 +127,10 @@ export function createFluentCompiler(
 			const tsConfig = loadFluentConfigFromTsconfig(tsconfigPath);
 			configFiles = tsConfig.configFiles;
 
-			const explicitOptionsInput =
-				options?.sharedTerms !== undefined ||
-				options?.defaultLocale !== undefined ||
-				options?.useIsolating !== undefined
-					? {
-							...(options.sharedTerms !== undefined
-								? { sharedTerms: options.sharedTerms }
-								: {}),
-							...(options.defaultLocale !== undefined
-								? { defaultLocale: options.defaultLocale }
-								: {}),
-							...(options.useIsolating !== undefined
-								? { useIsolating: options.useIsolating }
-								: {}),
-						}
-					: undefined;
-
-			const explicitValidated = validateAndResolveFluentOptions(
-				explicitOptionsInput,
-				projectRoot,
-			);
-			const tsconfigDiagnostics = tsConfig.diagnostics.filter((diag) => {
-				const key = diag.path[0];
-				if (key === "sharedTerms" && options?.sharedTerms !== undefined) return false;
-				if (key === "defaultLocale" && options?.defaultLocale !== undefined) return false;
-				if (key === "useIsolating" && options?.useIsolating !== undefined) return false;
-				return true;
-			});
-			const diagnostics = [...tsconfigDiagnostics, ...explicitValidated.diagnostics];
-			if (diagnostics.length > 0) {
-				throw new Error(formatConfigOptionDiagnostics(diagnostics));
-			}
-
-			resolvedSharedTerms =
-				options?.sharedTerms !== undefined
-					? explicitValidated.sharedTerms
-					: tsConfig.sharedTerms;
-			resolvedDefaultLocale = explicitValidated.defaultLocale ?? tsConfig.defaultLocale;
-			resolvedUseIsolating = explicitValidated.useIsolating ?? tsConfig.useIsolating;
+			const merged = mergeCompilerOptions(tsConfig, options, projectRoot);
+			resolvedSharedTerms = merged.sharedTerms;
+			resolvedDefaultLocale = merged.defaultLocale;
+			resolvedUseIsolating = merged.useIsolating;
 			configError = null;
 		} catch (error) {
 			configError = error instanceof Error ? error : new Error(String(error));

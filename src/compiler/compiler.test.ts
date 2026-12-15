@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { readSharedTermFiles } from "./config.js";
+import { readSharedTermFiles } from "./files.js";
 import {
 	createFluentCompiler,
 	formatDiagnosticsError,

@@ -4,11 +4,10 @@ import path from "node:path";
 import {
 	computeConfigIdentity,
 	type ConfigOptionDiagnostic,
-	loadFluentConfigFromTsconfig,
-	readSharedTermFiles,
 	validateAndResolveFluentOptions,
 } from "#compiler/config.js";
 import { compileFtlToTs, type FtlDiagnostic, type SharedTermFile } from "#compiler/core/index.js";
+import { loadFluentConfigFromTsconfig, readSharedTermFiles } from "#compiler/files.js";
 
 interface OpenProjectParams {
 	configFileName: string;

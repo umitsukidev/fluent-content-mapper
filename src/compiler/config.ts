@@ -1,11 +1,8 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import type { SharedTermFile } from "./core/index.js";
-import { parseJsonc, readExtendedContentMappers } from "./tsconfig.js";
-
-export { parseJsonc };
+import type { ExtendedContentMappers } from "./tsconfig.js";
 
 export const INVALID_CONFIG_OPTION_CODE = 1008;
 
@@ -200,13 +197,11 @@ export function formatConfigOptionDiagnostics(
 		.join("\n");
 }
 
-/**
- * Load `contentMappers[].options` (`sharedTerms`, `defaultLocale`, and `useIsolating`) for `fluent-content-mapper` from a `tsconfig.json`, resolving `extends` inheritance.
- */
-export function loadFluentConfigFromTsconfig(tsconfigPath: string): LoadedFluentConfig {
-	const { contentMappers, declaringConfigPath, configFiles } =
-		readExtendedContentMappers(tsconfigPath);
-
+export function resolveFluentConfig({
+	contentMappers,
+	declaringConfigPath,
+	configFiles,
+}: ExtendedContentMappers): LoadedFluentConfig {
 	if (!Array.isArray(contentMappers) || declaringConfigPath === undefined) {
 		return { sharedTerms: [], diagnostics: [], configFiles };
 	}
@@ -227,37 +222,6 @@ export function loadFluentConfigFromTsconfig(tsconfigPath: string): LoadedFluent
 }
 
 /**
- * Read resolved `sharedTerms` `.ftl` files from disk, reporting any missing paths.
- */
-export function readSharedTermFiles(
-	entries: readonly ResolvedSharedTermEntry[],
-): ReadSharedTermsResult {
-	const files: SharedTermFile[] = [];
-	const watchedFiles: string[] = [];
-	const watchedSeen = new Set<string>();
-	const missingPaths: string[] = [];
-
-	for (const entry of entries) {
-		if (!watchedSeen.has(entry.path)) {
-			watchedSeen.add(entry.path);
-			watchedFiles.push(entry.path);
-		}
-		if (!existsSync(entry.path)) {
-			missingPaths.push(entry.path);
-			continue;
-		}
-		const source = readFileSync(entry.path, "utf8");
-		files.push(
-			entry.locale !== undefined
-				? { path: entry.path, source, locale: entry.locale }
-				: { path: entry.path, source },
-		);
-	}
-
-	return { files, watchedFiles, missingPaths };
-}
-
-/**
  * Compute a deterministic non-empty fingerprint for `dynamicConfig` projects.
  */
 export function computeConfigIdentity(files: readonly SharedTermFile[]): string {
@@ -274,4 +238,40 @@ export function computeConfigIdentity(files: readonly SharedTermFile[]): string 
 		hash.update("\0");
 	}
 	return hash.digest("hex");
+}
+
+export interface FluentPluginOptions {
+	tsconfig?: string;
+	sharedTerms?: SharedTermsOption;
+	defaultLocale?: string;
+	useIsolating?: boolean;
+}
+
+export function usesTsconfig(options: FluentPluginOptions = {}): boolean {
+	return (
+		options.sharedTerms === undefined ||
+		options.defaultLocale === undefined ||
+		options.useIsolating === undefined
+	);
+}
+
+export function mergeCompilerOptions(
+	config: ValidatedFluentOptions,
+	options: FluentPluginOptions | undefined,
+	projectRoot: string,
+) {
+	const explicit = validateAndResolveFluentOptions(options, projectRoot);
+	const inherited = config.diagnostics.filter(({ path: [key] }) => {
+		if (key === "sharedTerms" || key === "defaultLocale" || key === "useIsolating") {
+			return options?.[key] === undefined;
+		}
+		return true;
+	});
+	const diagnostics = [...inherited, ...explicit.diagnostics];
+	if (diagnostics.length > 0) throw new Error(formatConfigOptionDiagnostics(diagnostics));
+	return {
+		sharedTerms: options?.sharedTerms === undefined ? config.sharedTerms : explicit.sharedTerms,
+		defaultLocale: explicit.defaultLocale ?? config.defaultLocale,
+		useIsolating: explicit.useIsolating ?? config.useIsolating,
+	};
 }
