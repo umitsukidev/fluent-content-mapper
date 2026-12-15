@@ -19,7 +19,7 @@ export async function fixture(base: string, name: string) {
 
 export async function configure(
 	root: string,
-	options: { useIsolating?: boolean; sharedTerms?: string[] },
+	options: { defaultLocale?: string; useIsolating?: boolean; sharedTerms?: string[] },
 ) {
 	const file = path.join(root, "tsconfig.json");
 	const config = JSON.parse(await readFile(file, "utf8"));

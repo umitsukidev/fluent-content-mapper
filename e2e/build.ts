@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { describe, it, expect, inject } from "vitest";
@@ -114,6 +114,23 @@ export function buildSuite(target: Target) {
 				expect((await execute(tmp.path, target)).result).toBe(viteQueries.initial);
 			});
 		}
+		it.each([true, false])(
+			"exports undefined without a default locale and useIsolating=%s",
+			async (useIsolating) => {
+				await using tmp = await fixture(base, "isolation");
+				await configure(tmp.path, { defaultLocale: undefined, useIsolating });
+				await writeFile(path.join(tmp.path, "messages.ftl"), "undefined = Undefined\n");
+				await writeFile(
+					path.join(tmp.path, "entry.ts"),
+					`import { undefined as message } from "./messages.ftl";
+export function run() { return message({}, { locale: "en" }); }
+`,
+				);
+				if (target !== "node") await build(tmp.path, target);
+				expect((await execute(tmp.path, target)).result).toBe("Undefined");
+			},
+		);
+
 		it.each([
 			{ config: undefined, override: undefined, expected: "Hello, \u2068Alice\u2069!" },
 			{ config: false, override: undefined, expected: "Hello, Alice!" },
