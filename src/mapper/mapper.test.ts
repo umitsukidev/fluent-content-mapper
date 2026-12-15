@@ -1,21 +1,87 @@
-import { describe, expect, it } from "vitest";
+import path from "node:path";
 
-import { parseJsonc } from "#compiler/tsconfig.js";
+import { describe, expect, it, vi } from "vitest";
 
-describe("mapper configuration", () => {
-	it("parses JSONC comments and trailing commas without corrupting string literals", () => {
-		const jsonc = `{
-			// comment with "quotes"
-			"url": "https://example.com/*not-a-comment*/",
-			/* block
-			   comment */
-			"items": [1, 2,],
-		}`;
-		const parsed = parseJsonc(jsonc) as {
-			url: string;
-			items: number[];
-		};
-		expect(parsed.url).toBe("https://example.com/*not-a-comment*/");
-		expect(parsed.items).toEqual([1, 2]);
+import type { ResolvedSharedTermEntry } from "#compiler/config.js";
+
+import { resolveProject } from "./project.js";
+import { createMapperSession } from "./session.js";
+
+const params = { projectHandle: "one", configFileName: "/app/tsconfig.json", compilerOptions: {} };
+const terms = path.resolve("/base/terms.ftl");
+
+function memoryProject() {
+	return {
+		exists: () => true,
+		loadConfig: vi.fn(() => ({
+			declaringConfigPath: "/base/config.json",
+			configFiles: [params.configFileName, "/base/config.json"],
+			sharedTerms: [{ path: terms }],
+			diagnostics: [],
+		})),
+		readSharedTerms: vi.fn((entries: readonly ResolvedSharedTermEntry[]) => ({
+			files: entries
+				.filter((entry) => entry.path === terms)
+				.map((entry) => ({ ...entry, source: "-brand = Fluent\n" })),
+			missingPaths: entries
+				.filter((entry) => entry.path !== terms)
+				.map((entry) => entry.path),
+			watchedFiles: entries.map((entry) => entry.path),
+		})),
+	};
+}
+
+describe("mapper project resolution", () => {
+	it("rejects a missing project before reading its configuration", () => {
+		const io = memoryProject();
+		io.exists = () => false;
+		expect(() => resolveProject(params, io)).toThrow(
+			"tsconfig file not found: /app/tsconfig.json",
+		);
+		expect(io.loadConfig).not.toHaveBeenCalled();
+	});
+
+	it("resolves explicit options relative to their declaration and combines diagnostics", () => {
+		const missing = path.resolve("/base/missing.ftl");
+		const { response } = resolveProject(
+			{ ...params, options: { sharedTerms: ["missing.ftl"], defaultLocale: "" } },
+			memoryProject(),
+		);
+		expect(response).toEqual({
+			configIdentity: "default",
+			watchedFiles: [missing],
+			optionDiagnostics: [
+				expect.objectContaining({ path: ["defaultLocale"], code: 1008 }),
+				{
+					path: ["sharedTerms"],
+					messageText: `Shared term file not found: ${missing}`,
+					code: 1007,
+				},
+			],
+		});
+	});
+
+	it("isolates handles and replaces or releases their terms on reopen and close", () => {
+		const io = memoryProject();
+		const session = createMapperSession((input) => resolveProject(input, io));
+		function diagnostics(projectHandle: string) {
+			return session.transform({
+				projectHandle,
+				fileName: "messages.ftl",
+				content: "title = { -brand }\n",
+			}).diagnostics;
+		}
+		const first = session.openProject(params);
+		expect(first.watchedFiles).toEqual([terms]);
+		expect(first.configIdentity).not.toBe("default");
+		expect(first).not.toHaveProperty("optionDiagnostics");
+		const second = { ...params, projectHandle: "two" };
+		session.openProject({ ...second, options: { sharedTerms: [] } });
+		expect(diagnostics("one")).toEqual([]);
+		expect(diagnostics("two")).toHaveLength(1);
+		expect(session.openProject(second)).toEqual(first);
+		expect(session.closeProject("one")).toBeNull();
+		expect(diagnostics("one")).toHaveLength(1);
+		expect(diagnostics("two")).toEqual([]);
 	});
 });
