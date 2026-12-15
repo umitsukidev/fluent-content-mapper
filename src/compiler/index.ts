@@ -120,6 +120,7 @@ export function createFluentCompiler(
 	let resolvedDefaultLocale: string | undefined = options?.defaultLocale;
 	let resolvedUseIsolating: boolean | undefined = options?.useIsolating;
 	let cachedSharedTerms: ReadSharedTermsResult | null = null;
+	let configError: Error | null = null;
 
 	const usesTsconfigConfig =
 		options?.sharedTerms === undefined ||
@@ -131,48 +132,53 @@ export function createFluentCompiler(
 	}
 
 	function refreshConfig(): void {
-		const tsConfig = loadFluentConfigFromTsconfig(tsconfigPath);
-		configFiles = tsConfig.configFiles;
+		try {
+			const tsConfig = loadFluentConfigFromTsconfig(tsconfigPath);
+			configFiles = tsConfig.configFiles;
 
-		const explicitOptionsInput =
-			options?.sharedTerms !== undefined ||
-			options?.defaultLocale !== undefined ||
-			options?.useIsolating !== undefined
-				? {
-						...(options.sharedTerms !== undefined
-							? { sharedTerms: options.sharedTerms }
-							: {}),
-						...(options.defaultLocale !== undefined
-							? { defaultLocale: options.defaultLocale }
-							: {}),
-						...(options.useIsolating !== undefined
-							? { useIsolating: options.useIsolating }
-							: {}),
-					}
-				: undefined;
+			const explicitOptionsInput =
+				options?.sharedTerms !== undefined ||
+				options?.defaultLocale !== undefined ||
+				options?.useIsolating !== undefined
+					? {
+							...(options.sharedTerms !== undefined
+								? { sharedTerms: options.sharedTerms }
+								: {}),
+							...(options.defaultLocale !== undefined
+								? { defaultLocale: options.defaultLocale }
+								: {}),
+							...(options.useIsolating !== undefined
+								? { useIsolating: options.useIsolating }
+								: {}),
+						}
+					: undefined;
 
-		const explicitValidated = validateAndResolveFluentOptions(
-			explicitOptionsInput,
-			projectRoot,
-		);
-		const tsconfigDiagnostics = tsConfig.diagnostics.filter((diag) => {
-			const key = diag.path[0];
-			if (key === "sharedTerms" && options?.sharedTerms !== undefined) return false;
-			if (key === "defaultLocale" && options?.defaultLocale !== undefined) return false;
-			if (key === "useIsolating" && options?.useIsolating !== undefined) return false;
-			return true;
-		});
-		const diagnostics = [...tsconfigDiagnostics, ...explicitValidated.diagnostics];
-		if (diagnostics.length > 0) {
-			throw new Error(formatConfigOptionDiagnostics(diagnostics));
+			const explicitValidated = validateAndResolveFluentOptions(
+				explicitOptionsInput,
+				projectRoot,
+			);
+			const tsconfigDiagnostics = tsConfig.diagnostics.filter((diag) => {
+				const key = diag.path[0];
+				if (key === "sharedTerms" && options?.sharedTerms !== undefined) return false;
+				if (key === "defaultLocale" && options?.defaultLocale !== undefined) return false;
+				if (key === "useIsolating" && options?.useIsolating !== undefined) return false;
+				return true;
+			});
+			const diagnostics = [...tsconfigDiagnostics, ...explicitValidated.diagnostics];
+			if (diagnostics.length > 0) {
+				throw new Error(formatConfigOptionDiagnostics(diagnostics));
+			}
+
+			resolvedSharedTerms =
+				options?.sharedTerms !== undefined
+					? explicitValidated.sharedTerms
+					: tsConfig.sharedTerms;
+			resolvedDefaultLocale = explicitValidated.defaultLocale ?? tsConfig.defaultLocale;
+			resolvedUseIsolating = explicitValidated.useIsolating ?? tsConfig.useIsolating;
+			configError = null;
+		} catch (error) {
+			configError = error instanceof Error ? error : new Error(String(error));
 		}
-
-		resolvedSharedTerms =
-			options?.sharedTerms !== undefined
-				? explicitValidated.sharedTerms
-				: tsConfig.sharedTerms;
-		resolvedDefaultLocale = explicitValidated.defaultLocale ?? tsConfig.defaultLocale;
-		resolvedUseIsolating = explicitValidated.useIsolating ?? tsConfig.useIsolating;
 		invalidateSharedTerms();
 	}
 
@@ -256,6 +262,9 @@ export function createFluentCompiler(
 	}
 
 	function loadSharedTermsModule(): string {
+		if (configError !== null) {
+			throw configError;
+		}
 		const files = requireSharedTermFiles();
 		const out = generateSharedTermsJs({ sharedTerms: files });
 		if (out.diagnostics.length > 0) {
@@ -267,6 +276,9 @@ export function createFluentCompiler(
 	}
 
 	function compileFtl(fileName: string, source: string): string {
+		if (configError !== null) {
+			throw configError;
+		}
 		const files = requireSharedTermFiles();
 		const out = compileFtlToJs({
 			fileName,

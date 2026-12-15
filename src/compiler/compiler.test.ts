@@ -268,11 +268,12 @@ describe("shared Fluent compiler", () => {
 		);
 	});
 
-	it("rejects invalid sharedTerms, defaultLocale, and useIsolating options", async () => {
+	it("retains invalid option and JSONC errors until compile/load and recovers on valid reload", async () => {
 		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-opt-err-"));
 		const root = tmp.path;
+		const tsconfigPath = path.join(root, "tsconfig.json");
 		await writeFile(
-			path.join(root, "tsconfig.json"),
+			tsconfigPath,
 			JSON.stringify({
 				contentMappers: [
 					{
@@ -283,18 +284,38 @@ describe("shared Fluent compiler", () => {
 			}),
 		);
 		const compilerFromTsconfig = createFluentCompiler();
-		expect(() => compilerFromTsconfig.setProjectRoot(root)).toThrow(/sharedTerms/);
-
+		compilerFromTsconfig.setProjectRoot(root);
+		expect(() => compilerFromTsconfig.loadSharedTermsModule()).toThrow(/sharedTerms/);
 		expect(() =>
-			createFluentCompiler({
-				defaultLocale: "",
-			}),
-		).toThrow(/defaultLocale/);
+			compilerFromTsconfig.compileFtl(path.join(root, "a.ftl"), "a = Hello\n"),
+		).toThrow(/sharedTerms/);
 
-		expect(() =>
-			createFluentCompiler({
-				useIsolating: "true" as unknown as boolean,
-			}),
-		).toThrow(/useIsolating/);
+		// Temporarily broken JSONC does not throw in handleFileChange and recovers once fixed.
+		await writeFile(tsconfigPath, "{ invalid json");
+		expect(compilerFromTsconfig.handleFileChange(tsconfigPath)).toEqual({
+			isTsconfig: true,
+			isSharedTerm: false,
+		});
+		expect(() => compilerFromTsconfig.loadSharedTermsModule()).toThrow(/Invalid JSONC/);
+
+		await writeFile(
+			tsconfigPath,
+			'{\n\t"contentMappers": [], // Comment after trailing comma\n}',
+		);
+		expect(compilerFromTsconfig.handleFileChange(tsconfigPath)).toEqual({
+			isTsconfig: true,
+			isSharedTerm: false,
+		});
+		expect(compilerFromTsconfig.compileFtl(path.join(root, "a.ftl"), "a = Hello\n")).toContain(
+			"Hello",
+		);
+
+		const badDefaultLocale = createFluentCompiler({ defaultLocale: "" });
+		expect(() => badDefaultLocale.loadSharedTermsModule()).toThrow(/defaultLocale/);
+
+		const badUseIsolating = createFluentCompiler({
+			useIsolating: "true" as unknown as boolean,
+		});
+		expect(() => badUseIsolating.loadSharedTermsModule()).toThrow(/useIsolating/);
 	});
 });
