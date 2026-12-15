@@ -1,5 +1,33 @@
 # fluent-content-mapper
 
+## 0.7.0
+
+### Minor Changes
+
+- [#117](https://github.com/umitsukidev/fluent-content-mapper/pull/117) [`1fecd41`](https://github.com/umitsukidev/fluent-content-mapper/commit/1fecd4131ba2a96fd2242c6dfcf983ec3e778cc0) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Report duplicate shared term IDs within the same locale or common term set, including duplicates across files. Define each term only once per locale.
+
+- [#117](https://github.com/umitsukidev/fluent-content-mapper/pull/117) [`2a7a73f`](https://github.com/umitsukidev/fluent-content-mapper/commit/2a7a73f38543657cc59f583eb6c1013c6a665287) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Reject local terms whose IDs conflict with shared terms in any configured locale, even when unused. Rename one of the conflicting definitions.
+
+- [#111](https://github.com/umitsukidev/fluent-content-mapper/pull/111) [`19452b9`](https://github.com/umitsukidev/fluent-content-mapper/commit/19452b9b7fcb1f4eda55459bbbc66bb363ac0ced) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Pass variables first and formatting options second for every message and attribute. Migrate `message({ locale: "ja" })` to `message({}, { locale: "ja" })`. Calls without options can still use `message()`. Dynamic async locale selections now combine the required variables of the possible messages.
+
+- [#117](https://github.com/umitsukidev/fluent-content-mapper/pull/117) [`7e2d29d`](https://github.com/umitsukidev/fluent-content-mapper/commit/7e2d29d9a6fdced94d9572d943ad3928f3f4ca2b) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Reject compiler inputs that mix common and per-locale shared term files. Either specify a locale for every shared term file or omit it for all files.
+
+- [#111](https://github.com/umitsukidev/fluent-content-mapper/pull/111) [`9435745`](https://github.com/umitsukidev/fluent-content-mapper/commit/9435745e47a58048b7678a8a3b0f8a375b15f50b) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Resolve messages, async imports and shared terms by canonical locale. Requests must match exactly or select a unique more specific registration. Register explicit locale keys where you previously relied on a parent language or the first shared term. Ambiguous, missing and duplicate canonical locales now produce errors. Invalid or duplicate canonical `sharedTerms` keys are reported during configuration validation.
+
+- [#117](https://github.com/umitsukidev/fluent-content-mapper/pull/117) [`45a4e93`](https://github.com/umitsukidev/fluent-content-mapper/commit/45a4e93699976c62d349cc68ef2698b519d207e6) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Resolve shared term references to local messages, attributes, and terms in each consuming module and locale. Undefined references in reachable shared patterns now produce diagnostics. Define the missing entries in each module that uses those patterns.
+
+- [#117](https://github.com/umitsukidev/fluent-content-mapper/pull/117) [`079161d`](https://github.com/umitsukidev/fluent-content-mapper/commit/079161db8f3c63801a0eac428490f84fde8cdc99) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Report circular references involving shared terms separately for each locale, including cycles in unused definitions. Break these cycles before compiling.
+
+- [#114](https://github.com/umitsukidev/fluent-content-mapper/pull/114) [`68a534d`](https://github.com/umitsukidev/fluent-content-mapper/commit/68a534d87d32b3c632723436da81bf3e112ffba7) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Redesign shared term resolution.
+
+### Patch Changes
+
+- [#117](https://github.com/umitsukidev/fluent-content-mapper/pull/117) [`1fd00b8`](https://github.com/umitsukidev/fluent-content-mapper/commit/1fd00b8ef41180bd43b3bd0411bfc2eff3ddb682) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Infer required message arguments consistently when the same message or attribute is referenced both directly and through a term, regardless of reference order.
+
+- [#118](https://github.com/umitsukidev/fluent-content-mapper/pull/118) [`5eaa8f3`](https://github.com/umitsukidev/fluent-content-mapper/commit/5eaa8f38b807de60712729d20d573914d359b92d) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Allow messages named `undefined` when `useIsolating` is set without a default locale.
+
+- [#111](https://github.com/umitsukidev/fluent-content-mapper/pull/111) [`4addfa2`](https://github.com/umitsukidev/fluent-content-mapper/commit/4addfa289c9f9dbc8031f752fa5e6ad91e11c254) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Reject potential duplicate message keys in synchronous and asynchronous module lists when a conditional import can supply a conflicting key in either order.
+
 ## 0.6.2
 
 ### Patch Changes
