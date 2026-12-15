@@ -26,7 +26,7 @@ describe("Node.js direct execution loader (registerHooks)", () => {
 		await using tmp = await directLoaderFixture();
 		await unlink(path.join(tmp.path, "src/terms.ftl"));
 		await expect(
-			execFileAsync(process.execPath, ["run.mjs"], { cwd: tmp.path }),
+			execFileAsync(process.execPath, ["entry.ts"], { cwd: tmp.path }),
 		).rejects.toMatchObject({
 			stderr: expect.stringContaining(
 				`[fluent] Shared term file not found: ${path.join(await realpath(tmp.path), "src/terms.ftl")}`,
@@ -37,7 +37,7 @@ describe("Node.js direct execution loader (registerHooks)", () => {
 	it("loads .ftl and sharedTerms directly via registerFluentHooks and cleans up on dispose", async () => {
 		await using tmp = await directLoaderFixture();
 		const root = tmp.path;
-		const { stdout } = await execFileAsync(process.execPath, [path.join(root, "run.mjs")], {
+		const { stdout } = await execFileAsync(process.execPath, [path.join(root, "entry.ts")], {
 			cwd: root,
 		});
 		expect(JSON.parse(stdout.trim())).toEqual({
@@ -52,7 +52,7 @@ describe("Node.js direct execution loader (registerHooks)", () => {
 		const root = tmp.path;
 		const { stdout } = await execFileAsync(
 			process.execPath,
-			["--import", "fluent-content-mapper/node/register", path.join(root, "entry.mjs")],
+			["--import", "fluent-content-mapper/node/register", path.join(root, "entry.ts")],
 			{ cwd: root },
 		);
 		expect(JSON.parse(stdout.trim())).toEqual({
