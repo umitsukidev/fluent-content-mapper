@@ -1,6 +1,23 @@
+const canonicalLocales = new Map<string, string>();
+const cacheLimit = 16;
+
+function cacheLocale(key: string, canonical: string): void {
+	if (canonicalLocales.has(key)) return;
+	if (canonicalLocales.size === cacheLimit) {
+		const oldest = canonicalLocales.keys().next();
+		if (!oldest.done) canonicalLocales.delete(oldest.value);
+	}
+	canonicalLocales.set(key, canonical);
+}
+
 export function canonicalLocale(locale: string): string {
+	const cached = canonicalLocales.get(locale);
+	if (cached !== undefined) return cached;
+
 	const [canonical] = Intl.getCanonicalLocales(locale);
 	if (!canonical) throw new RangeError(`Invalid locale "${locale}".`);
+	cacheLocale(locale, canonical);
+	if (locale !== canonical) cacheLocale(canonical, canonical);
 	return canonical;
 }
 

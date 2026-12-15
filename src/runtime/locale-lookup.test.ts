@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import {
 	createMessages,
@@ -7,6 +7,7 @@ import {
 	type AsyncMessagesLoader,
 	type FormatOptions,
 } from "./index.js";
+import { canonicalLocale } from "./locale-lookup.js";
 import { createFluentScope, defineLocaleTerm, defineTerm } from "./runtime.js";
 
 function localized(value: string) {
@@ -15,6 +16,33 @@ function localized(value: string) {
 			`${value}/${options?.locale}`,
 	};
 }
+
+describe("canonical locale cache", () => {
+	it("reuses raw and canonical tags across alternating requests", () => {
+		using canonicalize = vi.spyOn(Intl, "getCanonicalLocales");
+		for (const locale of ["DE-at", "fr-CA", "de-AT", "fr-CA", "DE-at"]) {
+			expect(canonicalLocale(locale)).toBe(locale === "fr-CA" ? "fr-CA" : "de-AT");
+		}
+		expect(canonicalize).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not cache invalid tags", () => {
+		using canonicalize = vi.spyOn(Intl, "getCanonicalLocales");
+		expect(() => canonicalLocale("en_US")).toThrow(RangeError);
+		expect(() => canonicalLocale("en_US")).toThrow(RangeError);
+		expect(canonicalize).toHaveBeenCalledTimes(2);
+	});
+
+	it("evicts the oldest key after sixteen distinct entries", () => {
+		for (let i = 0; i < 16; i++) canonicalLocale(`en-x-${i}`);
+		using canonicalize = vi.spyOn(Intl, "getCanonicalLocales");
+		canonicalLocale("en-x-0");
+		expect(canonicalize).not.toHaveBeenCalled();
+		canonicalLocale("en-x-16");
+		canonicalLocale("en-x-0");
+		expect(canonicalize).toHaveBeenCalledTimes(2);
+	});
+});
 
 describe("registered locale lookup", () => {
 	it("prefers exact matches and accepts only unique subtag extensions", () => {
