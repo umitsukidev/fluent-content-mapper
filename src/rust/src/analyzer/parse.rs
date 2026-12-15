@@ -219,6 +219,7 @@ impl ResourceParser<'_> {
 
 pub(super) fn parse_resource_entries(
     source: &str,
+    is_shared_file: bool,
     diagnostics: &mut Vec<FtlDiagnostic>,
 ) -> ParsedEntries {
     let index = Utf16Index::new(source);
@@ -261,7 +262,7 @@ pub(super) fn parse_resource_entries(
 
     for entry in resource.body {
         match entry {
-            ast::Entry::Term(term) => state.parse_term_entry(&term),
+            ast::Entry::Term(term) if !is_shared_file => state.parse_term_entry(&term),
             ast::Entry::Message(msg) => state.parse_message_entry(&msg),
             _ => {}
         }

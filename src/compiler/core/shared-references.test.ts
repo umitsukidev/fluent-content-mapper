@@ -106,3 +106,18 @@ it("allows different nested shared terms per locale while requiring direct cover
 		{ code: 1007, messageText: expect.stringContaining('"ja"') },
 	]);
 });
+
+it("keeps a shared file's own message exports without importing its terms twice", () => {
+	const input = {
+		fileName: "terms.ftl",
+		source: "-brand = Current\n-unused = { consumer }\ntitle = { -brand }\n",
+		sharedTerms: [{ path: "terms.ftl", source: "-old = Previous\n" }],
+	};
+	const ts = compileFtlToTs(input);
+	const js = compileFtlToJs(input);
+	expect(ts.diagnostics).toEqual([]);
+	expect(js.diagnostics).toEqual([]);
+	expect(ts.tsCode).toContain("export declare const title:");
+	expect(js.jsCode).toContain("export const title =");
+	expect(js.jsCode).toContain("import { _st_brand }");
+});

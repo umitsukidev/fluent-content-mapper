@@ -1,7 +1,7 @@
 use super::{SharedTermDef, format::serialize_term_snippet};
 use crate::{
     pattern::analyze_pattern,
-    types::{FtlDiagnostic, SharedTermFile, diag_code},
+    types::{AnalyzeInput, FtlDiagnostic, SharedTermFile, diag_code},
     utf16::Utf16Index,
 };
 use fluent_syntax::{ast, parser};
@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub(crate) fn collect_shared_terms(
     shared_files: &[SharedTermFile],
+    current: Option<&AnalyzeInput>,
     diagnostics: &mut Vec<FtlDiagnostic>,
 ) -> (BTreeMap<String, Vec<SharedTermDef>>, BTreeSet<String>) {
     let mut defs: BTreeMap<String, Vec<SharedTermDef>> = BTreeMap::new();
@@ -35,9 +36,12 @@ pub(crate) fn collect_shared_terms(
         if let Some(loc) = &file.locale {
             locales.insert(loc.clone());
         }
-        let index = Utf16Index::new(&file.source);
-        let resource = match parser::parse(file.source.as_str()) {
+        let active = current.filter(|input| input.file_name == file.path);
+        let source = active.map_or(file.source.as_str(), |input| input.source.as_str());
+        let index = Utf16Index::new(source);
+        let resource = match parser::parse(source) {
             Ok(res) => res,
+            Err((res, _)) if active.is_some() => res, // Local parsing reports precise syntax spans.
             Err((res, errors)) => {
                 for err in errors {
                     diagnostics.push(FtlDiagnostic {
@@ -76,14 +80,14 @@ pub(crate) fn collect_shared_terms(
                 for attr in &term.attributes {
                     attr_patterns.insert(
                         attr.id.name.to_string(),
-                        analyze_pattern(&attr.value, &file.source, &index),
+                        analyze_pattern(&attr.value, source, &index),
                     );
                 }
                 let def = SharedTermDef {
                     path: file.path.clone(),
                     locale: file.locale.clone(),
                     snippet: serialize_term_snippet(&term),
-                    value_pattern: analyze_pattern(&term.value, &file.source, &index),
+                    value_pattern: analyze_pattern(&term.value, source, &index),
                     attribute_patterns: attr_patterns,
                 };
                 defs.entry(term.id.name.to_string()).or_default().push(def);

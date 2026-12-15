@@ -104,6 +104,7 @@ mod tests {
         let mut diagnostics = Vec::new();
         let entries = parse_resource_entries(
             "a = { b.label }\n    .label = A\nb = { a.label }\n    .label = B\n",
+            false,
             &mut diagnostics,
         );
         let cyclic = detect_cycles(
@@ -120,6 +121,7 @@ mod tests {
         let mut diagnostics = Vec::new();
         let entries = parse_resource_entries(
             "a = { b.label }\n    .label = { a }\nb =\n    .label = { a.label }\n",
+            false,
             &mut diagnostics,
         );
         let cyclic = detect_cycles(

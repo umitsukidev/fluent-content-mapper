@@ -177,7 +177,7 @@ pub fn emit_shared_terms_js(input: &SharedTermsJsInput) -> SharedTermsJsOutput {
         .unwrap_or("fluent-content-mapper/runtime");
     let mut diagnostics = Vec::new();
 
-    let (defs, locales) = collect_shared_terms(&input.shared_terms, &mut diagnostics);
+    let (defs, locales) = collect_shared_terms(&input.shared_terms, None, &mut diagnostics);
     check_shared_cycles(&defs, &locales, &mut diagnostics);
     let mut common = BTreeMap::new();
     let mut localized = BTreeMap::<String, BTreeMap<String, ParsedTermEntry>>::new();

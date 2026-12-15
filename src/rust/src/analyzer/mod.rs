@@ -97,9 +97,16 @@ pub struct AnalyzedBundle {
 pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
     let mut diagnostics = Vec::new();
     let (shared_term_defs, configured_locales) =
-        collect_shared_terms(&input.shared_terms, &mut diagnostics);
+        collect_shared_terms(&input.shared_terms, Some(input), &mut diagnostics);
 
-    let mut entries = parse::parse_resource_entries(&input.source, &mut diagnostics);
+    // TypeScript may include a configured shared file as a project root. Its messages
+    // remain importable, but its terms already belong to the shared namespace.
+    let is_shared_file = input
+        .shared_terms
+        .iter()
+        .any(|file| file.path == input.file_name);
+    let mut entries =
+        parse::parse_resource_entries(&input.source, is_shared_file, &mut diagnostics);
     for (id, term) in &entries.terms {
         if shared_term_defs.contains_key(id) {
             diagnostics.push(FtlDiagnostic {
