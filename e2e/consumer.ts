@@ -27,13 +27,13 @@ export async function configure(
 	await writeFile(file, JSON.stringify(config));
 }
 
-// Run from the consumer's package scope, including resolution of the public plugin.
 interface BuildOptions {
 	projectRoot?: string;
 	useIsolating?: boolean;
 	sharedTerms?: string[];
 }
 
+// Run from the consumer's package scope, including resolution of the public plugin.
 function command(
 	target: Bundler,
 	mode: "build" | "watch" | "dev",

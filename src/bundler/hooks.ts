@@ -60,6 +60,9 @@ export function createEsbuildHooks(
 	compiler: HookCompiler,
 ): NonNullable<UnpluginOptions["esbuild"]> {
 	return {
+		config({ absWorkingDir }) {
+			compiler.setProjectRoot(absWorkingDir ?? process.cwd());
+		},
 		setup(build) {
 			// unplugin derives resolveDir from the module ID, which is not a file path.
 			build.onLoad({ filter: VIRTUAL_SPECIFIER_PATTERN, namespace: PLUGIN_NAME }, () => {
@@ -108,8 +111,14 @@ export function createFluentHooks(
 	const virtualFilterPattern = isRollupLike ? ROLLUP_VIRTUAL_PATTERN : VIRTUAL_SPECIFIER_PATTERN;
 	const rollupHooks = createSideEffectFreeRollupHooks(compiler, resolvedVirtualId);
 
+	function applyContext({ context }: { context: string }) {
+		compiler.setProjectRoot(context);
+	}
+
 	return {
 		name: PLUGIN_NAME,
+		webpack: applyContext,
+		rspack: applyContext,
 		buildStart(this: WatchAwareContext) {
 			// These adapters do not report individual changes through watchChange.
 			if (framework === "bun" || framework === "esbuild") {
