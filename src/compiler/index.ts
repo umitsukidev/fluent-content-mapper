@@ -254,6 +254,12 @@ export function createFluentCompiler(
 	}
 
 	function requireSharedTermFiles() {
+		if (configError !== null) {
+			refreshConfig();
+			if (configError !== null) {
+				throw configError;
+			}
+		}
 		const { files, missingPaths } = getSharedTermFiles();
 		if (missingPaths.length > 0) {
 			throw new Error(`[fluent] Shared term file not found: ${missingPaths.join(", ")}`);
@@ -262,9 +268,6 @@ export function createFluentCompiler(
 	}
 
 	function loadSharedTermsModule(): string {
-		if (configError !== null) {
-			throw configError;
-		}
 		const files = requireSharedTermFiles();
 		const out = generateSharedTermsJs({ sharedTerms: files });
 		if (out.diagnostics.length > 0) {
@@ -276,9 +279,6 @@ export function createFluentCompiler(
 	}
 
 	function compileFtl(fileName: string, source: string): string {
-		if (configError !== null) {
-			throw configError;
-		}
 		const files = requireSharedTermFiles();
 		const out = compileFtlToJs({
 			fileName,

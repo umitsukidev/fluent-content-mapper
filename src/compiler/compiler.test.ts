@@ -318,4 +318,29 @@ describe("shared Fluent compiler", () => {
 		});
 		expect(() => badUseIsolating.loadSharedTermsModule()).toThrow(/useIsolating/);
 	});
+
+	it("does not cache missing extends target error states so newly created configs recover immediately", async () => {
+		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-ext-miss-"));
+		const root = tmp.path;
+		const basePath = path.join(root, "tsconfig.base.json");
+		const tsconfigPath = path.join(root, "tsconfig.json");
+		await writeFile(tsconfigPath, JSON.stringify({ extends: "./tsconfig.base.json" }));
+
+		const compiler = createFluentCompiler();
+		compiler.setProjectRoot(root);
+		expect(() => compiler.loadSharedTermsModule()).toThrow(/Cannot resolve tsconfig extends/);
+
+		await writeFile(
+			basePath,
+			JSON.stringify({
+				contentMappers: [
+					{ package: "fluent-content-mapper", options: { defaultLocale: "en" } },
+				],
+			}),
+		);
+		expect(compiler.compileFtl(path.join(root, "a.ftl"), "a = Recovered\n")).toContain(
+			"Recovered",
+		);
+		expect(compiler.getWatchTargets()).toContain(basePath);
+	});
 });
