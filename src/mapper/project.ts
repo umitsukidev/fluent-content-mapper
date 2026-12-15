@@ -4,9 +4,11 @@ import path from "node:path";
 import {
 	computeConfigIdentity,
 	type ConfigOptionDiagnostic,
+	type ReadSharedTermsResult,
 	validateAndResolveFluentOptions,
 } from "#compiler/config.js";
 import { loadFluentConfigFromTsconfig, readSharedTermFiles } from "#compiler/files.js";
+
 export interface OpenProjectParams {
 	configFileName: string;
 	projectHandle: string;
@@ -33,23 +35,29 @@ export function resolveProject(
 			? validateAndResolveFluentOptions(params.options, baseDir)
 			: loaded;
 
-	const { files, watchedFiles, missingPaths } = io.readSharedTerms(optionResult.sharedTerms);
+	const terms = io.readSharedTerms(optionResult.sharedTerms);
+	return {
+		files: terms.files,
+		response: projectResponse(optionResult.diagnostics, terms),
+	};
+}
 
+function projectResponse(
+	diagnostics: readonly ConfigOptionDiagnostic[],
+	{ files, watchedFiles, missingPaths }: ReadSharedTermsResult,
+) {
 	const optionDiagnostics: ConfigOptionDiagnostic[] = [
-		...optionResult.diagnostics,
-		...missingPaths.map((missingPath) => ({
-			path: ["sharedTerms"] as Array<string | number>,
+		...diagnostics,
+		...missingPaths.map<ConfigOptionDiagnostic>((missingPath) => ({
+			path: ["sharedTerms"],
 			messageText: `Shared term file not found: ${missingPath}`,
 			code: 1007,
 		})),
 	];
 
 	return {
-		files,
-		response: {
-			configIdentity: computeConfigIdentity(files),
-			watchedFiles,
-			...(optionDiagnostics.length > 0 ? { optionDiagnostics } : {}),
-		},
+		configIdentity: computeConfigIdentity(files),
+		watchedFiles,
+		...(optionDiagnostics.length > 0 ? { optionDiagnostics } : {}),
 	};
 }
