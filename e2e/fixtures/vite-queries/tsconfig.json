@@ -1,0 +1,9 @@
+{
+	"contentMappers": [
+		{
+			"package": "fluent-content-mapper",
+			"extensions": [".ftl"],
+			"options": { "defaultLocale": "en" }
+		}
+	]
+}
