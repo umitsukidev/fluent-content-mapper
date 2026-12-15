@@ -170,6 +170,11 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				'const lang: string = language({ locale: "ja" });',
 				"",
 				"const single = createMessages([enCommon, en]);",
+				"const choice = Math.random() ? en : ja;",
+				"createMessages([choice, enCommon]);",
+				"createMessages([enCommon, choice]);",
+				"createAsyncMessages(() => [Promise.resolve(choice), Promise.resolve(enCommon)]);",
+				"createAsyncMessages(() => [Promise.resolve(enCommon), Promise.resolve(choice)]);",
 				"const singleClose: string = single.close();",
 				'const singleWelcome: string = single.welcome({ name: "Alice" });',
 				"const t = createMessages({ en: [enCommon, en], ja: [jaCommon, ja] });",
@@ -251,11 +256,20 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				'en.saveButton({ locale: "ja" });',
 				't.saveButton({ locale: "ja" });',
 				'en.loginInput.placeholder({ locale: "ja" });',
+				"const choice = Math.random() ? dup : missing;",
+				"createMessages([choice, en]);",
+				"createMessages([en, choice]);",
+				"createAsyncMessages(() => [Promise.resolve(choice), Promise.resolve(en)]);",
+				"createAsyncMessages(() => [Promise.resolve(en), Promise.resolve(choice)]);",
+				"createAsyncMessages(() => [Math.random() ? Promise.resolve(dup) : Promise.resolve(missing), Promise.resolve(en)]);",
+				"createAsyncMessages(() => [Promise.resolve(en), Math.random() ? Promise.resolve(dup) : Promise.resolve(missing)]);",
 			].join("\n"),
 		);
 		const invalid = await runTsc(root);
 		expect(invalid.exitCode).not.toBe(0);
-		for (const line of [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 21, 22, 23, 24, 25, 26]) {
+		for (const line of [
+			7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33,
+		]) {
 			expect(invalid.stdout).toContain(`invalid.ts(${line},`);
 		}
 	});

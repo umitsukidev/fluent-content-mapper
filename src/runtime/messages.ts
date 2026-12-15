@@ -24,9 +24,7 @@ export type MergedMessages<TModules extends readonly object[]> = TModules extend
 			? Head & MergedMessages<Tail>
 			: EmptyMessages;
 
-type DuplicateKeyCheck<TModule extends object, TSeen extends string> = {
-	[K in keyof TModule]: K extends TSeen ? never : TModule[K];
-};
+type ModuleKeys<T> = Extract<UnionKeys<T>, string>;
 
 type NoDuplicateKeys<
 	TModules extends readonly object[],
@@ -40,8 +38,8 @@ type NoDuplicateKeys<
 					...infer Tail extends readonly object[],
 			  ]
 			? readonly [
-					DuplicateKeyCheck<Head, TSeen>,
-					...NoDuplicateKeys<Tail, TSeen | Extract<keyof Head, string>>,
+					[ModuleKeys<Head> & TSeen] extends [never] ? Head : never,
+					...NoDuplicateKeys<Tail, TSeen | ModuleKeys<Head>>,
 				]
 			: never;
 

@@ -175,7 +175,7 @@ loaded.welcome({ name: "Alice" }); // => "Welcome, Alice!"
 loaded.close(); // => "Close"
 ```
 
-- Duplicate message IDs within the same array are reported as both TypeScript type errors and runtime errors.
+- Duplicate message IDs within the same array are reported as both TypeScript type errors and runtime errors. TypeScript checks every possible module in a union, regardless of the order of the imports.
 
 ---
 
@@ -211,7 +211,7 @@ t.close({}, { locale: "ja" }); // => "閉じる"
 Message and attribute functions take variables first and formatting options second. For messages without variables, use `close()`, `close({}, { locale: "ja" })` or `close(undefined, { locale: "ja" })`. A first argument such as `{ locale: "ja" }` supplies a Fluent `$locale` variable.
 
 - Object keys (`"en"`, `"ja"`) are used directly as locale identifiers, backed by separate `FluentBundle` instances so pluralization rules and `NUMBER` / `DATETIME` formatting match each locale.
-- Duplicate message IDs within the same locale array are reported as both TypeScript type errors and runtime errors.
+- Duplicate message IDs within the same locale array are reported as both TypeScript type errors and runtime errors. TypeScript checks every possible module in a union, regardless of the order of the imports.
 - TypeScript statically verifies that the aggregated message keys and argument types match across all locales.
 
 ### Code-Split Bundle with Dynamic Imports (`createAsyncMessages`)
