@@ -20,6 +20,31 @@ function setup(framework: Parameters<typeof createFluentHooks>[1]) {
 }
 
 describe("bundler hooks", () => {
+	it.each(["?raw", "?url", "?import&raw", "?url&t=1", "?foo&url&bar"])(
+		"leaves %s to Vite without registering Fluent dependencies",
+		(query) => {
+			const { hooks, compiler, context } = setup("vite");
+			expect(hooks.vite.transform.call(context, "source", "messages.ftl" + query)).toBeNull();
+			expect(compiler.compileFtl).not.toHaveBeenCalled();
+			expect(context.addWatchFile).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each(["", "?import", "?raw=true", "?urlSuffix", "?type=raw"])(
+		"compiles ordinary Vite imports with query %j",
+		(query) => {
+			const { hooks, compiler, context } = setup("vite");
+			hooks.vite.transform.call(context, "source", "messages.ftl" + query);
+			expect(compiler.compileFtl).toHaveBeenCalledWith("messages.ftl", "source");
+		},
+	);
+
+	it("keeps compiling raw queries outside Vite", () => {
+		const { hooks, compiler, context } = setup("rollup");
+		hooks.rollup.transform.call(context, "source", "messages.ftl?raw");
+		expect(compiler.compileFtl).toHaveBeenCalledWith("messages.ftl", "source");
+	});
+
 	it("filters IDs and marks Rollup modules as side effect free", () => {
 		const { hooks, compiler, context } = setup("rollup");
 		const id = "\0fluent-content-mapper:shared-terms";
