@@ -17,6 +17,9 @@ export const VIRTUAL_SHARED_TERMS_ID = "fluent-content-mapper/shared-terms";
 export type { FluentPluginOptions } from "./config.js";
 
 export interface FluentCompilerDeps {
+	projectRoot?: string;
+	loadConfig?: typeof loadFluentConfigFromTsconfig;
+	canonicalize?: (file: string) => string;
 	readSharedTerms?: (entries: readonly ResolvedSharedTermEntry[]) => ReadSharedTermsResult;
 }
 
@@ -92,7 +95,9 @@ export function createFluentCompiler(
 	deps?: FluentCompilerDeps,
 ): FluentCompiler {
 	const readSharedTerms = deps?.readSharedTerms ?? readSharedTermFiles;
-	let projectRoot = process.cwd();
+	const loadConfig = deps?.loadConfig ?? loadFluentConfigFromTsconfig;
+	const canonicalize = deps?.canonicalize ?? canonicalizePath;
+	let projectRoot = deps?.projectRoot ?? process.cwd();
 	let tsconfigPath = path.resolve(projectRoot, options?.tsconfig ?? "tsconfig.json");
 	let configFiles: string[] = [tsconfigPath];
 	let resolvedSharedTerms: ResolvedSharedTermEntry[] = [];
@@ -107,7 +112,7 @@ export function createFluentCompiler(
 
 	function refreshConfig(): void {
 		try {
-			const tsConfig = loadFluentConfigFromTsconfig(tsconfigPath);
+			const tsConfig = loadConfig(tsconfigPath);
 			configFiles = tsConfig.configFiles;
 
 			const merged = mergeCompilerOptions(tsConfig, options, projectRoot);
@@ -144,9 +149,9 @@ export function createFluentCompiler(
 
 	function classifyPath(changedPath: string): FileChangeResult {
 		return classifyChange(
-			canonicalizePath(changedPath),
-			watchedConfigs().map((file) => canonicalizePath(file)),
-			getSharedTermPaths().map((file) => canonicalizePath(file)),
+			canonicalize(changedPath),
+			watchedConfigs().map((file) => canonicalize(file)),
+			getSharedTermPaths().map((file) => canonicalize(file)),
 		);
 	}
 

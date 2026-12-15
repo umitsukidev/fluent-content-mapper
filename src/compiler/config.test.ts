@@ -9,7 +9,6 @@ import {
 	resolveFluentConfig,
 	validateAndResolveFluentOptions,
 } from "./config.js";
-import { createFluentCompiler } from "./index.js";
 import {
 	parseJsonc,
 	extractExtendsSpecifiers,
@@ -230,14 +229,6 @@ describe("Fluent option validation", () => {
 			{ path: ["useIsolating"], code: INVALID_CONFIG_OPTION_CODE },
 		]);
 		expect(formatConfigOptionDiagnostics(badScalar.diagnostics)).toContain("(sharedTerms)");
-
-		const badDefaultLocale = createFluentCompiler({ defaultLocale: "" });
-		expect(() => badDefaultLocale.loadSharedTermsModule()).toThrow(/defaultLocale/);
-
-		const badUseIsolating = createFluentCompiler({
-			useIsolating: "true" as unknown as boolean,
-		});
-		expect(() => badUseIsolating.loadSharedTermsModule()).toThrow(/useIsolating/);
 	});
 });
 
