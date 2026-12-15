@@ -1,8 +1,10 @@
 mod cycle;
 mod format;
+mod graph;
 mod parse;
 mod resolve;
 mod shared_terms;
+mod variables;
 
 pub(crate) use shared_terms::collect_shared_terms;
 
@@ -84,7 +86,20 @@ pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
         collect_shared_terms(&input.shared_terms, &mut diagnostics);
 
     let mut entries = parse::parse_resource_entries(&input.source, &mut diagnostics);
-    let cyclic_nodes = cycle::detect_cycles(&entries.terms, &entries.messages, &mut diagnostics);
+    let graph = graph::build_graph(&entries.terms, &entries.messages);
+    let cyclic_nodes = cycle::detect_cycles(&graph, &mut diagnostics);
+
+    let mut variables = variables::infer_external_variables(&graph, &cyclic_nodes);
+    for (id, message) in &mut entries.messages {
+        message.resolved_value_vars = variables
+            .remove(&graph::NodeKey::MessageValue(id.clone()))
+            .unwrap_or_default();
+        for attr in &mut message.attributes {
+            attr.resolved_vars = variables
+                .remove(&graph::NodeKey::MessageAttr(id.clone(), attr.name.clone()))
+                .expect("attribute has a graph node");
+        }
+    }
 
     resolve::resolve_bundle_references(
         &mut entries.terms,

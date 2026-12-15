@@ -23,6 +23,10 @@ const cases = [
 	{
 		name: "basic",
 		expected: {
+			first: "\u2068Alice\u2069 \u2068Bob\u2069",
+			last: "\u2068Bob\u2069 \u2068Alice\u2069",
+			only: "Alice",
+			mixed: "\u2068Alice\u2069 \u2068Bob\u2069",
 			appTitle: "\u2068Fluent Mapper\u2069 Portal",
 			welcome: "Welcome, \u2068Alice\u2069!",
 			language: "Lang: \u2068ja\u2069",
