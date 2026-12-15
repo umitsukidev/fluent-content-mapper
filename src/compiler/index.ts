@@ -1,4 +1,3 @@
-import { realpathSync } from "node:fs";
 import path from "node:path";
 
 import {
@@ -9,7 +8,8 @@ import {
 	type ResolvedSharedTermEntry,
 } from "./config.js";
 import { compileFtlToJs, type FtlDiagnostic, generateSharedTermsJs } from "./core/index.js";
-import { loadFluentConfigFromTsconfig, readSharedTermFiles } from "./files.js";
+import { canonicalizePath, loadFluentConfigFromTsconfig, readSharedTermFiles } from "./files.js";
+import { classifyChange, type FileChangeResult, watchTargets } from "./watch.js";
 
 export const VIRTUAL_SHARED_TERMS_ID = "fluent-content-mapper/shared-terms";
 
@@ -19,10 +19,7 @@ export interface FluentCompilerDeps {
 	readSharedTerms?: (entries: readonly ResolvedSharedTermEntry[]) => ReadSharedTermsResult;
 }
 
-export interface FileChangeResult {
-	isTsconfig: boolean;
-	isSharedTerm: boolean;
-}
+export type { FileChangeResult } from "./watch.js";
 
 export interface FluentCompiler {
 	setProjectRoot(root: string): void;
@@ -86,19 +83,6 @@ export function isTargetFtlId(id: string): string | null {
 	return cleanId;
 }
 
-function canonicalizePath(targetPath: string): string {
-	const resolved = path.resolve(targetPath);
-	try {
-		return realpathSync(resolved);
-	} catch {
-		try {
-			return path.join(realpathSync(path.dirname(resolved)), path.basename(resolved));
-		} catch {
-			return resolved;
-		}
-	}
-}
-
 /**
  * Create a shared Fluent compiler managing configuration, diagnostics, shared-term caching, and compilation.
  */
@@ -159,39 +143,23 @@ export function createFluentCompiler(
 	}
 
 	function getSharedTermPaths(): string[] {
-		const seen = new Set<string>();
-		const paths: string[] = [];
-		for (const entry of resolvedSharedTerms) {
-			if (!seen.has(entry.path)) {
-				seen.add(entry.path);
-				paths.push(entry.path);
-			}
-		}
-		return paths;
+		return [...new Set(resolvedSharedTerms.map((entry) => entry.path))];
+	}
+
+	function watchedConfigs(): string[] {
+		return usesTsconfigConfig ? configFiles : [];
 	}
 
 	function getWatchTargets(): string[] {
-		const targets = new Set<string>();
-		if (usesTsconfigConfig) {
-			for (const file of configFiles) {
-				targets.add(file);
-			}
-		}
-		for (const termPath of getSharedTermPaths()) {
-			targets.add(termPath);
-		}
-		return [...targets];
+		return watchTargets(watchedConfigs(), getSharedTermPaths());
 	}
 
 	function classifyPath(changedPath: string): FileChangeResult {
-		const resolvedChanged = canonicalizePath(changedPath);
-		const isTsconfig =
-			usesTsconfigConfig &&
-			configFiles.some((file) => canonicalizePath(file) === resolvedChanged);
-		const isSharedTerm = resolvedSharedTerms.some(
-			(entry) => canonicalizePath(entry.path) === resolvedChanged,
+		return classifyChange(
+			canonicalizePath(changedPath),
+			watchedConfigs().map((file) => canonicalizePath(file)),
+			getSharedTermPaths().map((file) => canonicalizePath(file)),
 		);
-		return { isTsconfig, isSharedTerm };
 	}
 
 	function isRelevantWatchPath(changedPath: string): boolean {

@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import path from "node:path";
 
 import {
 	resolveFluentConfig,
@@ -41,4 +42,20 @@ export function readSharedTermFiles(
 	}
 
 	return { files, watchedFiles, missingPaths };
+}
+
+export function canonicalizePath(
+	targetPath: string,
+	realpath: (file: string) => string = realpathSync,
+): string {
+	const resolved = path.resolve(targetPath);
+	try {
+		return realpath(resolved);
+	} catch {
+		try {
+			return path.join(realpath(path.dirname(resolved)), path.basename(resolved));
+		} catch {
+			return resolved;
+		}
+	}
 }
