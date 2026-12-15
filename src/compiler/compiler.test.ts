@@ -25,7 +25,7 @@ function memoryProject() {
 	};
 	const deps = {
 		projectRoot: root,
-		canonicalize: (file: string) => file,
+		canonicalize: vi.fn((file: string) => file),
 		loadConfig: vi.fn(() => config),
 		readSharedTerms: vi.fn((entries: readonly ResolvedSharedTermEntry[]) => ({
 			files: entries.flatMap((entry) => {
@@ -86,16 +86,19 @@ describe("shared Fluent compiler", () => {
 	});
 
 	it("skips watching tsconfig.json when all options are explicitly provided", () => {
+		const { deps } = memoryProject();
 		const compiler = createFluentCompiler(
 			{
 				sharedTerms: [],
 				defaultLocale: "en",
 				useIsolating: true,
 			},
-			memoryProject().deps,
+			deps,
 		);
 		expect(compiler.usesTsconfig()).toBe(false);
 		expect(compiler.getWatchTargets()).toEqual([]);
+		expect(compiler.isRelevantWatchPath(tsconfigPath)).toBe(false);
+		expect(deps.canonicalize.mock.calls).toEqual([[tsconfigPath]]);
 	});
 
 	it("reports explicit option errors and FTL diagnostics", () => {

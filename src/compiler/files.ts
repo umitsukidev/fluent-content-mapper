@@ -8,6 +8,7 @@ import {
 } from "./config.js";
 import type { SharedTermFile } from "./core/index.js";
 import { readExtendedContentMappers } from "./tsconfig-files.js";
+import type { FileChangeResult } from "./watch.js";
 
 export function loadFluentConfigFromTsconfig(tsconfigPath: string) {
 	return resolveFluentConfig(readExtendedContentMappers(tsconfigPath));
@@ -58,4 +59,17 @@ export function canonicalizePath(
 			return resolved;
 		}
 	}
+}
+
+export function matchWatchPaths(
+	changedPath: string,
+	configFiles: readonly string[],
+	termFiles: readonly string[],
+	canonicalize: (file: string) => string,
+): FileChangeResult {
+	const changed = canonicalize(changedPath);
+	return {
+		isTsconfig: configFiles.some((file) => canonicalize(file) === changed),
+		isSharedTerm: termFiles.some((file) => canonicalize(file) === changed),
+	};
 }

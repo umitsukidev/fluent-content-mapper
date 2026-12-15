@@ -8,9 +8,14 @@ import {
 	type ResolvedSharedTermEntry,
 } from "./config.js";
 import { compileFtlToJs, type FtlDiagnostic, generateSharedTermsJs } from "./core/index.js";
-import { canonicalizePath, loadFluentConfigFromTsconfig, readSharedTermFiles } from "./files.js";
+import {
+	canonicalizePath,
+	matchWatchPaths,
+	loadFluentConfigFromTsconfig,
+	readSharedTermFiles,
+} from "./files.js";
 import { createSharedTermsCache } from "./shared-terms-cache.js";
-import { classifyChange, type FileChangeResult, watchTargets } from "./watch.js";
+import { type FileChangeResult, watchTargets } from "./watch.js";
 
 export const VIRTUAL_SHARED_TERMS_ID = "fluent-content-mapper/shared-terms";
 
@@ -148,11 +153,7 @@ export function createFluentCompiler(
 	}
 
 	function classifyPath(changedPath: string): FileChangeResult {
-		return classifyChange(
-			canonicalize(changedPath),
-			watchedConfigs().map((file) => canonicalize(file)),
-			getSharedTermPaths().map((file) => canonicalize(file)),
-		);
+		return matchWatchPaths(changedPath, watchedConfigs(), getSharedTermPaths(), canonicalize);
 	}
 
 	function isRelevantWatchPath(changedPath: string): boolean {
