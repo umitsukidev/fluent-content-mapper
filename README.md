@@ -205,8 +205,10 @@ t.close(); // => "Close"
 
 // Specify a locale for an individual call
 t.welcome({ name: "太郎" }, { locale: "ja" }); // => "ようこそ、太郎さん！"
-t.close({ locale: "ja" }); // => "閉じる"
+t.close({}, { locale: "ja" }); // => "閉じる"
 ```
+
+Message and attribute functions take variables first and formatting options second. For messages without variables, use `close()`, `close({}, { locale: "ja" })` or `close(undefined, { locale: "ja" })`. A first argument such as `{ locale: "ja" }` supplies a Fluent `$locale` variable.
 
 - Object keys (`"en"`, `"ja"`) are used directly as locale identifiers, backed by separate `FluentBundle` instances so pluralization rules and `NUMBER` / `DATETIME` formatting match each locale.
 - Duplicate message IDs within the same locale array are reported as both TypeScript type errors and runtime errors.

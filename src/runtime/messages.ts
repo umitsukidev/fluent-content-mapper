@@ -1,11 +1,5 @@
 import { getExplicitLocale } from "./locale.js";
-import {
-	HAS_ARGS_SYMBOL,
-	defineMessageWithAttributes,
-	markWithArgs,
-	type FluentVariable,
-	type FormatOptions,
-} from "./runtime.js";
+import { defineMessageWithAttributes, type FluentVariable, type FormatOptions } from "./runtime.js";
 
 type UnionKeys<T> = T extends unknown ? keyof T : never;
 
@@ -84,7 +78,7 @@ type SimplifyArgs<T> = {
 type ArgsOf<T> = T extends (...args: infer P) => string ? ([] extends P ? never : P[0]) : never;
 type CallResult<Optional extends boolean> = Optional extends true ? string | undefined : string;
 type MappedCallable<T, Optional extends boolean> = [ArgsOf<T>] extends [never]
-	? (options?: FormatOptions) => CallResult<Optional>
+	? (args?: Record<string, never>, options?: FormatOptions) => CallResult<Optional>
 	: (
 			args: SimplifyArgs<UnionToIntersection<ArgsOf<T>>>,
 			options?: FormatOptions,
@@ -113,13 +107,6 @@ export type MappedMessages<TLocales extends Record<string, object>> = {
 	readonly [K in keyof TLocales[keyof TLocales]]: MappedEntry<TLocales[keyof TLocales][K]>;
 };
 
-type ArglessCallable = (options?: FormatOptions) => string;
-type ArgsCallable = (args: Record<string, FluentVariable>, options?: FormatOptions) => string;
-
-function hasMessageArgs(fn: object): boolean {
-	return Reflect.get(fn, HAS_ARGS_SYMBOL) === true;
-}
-
 function resolveLocaleOrThrow(
 	options: FormatOptions | undefined,
 	fallbackLocale: () => string | undefined,
@@ -141,9 +128,6 @@ function wrapEntry(
 ): unknown {
 	const sample = samples.find((entry) => entry !== undefined);
 	if (typeof sample === "function") {
-		const takesArgs = samples.some(
-			(entry) => typeof entry === "function" && hasMessageArgs(entry),
-		);
 		function invoke(
 			args: Record<string, FluentVariable> | undefined,
 			options?: FormatOptions,
@@ -154,17 +138,10 @@ function wrapEntry(
 			if (typeof target !== "function") {
 				throw new Error(`Expected callable Fluent message for locale "${locale}".`);
 			}
-			return hasMessageArgs(target)
-				? (target as ArgsCallable)(args ?? {}, { locale })
-				: (target as ArglessCallable)({ locale });
+			return target(args, { locale }) as string;
 		}
-		const fn = takesArgs
-			? markWithArgs((args: Record<string, FluentVariable>, options?: FormatOptions) =>
-					invoke(args, options),
-				)
-			: (options?: FormatOptions) => invoke(undefined, options);
 		const attrs = wrapAttributes(samples, resolveTarget, fallbackLocale);
-		return defineMessageWithAttributes(fn, attrs);
+		return defineMessageWithAttributes(invoke, attrs);
 	}
 	if (sample !== null && typeof sample === "object") {
 		return wrapAttributes(samples, resolveTarget, fallbackLocale);
@@ -309,10 +286,26 @@ export interface SingleAsyncMessagesLoader<TResult extends object> {
 	preload(): Promise<void>;
 }
 
+type IsUnion<T, All = T> = T extends unknown ? ([All] extends [T] ? false : true) : never;
+
+// A loaded module only exposes attributes present in that module. For a dynamic
+// locale, combine argument requirements only for the members common to all choices.
+type LoadedEntry<T> = ([T] extends [(...args: never[]) => string]
+	? MappedCallable<T, false>
+	: unknown) & {
+	readonly [A in keyof T & string]: MappedCallable<T[A], false>;
+};
+
+type LoadedMessages<
+	TLocales extends AsyncLocaleModules,
+	L extends keyof TLocales,
+	M = MergedLoadedLocales<TLocales>[L],
+> = IsUnion<L> extends true ? { readonly [K in keyof M & string]: LoadedEntry<M[K]> } : M;
+
 export interface AsyncMessagesLoader<TLocales extends AsyncLocaleModules> {
 	load<TLocale extends keyof TLocales & string>(
 		locale: TLocale,
-	): Promise<MergedMessages<AwaitedModules<TLocales[TLocale]>>>;
+	): Promise<LoadedMessages<TLocales, TLocale>>;
 	preload<TLocale extends keyof TLocales & string>(locale: TLocale): Promise<void>;
 }
 

@@ -34,10 +34,10 @@ describe("FTL compilation (WASM)", () => {
 
 		expect(result.diagnostics).toEqual([]);
 		expect(result.tsCode).toContain(
-			"export declare const appTitle: (options?: FormatOptions) => string;",
+			"export declare const appTitle: (args?: Record<string, never>, options?: FormatOptions) => string;",
 		);
 		expect(result.tsCode).toContain(
-			"export declare const saveButton: (options?: FormatOptions) => string;",
+			"export declare const saveButton: (args?: Record<string, never>, options?: FormatOptions) => string;",
 		);
 		expect(result.tsCode).toContain(
 			"export declare const welcome: (args: { readonly name: string | number }, options?: FormatOptions) => string;",
@@ -45,9 +45,11 @@ describe("FTL compilation (WASM)", () => {
 		expect(result.tsCode).toContain("readonly count: number");
 		expect(result.tsCode).toContain("readonly date: Date | number");
 		expect(result.tsCode).toContain("export declare const loginInput: {");
-		expect(result.tsCode).toContain("readonly ariaLabel: (options?: FormatOptions) => string;");
 		expect(result.tsCode).toContain(
-			"export declare const searchBox: ((options?: FormatOptions) => string) & {",
+			"readonly ariaLabel: (args?: Record<string, never>, options?: FormatOptions) => string;",
+		);
+		expect(result.tsCode).toContain(
+			"export declare const searchBox: ((args?: Record<string, never>, options?: FormatOptions) => string) & {",
 		);
 		expect(result.tsCode).toContain("ログイン直後の挨拶");
 		expect(result.tsCode).toContain("ようこそ、{ $name } さん！");
@@ -159,7 +161,7 @@ describe("FTL compilation (WASM)", () => {
 
 		expect(res.diagnostics).toEqual([]);
 		expect(res.tsCode).toContain(
-			"export declare const title: (options?: FormatOptions) => string;",
+			"export declare const title: (args?: Record<string, never>, options?: FormatOptions) => string;",
 		);
 		expect(res.tsCode).not.toContain("readonly variant");
 		const js = compileFtlToJs(input);

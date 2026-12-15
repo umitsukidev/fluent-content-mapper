@@ -135,7 +135,7 @@ fn format_property_key(name: &str) -> String {
 
 fn format_fn_type(vars: &BTreeMap<String, VarType>) -> String {
     if vars.is_empty() {
-        return "(options?: FormatOptions) => string".to_string();
+        return "(args?: Record<string, never>, options?: FormatOptions) => string".to_string();
     }
     let fields = vars
         .iter()

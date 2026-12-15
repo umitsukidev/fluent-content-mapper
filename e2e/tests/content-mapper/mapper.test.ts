@@ -199,7 +199,10 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				"  const loadedSingle = await singleLoader.load();",
 				"  const singleAsyncClose: string = loadedSingle.close();",
 				'  const loaded = await loader.load("ja");',
-				"  const loadedClose: string = loaded.close();",
+				'  const loadedClose: string = loaded.close({}, {locale: "ja"});',
+				'  const dynamic = await loader.load(Math.random() ? "en" : "ja");',
+				'  dynamic.different({locale: "en"}, {locale: "ja"});',
+				'  dynamic.different.shared({first: "a", second: "b"});',
 				'  const exact: string = loaded.different({ locale: "value" });',
 				"  const exactAttr: string = loaded.different.length();",
 				"  void [singleAsyncClose, loadedClose, exact, exactAttr];",
@@ -245,11 +248,14 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 				"createMessages(widened);",
 				"createMessages([]);",
 				"createMessages({ en: [] });",
+				'en.saveButton({ locale: "ja" });',
+				't.saveButton({ locale: "ja" });',
+				'en.loginInput.placeholder({ locale: "ja" });',
 			].join("\n"),
 		);
 		const invalid = await runTsc(root);
 		expect(invalid.exitCode).not.toBe(0);
-		for (const line of [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 21, 22, 23]) {
+		for (const line of [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 21, 22, 23, 24, 25, 26]) {
 			expect(invalid.stdout).toContain(`invalid.ts(${line},`);
 		}
 	});

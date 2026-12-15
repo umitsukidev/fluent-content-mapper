@@ -30,7 +30,7 @@ export async function run() {
 		singleAsync.greeting({ name: "Bob" }),
 		t.close(),
 		t.greeting({ name: "Alice" }),
-		t.close({ locale: "ja" }),
+		t.close({}, { locale: "ja" }),
 		t.greeting({ name: "太郎" }, { locale: "ja" }),
 		asyncJa.close(),
 		asyncJa.greeting({ name: "花子" }),

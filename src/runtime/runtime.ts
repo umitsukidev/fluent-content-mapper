@@ -12,22 +12,12 @@ export interface FluentResourceHandle {
 	register(bundle: FluentBundle): void;
 }
 
-export const HAS_ARGS_SYMBOL = Symbol.for("fluent-content-mapper.hasArgs");
-
-export function markWithArgs<TFn extends object>(fn: TFn): TFn {
-	Object.defineProperty(fn, HAS_ARGS_SYMBOL, {
-		value: true,
-		enumerable: false,
-	});
-	return fn;
-}
-
 export interface FluentScope {
 	defineMessage(
 		id: string,
 		source: string,
 		deps?: readonly FluentResourceHandle[],
-	): (options?: FormatOptions) => string;
+	): (args?: Record<string, never>, options?: FormatOptions) => string;
 	defineMessageWithArgs<TArgs extends Record<string, FluentVariable>>(
 		id: string,
 		source: string,
@@ -37,7 +27,7 @@ export interface FluentScope {
 		id: string,
 		resource: FluentResourceHandle,
 		attributeName?: string,
-	): (options?: FormatOptions) => string;
+	): (args?: Record<string, never>, options?: FormatOptions) => string;
 	defineMessageFromResourceWithArgs<TArgs extends Record<string, FluentVariable>>(
 		id: string,
 		resource: FluentResourceHandle,
@@ -194,9 +184,9 @@ export function createFluentScope(
 		id: string,
 		source: string,
 		deps: readonly FluentResourceHandle[] = [],
-	): (options?: FormatOptions) => string {
+	): (args?: Record<string, never>, options?: FormatOptions) => string {
 		const resource = defineResource(source, deps);
-		return (options?: FormatOptions): string => {
+		return (_args, options): string => {
 			return formatFromBundle(
 				getBundle(resolveLocale(options)),
 				id,
@@ -213,7 +203,7 @@ export function createFluentScope(
 		deps: readonly FluentResourceHandle[] = [],
 	): (args: TArgs, options?: FormatOptions) => string {
 		const resource = defineResource(source, deps);
-		return markWithArgs((args: TArgs, options?: FormatOptions): string => {
+		return (args, options): string => {
 			return formatFromBundle(
 				getBundle(resolveLocale(options)),
 				id,
@@ -221,15 +211,15 @@ export function createFluentScope(
 				undefined,
 				args,
 			);
-		});
+		};
 	}
 
 	function scopeDefineMessageFromResource(
 		id: string,
 		resource: FluentResourceHandle,
 		attributeName?: string,
-	): (options?: FormatOptions) => string {
-		return (options?: FormatOptions): string => {
+	): (args?: Record<string, never>, options?: FormatOptions) => string {
+		return (_args, options): string => {
 			return formatFromBundle(
 				getBundle(resolveLocale(options)),
 				id,
@@ -245,7 +235,7 @@ export function createFluentScope(
 		resource: FluentResourceHandle,
 		attributeName?: string,
 	): (args: TArgs, options?: FormatOptions) => string {
-		return markWithArgs((args: TArgs, options?: FormatOptions): string => {
+		return (args, options): string => {
 			return formatFromBundle(
 				getBundle(resolveLocale(options)),
 				id,
@@ -253,7 +243,7 @@ export function createFluentScope(
 				attributeName,
 				args,
 			);
-		});
+		};
 	}
 
 	return {
