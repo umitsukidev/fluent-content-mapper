@@ -1,0 +1,240 @@
+import path from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import {
+	formatConfigOptionDiagnostics,
+	INVALID_CONFIG_OPTION_CODE,
+	parseJsonc,
+	validateAndResolveFluentOptions,
+} from "./config.js";
+import { createFluentCompiler } from "./index.js";
+import {
+	extractExtendsSpecifiers,
+	resolveContentMappersGraph,
+	type TsconfigGraphNode,
+} from "./tsconfig.js";
+
+describe("tsconfig JSONC and extends resolution", () => {
+	it("parses JSONC comments and trailing commas without corrupting string literals", () => {
+		const jsonc = `{
+			// comment with "quotes"
+			"url": "https://example.com/*not-a-comment*/",
+			/* block
+			   comment */
+			"items": [1, 2,],
+		}`;
+		const parsed = parseJsonc(jsonc) as {
+			url: string;
+			items: number[];
+		};
+		expect(parsed.url).toBe("https://example.com/*not-a-comment*/");
+		expect(parsed.items).toEqual([1, 2]);
+	});
+
+	it("parses trailing commas followed by comments, UTF-8 BOM, and CR-only line endings", () => {
+		expect(parseJsonc('{\n\t"contentMappers": [], // Comment\n}')).toEqual({
+			contentMappers: [],
+		});
+		expect(parseJsonc('{\n\t"contentMappers": [], /* Comment */\n}')).toEqual({
+			contentMappers: [],
+		});
+		expect(parseJsonc('\uFEFF{\n\t"contentMappers": []\n}')).toEqual({
+			contentMappers: [],
+		});
+		expect(parseJsonc('// line comment\r{\r\t"contentMappers": [], // trailing\r}')).toEqual({
+			contentMappers: [],
+		});
+		expect(parseJsonc("// only comment\n")).toEqual({});
+	});
+
+	it("throws on invalid JSONC syntax or non-object top-level values", () => {
+		expect(() => parseJsonc("{ invalid }", "tsconfig.json")).toThrow(
+			/Invalid JSONC \(tsconfig\.json\)/,
+		);
+		expect(() => parseJsonc("[]", "tsconfig.json")).toThrow(/expected a top-level JSON object/);
+	});
+
+	it("extracts valid extends specifiers and rejects invalid extends values", () => {
+		expect(extractExtendsSpecifiers({}, "tsconfig.json")).toEqual([]);
+		expect(extractExtendsSpecifiers({ extends: "./base.json" }, "tsconfig.json")).toEqual([
+			"./base.json",
+		]);
+		expect(
+			extractExtendsSpecifiers({ extends: ["./a.json", "./b.json"] }, "tsconfig.json"),
+		).toEqual(["./a.json", "./b.json"]);
+		expect(() => extractExtendsSpecifiers({ extends: 123 }, "tsconfig.json")).toThrow(
+			/Invalid tsconfig extends value/,
+		);
+		expect(() =>
+			extractExtendsSpecifiers({ extends: ["./a.json", 42] }, "tsconfig.json"),
+		).toThrow(/Invalid tsconfig extends entry/);
+	});
+
+	it("resolves single, array, diamond, and child-overridden contentMappers graphs", () => {
+		const mappersA = [{ package: "fluent-content-mapper", options: { defaultLocale: "en" } }];
+		const mappersB = [{ package: "fluent-content-mapper", options: { defaultLocale: "ja" } }];
+		const mappersChild = [{ package: "other-mapper" }];
+
+		const graph = new Map<string, TsconfigGraphNode>([
+			[
+				"/base/a.json",
+				{
+					path: "/base/a.json",
+					extendsPaths: [],
+					hasContentMappers: true,
+					contentMappers: mappersA,
+				},
+			],
+			[
+				"/base/b.json",
+				{
+					path: "/base/b.json",
+					extendsPaths: ["/base/a.json"],
+					hasContentMappers: true,
+					contentMappers: mappersB,
+				},
+			],
+			[
+				"/base/empty.json",
+				{ path: "/base/empty.json", extendsPaths: [], hasContentMappers: false },
+			],
+			[
+				"/app/inherit.json",
+				{
+					path: "/app/inherit.json",
+					extendsPaths: ["/base/a.json"],
+					hasContentMappers: false,
+				},
+			],
+			[
+				"/app/preserve.json",
+				{
+					path: "/app/preserve.json",
+					extendsPaths: ["/base/a.json", "/base/empty.json"],
+					hasContentMappers: false,
+				},
+			],
+			[
+				"/app/diamond.json",
+				{
+					path: "/app/diamond.json",
+					extendsPaths: ["/app/inherit.json", "/base/b.json"],
+					hasContentMappers: false,
+				},
+			],
+			[
+				"/app/override.json",
+				{
+					path: "/app/override.json",
+					extendsPaths: ["/base/a.json"],
+					hasContentMappers: true,
+					contentMappers: mappersChild,
+				},
+			],
+		]);
+
+		expect(resolveContentMappersGraph("/app/inherit.json", graph)).toEqual({
+			contentMappers: mappersA,
+			declaringConfigPath: "/base/a.json",
+			configFiles: ["/app/inherit.json", "/base/a.json"],
+		});
+		expect(resolveContentMappersGraph("/app/preserve.json", graph)).toEqual({
+			contentMappers: mappersA,
+			declaringConfigPath: "/base/a.json",
+			configFiles: ["/app/preserve.json", "/base/a.json", "/base/empty.json"],
+		});
+		expect(resolveContentMappersGraph("/app/diamond.json", graph)).toEqual({
+			contentMappers: mappersB,
+			declaringConfigPath: "/base/b.json",
+			configFiles: ["/app/diamond.json", "/app/inherit.json", "/base/a.json", "/base/b.json"],
+		});
+		expect(resolveContentMappersGraph("/app/override.json", graph)).toEqual({
+			contentMappers: mappersChild,
+			declaringConfigPath: "/app/override.json",
+			configFiles: ["/app/override.json", "/base/a.json"],
+		});
+	});
+
+	it("detects circular extends in pure graph resolution", () => {
+		const graph = new Map<string, TsconfigGraphNode>([
+			["/a.json", { path: "/a.json", extendsPaths: ["/b.json"], hasContentMappers: false }],
+			["/b.json", { path: "/b.json", extendsPaths: ["/a.json"], hasContentMappers: false }],
+		]);
+		expect(() => resolveContentMappersGraph("/a.json", graph)).toThrow(
+			/Circular tsconfig extends detected at \/a\.json/,
+		);
+	});
+});
+
+describe("Fluent option validation", () => {
+	it("accepts omitted and valid options and reports pinpointed diagnostics for invalid values", () => {
+		expect(validateAndResolveFluentOptions(undefined, "/app")).toEqual({
+			sharedTerms: [],
+			diagnostics: [],
+		});
+		expect(validateAndResolveFluentOptions({}, "/app")).toEqual({
+			sharedTerms: [],
+			diagnostics: [],
+		});
+
+		const badRoot = validateAndResolveFluentOptions(123, "/app");
+		expect(badRoot.diagnostics).toEqual([
+			expect.objectContaining({ path: [], code: INVALID_CONFIG_OPTION_CODE }),
+		]);
+
+		const badScalar = validateAndResolveFluentOptions({ sharedTerms: 12345 }, "/app");
+		expect(badScalar.diagnostics).toEqual([
+			expect.objectContaining({ path: ["sharedTerms"], code: INVALID_CONFIG_OPTION_CODE }),
+		]);
+
+		const badArray = validateAndResolveFluentOptions(
+			{ sharedTerms: ["./ok.ftl", 42, ""] },
+			"/app",
+		);
+		expect(badArray.sharedTerms).toEqual([{ path: path.resolve("/app", "./ok.ftl") }]);
+		expect(badArray.diagnostics).toEqual([
+			expect.objectContaining({
+				path: ["sharedTerms", 1],
+				code: INVALID_CONFIG_OPTION_CODE,
+			}),
+			expect.objectContaining({
+				path: ["sharedTerms", 2],
+				code: INVALID_CONFIG_OPTION_CODE,
+			}),
+		]);
+
+		const badLocaleMap = validateAndResolveFluentOptions(
+			{
+				sharedTerms: {
+					"": ["./a.ftl"],
+					en: "not-an-array",
+					ja: ["./ja.ftl", null, "  "],
+				},
+				defaultLocale: "",
+				useIsolating: "false",
+			},
+			"/app",
+		);
+		expect(badLocaleMap.sharedTerms).toEqual([
+			{ path: path.resolve("/app", "./ja.ftl"), locale: "ja" },
+		]);
+		expect(badLocaleMap.diagnostics.map((d) => ({ path: d.path, code: d.code }))).toEqual([
+			{ path: ["sharedTerms", ""], code: INVALID_CONFIG_OPTION_CODE },
+			{ path: ["sharedTerms", "en"], code: INVALID_CONFIG_OPTION_CODE },
+			{ path: ["sharedTerms", "ja", 1], code: INVALID_CONFIG_OPTION_CODE },
+			{ path: ["sharedTerms", "ja", 2], code: INVALID_CONFIG_OPTION_CODE },
+			{ path: ["defaultLocale"], code: INVALID_CONFIG_OPTION_CODE },
+			{ path: ["useIsolating"], code: INVALID_CONFIG_OPTION_CODE },
+		]);
+		expect(formatConfigOptionDiagnostics(badScalar.diagnostics)).toContain("(sharedTerms)");
+
+		const badDefaultLocale = createFluentCompiler({ defaultLocale: "" });
+		expect(() => badDefaultLocale.loadSharedTermsModule()).toThrow(/defaultLocale/);
+
+		const badUseIsolating = createFluentCompiler({
+			useIsolating: "true" as unknown as boolean,
+		});
+		expect(() => badUseIsolating.loadSharedTermsModule()).toThrow(/useIsolating/);
+	});
+});

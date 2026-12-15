@@ -2,12 +2,13 @@ import { realpathSync } from "node:fs";
 import path from "node:path";
 
 import {
+	formatConfigOptionDiagnostics,
 	loadFluentConfigFromTsconfig,
 	readSharedTermFiles,
 	type ReadSharedTermsResult,
 	type ResolvedSharedTermEntry,
-	resolveSharedTermsOption,
 	type SharedTermsOption,
+	validateAndResolveFluentOptions,
 } from "./config.js";
 import { compileFtlToJs, type FtlDiagnostic, generateSharedTermsJs } from "./core/index.js";
 
@@ -114,10 +115,12 @@ export function createFluentCompiler(
 	const readSharedTerms = deps?.readSharedTerms ?? readSharedTermFiles;
 	let projectRoot = process.cwd();
 	let tsconfigPath = path.resolve(projectRoot, options?.tsconfig ?? "tsconfig.json");
+	let configFiles: string[] = [tsconfigPath];
 	let resolvedSharedTerms: ResolvedSharedTermEntry[] = [];
 	let resolvedDefaultLocale: string | undefined = options?.defaultLocale;
 	let resolvedUseIsolating: boolean | undefined = options?.useIsolating;
 	let cachedSharedTerms: ReadSharedTermsResult | null = null;
+	let configError: Error | null = null;
 
 	const usesTsconfigConfig =
 		options?.sharedTerms === undefined ||
@@ -129,13 +132,53 @@ export function createFluentCompiler(
 	}
 
 	function refreshConfig(): void {
-		const tsConfig = loadFluentConfigFromTsconfig(tsconfigPath);
-		resolvedSharedTerms =
-			options?.sharedTerms !== undefined
-				? resolveSharedTermsOption(options.sharedTerms, projectRoot)
-				: tsConfig.sharedTerms;
-		resolvedDefaultLocale = options?.defaultLocale ?? tsConfig.defaultLocale;
-		resolvedUseIsolating = options?.useIsolating ?? tsConfig.useIsolating;
+		try {
+			const tsConfig = loadFluentConfigFromTsconfig(tsconfigPath);
+			configFiles = tsConfig.configFiles;
+
+			const explicitOptionsInput =
+				options?.sharedTerms !== undefined ||
+				options?.defaultLocale !== undefined ||
+				options?.useIsolating !== undefined
+					? {
+							...(options.sharedTerms !== undefined
+								? { sharedTerms: options.sharedTerms }
+								: {}),
+							...(options.defaultLocale !== undefined
+								? { defaultLocale: options.defaultLocale }
+								: {}),
+							...(options.useIsolating !== undefined
+								? { useIsolating: options.useIsolating }
+								: {}),
+						}
+					: undefined;
+
+			const explicitValidated = validateAndResolveFluentOptions(
+				explicitOptionsInput,
+				projectRoot,
+			);
+			const tsconfigDiagnostics = tsConfig.diagnostics.filter((diag) => {
+				const key = diag.path[0];
+				if (key === "sharedTerms" && options?.sharedTerms !== undefined) return false;
+				if (key === "defaultLocale" && options?.defaultLocale !== undefined) return false;
+				if (key === "useIsolating" && options?.useIsolating !== undefined) return false;
+				return true;
+			});
+			const diagnostics = [...tsconfigDiagnostics, ...explicitValidated.diagnostics];
+			if (diagnostics.length > 0) {
+				throw new Error(formatConfigOptionDiagnostics(diagnostics));
+			}
+
+			resolvedSharedTerms =
+				options?.sharedTerms !== undefined
+					? explicitValidated.sharedTerms
+					: tsConfig.sharedTerms;
+			resolvedDefaultLocale = explicitValidated.defaultLocale ?? tsConfig.defaultLocale;
+			resolvedUseIsolating = explicitValidated.useIsolating ?? tsConfig.useIsolating;
+			configError = null;
+		} catch (error) {
+			configError = error instanceof Error ? error : new Error(String(error));
+		}
 		invalidateSharedTerms();
 	}
 
@@ -144,6 +187,7 @@ export function createFluentCompiler(
 	function setProjectRoot(root: string): void {
 		projectRoot = path.resolve(root);
 		tsconfigPath = path.resolve(projectRoot, options?.tsconfig ?? "tsconfig.json");
+		configFiles = [tsconfigPath];
 		refreshConfig();
 	}
 
@@ -173,7 +217,9 @@ export function createFluentCompiler(
 	function getWatchTargets(): string[] {
 		const targets = new Set<string>();
 		if (usesTsconfigConfig) {
-			targets.add(tsconfigPath);
+			for (const file of configFiles) {
+				targets.add(file);
+			}
 		}
 		for (const termPath of getSharedTermPaths()) {
 			targets.add(termPath);
@@ -183,7 +229,9 @@ export function createFluentCompiler(
 
 	function classifyPath(changedPath: string): FileChangeResult {
 		const resolvedChanged = canonicalizePath(changedPath);
-		const isTsconfig = usesTsconfigConfig && resolvedChanged === canonicalizePath(tsconfigPath);
+		const isTsconfig =
+			usesTsconfigConfig &&
+			configFiles.some((file) => canonicalizePath(file) === resolvedChanged);
 		const isSharedTerm = resolvedSharedTerms.some(
 			(entry) => canonicalizePath(entry.path) === resolvedChanged,
 		);
@@ -206,6 +254,12 @@ export function createFluentCompiler(
 	}
 
 	function requireSharedTermFiles() {
+		if (configError !== null) {
+			refreshConfig();
+			if (configError !== null) {
+				throw configError;
+			}
+		}
 		const { files, missingPaths } = getSharedTermFiles();
 		if (missingPaths.length > 0) {
 			throw new Error(`[fluent] Shared term file not found: ${missingPaths.join(", ")}`);

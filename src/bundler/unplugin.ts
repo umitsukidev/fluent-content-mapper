@@ -135,12 +135,25 @@ export const unplugin: UnpluginInstance<FluentPluginOptions | undefined, false> 
 		esbuild: {
 			setup(build) {
 				// unplugin derives resolveDir from the module ID, which is not a file path.
-				build.onLoad({ filter: VIRTUAL_SPECIFIER_PATTERN, namespace: PLUGIN_NAME }, () => ({
-					contents: compiler.loadSharedTermsModule(),
-					loader: "js",
-					resolveDir: path.dirname(compiler.getTsconfigPath()),
-					watchFiles: compiler.getWatchTargets(),
-				}));
+				build.onLoad({ filter: VIRTUAL_SPECIFIER_PATTERN, namespace: PLUGIN_NAME }, () => {
+					try {
+						return {
+							contents: compiler.loadSharedTermsModule(),
+							loader: "js",
+							resolveDir: path.dirname(compiler.getTsconfigPath()),
+							watchFiles: compiler.getWatchTargets(),
+						};
+					} catch (error) {
+						return {
+							errors: [
+								{
+									text: error instanceof Error ? error.message : String(error),
+								},
+							],
+							watchFiles: compiler.getWatchTargets(),
+						};
+					}
+				});
 			},
 		},
 		rollup: rollupHooks,
@@ -151,38 +164,21 @@ export const unplugin: UnpluginInstance<FluentPluginOptions | undefined, false> 
 			configResolved(config) {
 				compiler.setProjectRoot(config.root);
 			},
-			configureServer(server) {
-				for (const target of compiler.getWatchTargets()) {
-					server.watcher.add(target);
+			hotUpdate({ file, modules }) {
+				if (!compiler.isRelevantWatchPath(file)) {
+					return;
 				}
-
-				function handleSharedChange(changedPath: string): void {
-					const { isTsconfig, isSharedTerm } = compiler.handleFileChange(changedPath);
-					if (!isTsconfig && !isSharedTerm) {
-						return;
-					}
-
-					if (isTsconfig) {
-						for (const termPath of compiler.getSharedTermPaths()) {
-							server.watcher.add(termPath);
-						}
-					}
-
-					const virtualMod = server.moduleGraph.getModuleById(resolvedVirtualId);
-					if (virtualMod) {
-						server.moduleGraph.invalidateModule(virtualMod);
-					}
-					for (const mod of server.moduleGraph.idToModuleMap.values()) {
-						if (mod.id && isTargetFtlId(mod.id) !== null) {
-							server.moduleGraph.invalidateModule(mod);
-						}
-					}
-					server.ws.send({ type: "full-reload" });
+				const affected = new Set(modules);
+				const virtualMod = this.environment.moduleGraph.getModuleById(resolvedVirtualId);
+				if (virtualMod) {
+					affected.add(virtualMod);
 				}
-
-				server.watcher.on("add", handleSharedChange);
-				server.watcher.on("change", handleSharedChange);
-				server.watcher.on("unlink", handleSharedChange);
+				for (const mod of this.environment.moduleGraph.idToModuleMap.values()) {
+					if (mod.id && isTargetFtlId(mod.id) !== null) {
+						affected.add(mod);
+					}
+				}
+				return [...affected];
 			},
 		},
 	};

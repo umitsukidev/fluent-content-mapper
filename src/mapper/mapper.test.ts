@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { stripJsonCommentsAndTrailingCommas } from "#compiler/config.js";
+import { parseJsonc } from "#compiler/config.js";
 
 describe("mapper configuration", () => {
-	it("strips JSONC comments and trailing commas without corrupting string literals", () => {
+	it("parses JSONC comments and trailing commas without corrupting string literals", () => {
 		const jsonc = `{
 			// comment with "quotes"
 			"url": "https://example.com/*not-a-comment*/",
@@ -11,7 +11,7 @@ describe("mapper configuration", () => {
 			   comment */
 			"items": [1, 2,],
 		}`;
-		const parsed = JSON.parse(stripJsonCommentsAndTrailingCommas(jsonc)) as {
+		const parsed = parseJsonc(jsonc) as {
 			url: string;
 			items: number[];
 		};

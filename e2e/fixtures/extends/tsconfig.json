@@ -1,0 +1,3 @@
+{
+	"extends": "./base/tsconfig.base.json" // trailing comma followed by comment
+}

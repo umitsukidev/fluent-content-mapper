@@ -104,6 +104,7 @@
 		"prepare": "lefthook install"
 	},
 	"dependencies": {
+		"jsonc-parser": "^3.3.1",
 		"unplugin": "^3.7.0",
 		"vscode-jsonrpc": "^10.0.2"
 	},

@@ -17,6 +17,8 @@
 
 ### 設計
 
+READ [ARCHITECTURE.md](./ARCHITECTURE.md) BEFORE PLANNING OR IMPLEMENTATION.
+
 #### 共通
 
 - 構文解析は AST を最優先し、AST で扱えない場合は正規表現を使う。それ以外の方法は極力避け、必要な場合は採用前にユーザーへ相談する。

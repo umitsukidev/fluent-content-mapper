@@ -16,7 +16,7 @@ export async function run(plugin: BunPlugin, mode: string) {
 	if (mode === "build") return;
 	// Bun.build has no incremental watch API. Keep the plugin and its compiler
 	// alive while repeating builds in this process, including after a failed build.
-	for await (const event of watch(".")) {
+	for await (const event of watch(".", { recursive: true })) {
 		if (!event.filename?.match(/\.(ftl|json)$/)) continue;
 		try {
 			await bundle();

@@ -106,6 +106,7 @@ export function startMapperServer(): void {
 			if (
 				!isRecord(params) ||
 				typeof params.configFileName !== "string" ||
+				params.configFileName.length === 0 ||
 				typeof params.projectHandle !== "string" ||
 				!isRecord(params.compilerOptions) ||
 				(params.options !== undefined && !isRecord(params.options))

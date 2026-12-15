@@ -5,6 +5,8 @@ import { promisify } from "node:util";
 
 import { describe, expect, inject, it } from "vitest";
 
+import { fixture } from "../../consumer.ts";
+
 const execFileAsync = promisify(execFile);
 
 interface ExecOutcome {
@@ -341,5 +343,38 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 		const combined = `${outcome.stdout}\n${outcome.stderr}`;
 		expect(combined).toContain("fluent-content-mapper1004");
 		expect(combined).toContain("missing-term");
+	});
+
+	it("reports option diagnostic code 1008 via tsc when sharedTerms option is invalid", async () => {
+		await using tmp = await fixture(inject("consumerRoot"), "isolation");
+		await writeFile(
+			path.join(tmp.path, "tsconfig.json"),
+			JSON.stringify({
+				compilerOptions: {
+					target: "ESNext",
+					module: "ESNext",
+					moduleResolution: "bundler",
+					strict: true,
+					noEmit: true,
+					types: [],
+					skipLibCheck: true,
+				},
+				contentMappers: [
+					{
+						package: "fluent-content-mapper",
+						extensions: [".ftl"],
+						options: {
+							sharedTerms: 12345,
+						},
+					},
+				],
+			}),
+		);
+
+		const outcome = await runTsc(tmp.path);
+		expect(outcome.exitCode).not.toBe(0);
+		const combined = `${outcome.stdout}\n${outcome.stderr}`;
+		expect(combined).toContain("fluent-content-mapper1008");
+		expect(combined).toContain("sharedTerms");
 	});
 });

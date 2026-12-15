@@ -30,7 +30,8 @@ export async function configure(
 // Run from the consumer's package scope, including resolution of the public plugin.
 function command(target: Bundler, mode: "build" | "watch" | "dev", useIsolating?: boolean) {
 	const adapter = new URL("./adapters/" + target + ".ts", import.meta.url);
-	const source = `import fluent from "fluent-content-mapper/${target}";
+	const pluginTarget = target === "vite-environment-api" ? "vite" : target;
+	const source = `import fluent from "fluent-content-mapper/${pluginTarget}";
  import { run } from "${adapter.href}";
  await run(fluent(${JSON.stringify({ useIsolating })}),"${mode}")`;
 	return target === "bun"
