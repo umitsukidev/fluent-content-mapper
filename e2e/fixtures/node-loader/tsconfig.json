@@ -1,0 +1,23 @@
+{
+	"compilerOptions": {
+		"target": "ESNext",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"strict": true,
+		"noEmit": true,
+		"types": ["node"],
+		"skipLibCheck": true,
+		"allowJs": true,
+		"checkJs": true
+	},
+	"contentMappers": [
+		{
+			"package": "fluent-content-mapper",
+			"extensions": [".ftl"],
+			"options": {
+				"defaultLocale": "en",
+				"sharedTerms": ["./src/terms.ftl"]
+			}
+		}
+	]
+}
