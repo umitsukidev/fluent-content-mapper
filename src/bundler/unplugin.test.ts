@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { VIRTUAL_SHARED_TERMS_ID } from "#compiler/index.js";
 
-import unplugin, { createFluentHooks } from "./unplugin.js";
+import { createFluentHooks } from "./hooks.js";
+import unplugin from "./unplugin.js";
 
 function setup(framework: Parameters<typeof createFluentHooks>[1]) {
 	const compiler = {
