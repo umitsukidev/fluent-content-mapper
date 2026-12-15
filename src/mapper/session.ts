@@ -1,21 +1,6 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
-
-import {
-	computeConfigIdentity,
-	type ConfigOptionDiagnostic,
-	loadFluentConfigFromTsconfig,
-	readSharedTermFiles,
-	validateAndResolveFluentOptions,
-} from "#compiler/config.js";
 import { compileFtlToTs, type FtlDiagnostic, type SharedTermFile } from "#compiler/core/index.js";
 
-interface OpenProjectParams {
-	configFileName: string;
-	projectHandle: string;
-	options?: Record<string, unknown>;
-	compilerOptions: unknown;
-}
+import { resolveProject, type OpenProjectParams } from "./project.js";
 
 interface TransformParams {
 	fileName: string;
@@ -28,42 +13,15 @@ interface ProjectState {
 }
 
 /** Create an in-memory TypeScript 7.1 Content Mapper session. */
-export function createMapperSession() {
+export function createMapperSession(
+	open: (params: OpenProjectParams) => ReturnType<typeof resolveProject> = resolveProject,
+) {
 	const projects = new Map<string, ProjectState>();
 
-	function handleOpenProject(params: OpenProjectParams): {
-		configIdentity: string;
-		watchedFiles: string[];
-		optionDiagnostics?: ConfigOptionDiagnostic[];
-	} {
-		if (!existsSync(params.configFileName)) {
-			throw new Error(`tsconfig file not found: ${params.configFileName}`);
-		}
-		const loaded = loadFluentConfigFromTsconfig(params.configFileName);
-		const baseDir = path.dirname(loaded.declaringConfigPath ?? params.configFileName);
-
-		const optionResult =
-			params.options !== undefined
-				? validateAndResolveFluentOptions(params.options, baseDir)
-				: loaded;
-
-		const { files, watchedFiles, missingPaths } = readSharedTermFiles(optionResult.sharedTerms);
+	function handleOpenProject(params: OpenProjectParams) {
+		const { files, response } = open(params);
 		projects.set(params.projectHandle, { sharedTermFiles: files });
-
-		const optionDiagnostics: ConfigOptionDiagnostic[] = [
-			...optionResult.diagnostics,
-			...missingPaths.map((missingPath) => ({
-				path: ["sharedTerms"] as Array<string | number>,
-				messageText: `Shared term file not found: ${missingPath}`,
-				code: 1007,
-			})),
-		];
-
-		return {
-			configIdentity: computeConfigIdentity(files),
-			watchedFiles,
-			...(optionDiagnostics.length > 0 ? { optionDiagnostics } : {}),
-		};
+		return response;
 	}
 
 	function handleTransform(params: TransformParams): {
