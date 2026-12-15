@@ -263,6 +263,12 @@ t.welcome({ name: "太郎" });
 
 ## Shared Terms
 
+Think of `sharedTerms` as a CSS `@import` that brings in only custom properties (CSS variables). Each consuming `.ftl` file implicitly imports only the term definitions from the configured files.
+
+You can reference an imported term just like a locally defined term. Shared terms can also reference messages and terms defined in the consuming file.
+
+The CSS analogy stops at the cascade. Definitions cannot override one another. Duplicate term IDs within the same locale are compile-time errors.
+
 If you define shared terms (such as `-brand-name`) in separate `.ftl` files and reference them across multiple message files, configure `options.sharedTerms` in `tsconfig.json`. Both the bundler plugins and the Node.js loader automatically read this configuration from `tsconfig.json`, so you only need to define it in one place.
 
 ### Single / Common Term Files

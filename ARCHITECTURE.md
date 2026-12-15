@@ -36,6 +36,14 @@ The single source of truth from Fluent syntax parsing to output emission.
 - Computes strongly connected components (SCCs) over the internal reference graph to safely group mutually referencing definitions.
 - Emits both type-checking virtual TypeScript (with UTF-16 source maps) and execution ES modules (including shared-term modules) from the same analysis implementation.
 
+### Shared Term Namespaces and Dependencies
+
+Shared terms and local definitions form a single namespace for each consuming FTL module and locale. The analyzer enforces uniqueness at compile time. Neither local definitions nor import order take precedence.
+
+Modules share the resource definitions for shared terms. Because a reference can resolve to different definitions depending on the consuming module and locale, the compiler resolves dependencies independently for each combination.
+
+Separating resource definitions from dependency resolution allows local and shared definitions to reference each other while preserving resource sharing, tree-shaking, and lazy registration.
+
 ### Type-Checking Integration (TypeScript 7.1 Content Mapper)
 
 The process boundary bridging the TypeScript compiler / editor and the WASM core.
