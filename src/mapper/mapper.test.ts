@@ -74,6 +74,53 @@ describe("mapper project resolution", () => {
 		]);
 	});
 
+	it("matches Windows paths and applies live edits across aliases without mutating the project", () => {
+		const registered = "C:\\app\\terms.ftl";
+		const alias = "C:\\app\\linked.ftl";
+		const files = [
+			{ path: registered, locale: "en", source: "-old = Old\n" },
+			{ path: alias, locale: "ja", source: "-old = Old\n" },
+		];
+		const canonicalize = vi.fn((file: string) => {
+			const normalized = path.win32.normalize(file);
+			return normalized === alias ? registered : normalized;
+		});
+		const session = createMapperSession(
+			() => ({
+				files,
+				response: { configIdentity: "test", watchedFiles: [registered, alias] },
+			}),
+			canonicalize,
+		);
+		expect(session.openProject(params).watchedFiles).toEqual([registered, alias]);
+		const current = session.transform({
+			projectHandle: params.projectHandle,
+			fileName: "C:/app/terms.ftl",
+			content: "-brand = Current\ntitle = { -brand }\n",
+		});
+		expect(current.diagnostics).toEqual([]);
+		expect(current.text).toContain("export declare const title:");
+		const consumer = session.transform({
+			projectHandle: params.projectHandle,
+			fileName: "C:/app/messages.ftl",
+			content: "title = { -old }\n",
+		});
+		expect(consumer.diagnostics).toEqual([]);
+		expect(canonicalize.mock.calls).toEqual([
+			[registered],
+			[alias],
+			["C:/app/terms.ftl"],
+			["C:/app/messages.ftl"],
+		]);
+		expect(
+			session.transform({
+				projectHandle: params.projectHandle,
+				fileName: "C:/app/other.ftl",
+				content: "-old = Local\n",
+			}).diagnostics,
+		).toMatchObject([{ code: 1002 }]);
+	});
+
 	it("isolates handles and replaces or releases their terms on reopen and close", () => {
 		const io = memoryProject();
 		const session = createMapperSession((input) => resolveProject(input, io));

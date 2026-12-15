@@ -23,6 +23,10 @@ const cases = [
 	{
 		name: "basic",
 		expected: {
+			first: "\u2068Alice\u2069 \u2068Bob\u2069",
+			last: "\u2068Bob\u2069 \u2068Alice\u2069",
+			only: "Alice",
+			mixed: "\u2068Alice\u2069 \u2068Bob\u2069",
 			appTitle: "\u2068Fluent Mapper\u2069 Portal",
 			welcome: "Welcome, \u2068Alice\u2069!",
 			language: "Lang: \u2068ja\u2069",
@@ -44,6 +48,7 @@ const cases = [
 			b: "A",
 			bLabel: "B",
 			termPair: "\u2068T1\u2069 / \u2068Self\u2069",
+			localPair: "Local",
 			sharedPair: "\u2068Shared A\u2069 / \u2068Shared B\u2069",
 		},
 	},
@@ -52,6 +57,10 @@ const cases = [
 	{
 		name: "locales",
 		expected: [
+			"One",
+			"One",
+			"Two",
+			"Two",
 			"Close",
 			"\u2068Example EN\u2069: Hello, \u2068Alice\u2069!",
 			"Close",

@@ -23,3 +23,6 @@ unused-a = { unused-b.label }
     .label = UNUSED_CYCLE_A_999
 unused-b = { unused-a.label }
     .label = UNUSED_CYCLE_B_999
+-local = { -local-back }
+back = { -bridge }
+    .label = Local

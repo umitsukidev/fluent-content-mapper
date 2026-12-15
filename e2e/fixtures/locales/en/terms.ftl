@@ -1,2 +1,5 @@
 -brand = Example EN
 -unused-term = UNUSED_SHARED_TERM_EN
+-consumer = { -english }
+-english = { local-label }
+-unused-local = { absent }

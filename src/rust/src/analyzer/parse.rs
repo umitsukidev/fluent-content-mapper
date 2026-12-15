@@ -1,5 +1,5 @@
 use super::{
-    AnalyzedAttribute, AnalyzedMessage, AnalyzedTerm, SharedTermDef,
+    AnalyzedAttribute, AnalyzedMessage, AnalyzedTerm,
     format::{
         create_synthetic_attr_id, format_comment, format_pattern_preview,
         serialize_message_snippet, serialize_term_snippet, utf16_id_span,
@@ -8,66 +8,16 @@ use super::{
 use crate::{
     identifier::{ExportKind, ExportNameError, to_camel_case, validate_export_name},
     pattern::analyze_pattern,
-    types::{FtlDiagnostic, SharedTermFile, diag_code},
+    types::{FtlDiagnostic, diag_code},
     utf16::Utf16Index,
 };
 use fluent_syntax::{ast, parser};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub(super) struct ParsedEntries {
     pub terms: BTreeMap<String, AnalyzedTerm>,
     pub messages: BTreeMap<String, AnalyzedMessage>,
     pub message_order: Vec<String>,
-}
-
-pub(super) fn collect_shared_terms(
-    shared_files: &[SharedTermFile],
-    diagnostics: &mut Vec<FtlDiagnostic>,
-) -> (BTreeMap<String, Vec<SharedTermDef>>, BTreeSet<String>) {
-    let mut defs: BTreeMap<String, Vec<SharedTermDef>> = BTreeMap::new();
-    let mut locales = BTreeSet::new();
-
-    for file in shared_files {
-        if let Some(loc) = &file.locale {
-            locales.insert(loc.clone());
-        }
-        let index = Utf16Index::new(&file.source);
-        let resource = match parser::parse(file.source.as_str()) {
-            Ok(res) => res,
-            Err((res, errors)) => {
-                for err in errors {
-                    diagnostics.push(FtlDiagnostic {
-                        message_text: format!("Shared term syntax error in {}: {err}", file.path),
-                        start: 0,
-                        length: 0,
-                        code: diag_code::SHARED_TERM_ERROR,
-                    });
-                }
-                res
-            }
-        };
-
-        for entry in resource.body {
-            if let ast::Entry::Term(term) = entry {
-                let mut attr_patterns = BTreeMap::new();
-                for attr in &term.attributes {
-                    attr_patterns.insert(
-                        attr.id.name.to_string(),
-                        analyze_pattern(&attr.value, &file.source, &index),
-                    );
-                }
-                let def = SharedTermDef {
-                    locale: file.locale.clone(),
-                    snippet: serialize_term_snippet(&term),
-                    value_pattern: analyze_pattern(&term.value, &file.source, &index),
-                    attribute_patterns: attr_patterns,
-                };
-                defs.entry(term.id.name.to_string()).or_default().push(def);
-            }
-        }
-    }
-
-    (defs, locales)
 }
 
 struct ResourceParser<'a> {
@@ -111,9 +61,6 @@ impl ResourceParser<'_> {
                 snippet: serialize_term_snippet(term),
                 value_pattern: analyze_pattern(&term.value, self.source, &self.index),
                 attribute_patterns,
-                term_deps: BTreeSet::new(),
-                message_deps: BTreeSet::new(),
-                shared_term_deps: BTreeSet::new(),
             },
         );
     }
@@ -225,9 +172,7 @@ impl ResourceParser<'_> {
                 standalone_snippet,
                 pattern: analyze_pattern(&attr.value, self.source, &self.index),
                 resolved_vars: BTreeMap::new(),
-                term_deps: BTreeSet::new(),
-                message_deps: BTreeSet::new(),
-                shared_term_deps: BTreeSet::new(),
+                dependencies: BTreeMap::new(),
             });
         }
 
@@ -264,9 +209,7 @@ impl ResourceParser<'_> {
                 full_snippet,
                 value_pattern,
                 resolved_value_vars: BTreeMap::new(),
-                value_term_deps: BTreeSet::new(),
-                value_message_deps: BTreeSet::new(),
-                value_shared_term_deps: BTreeSet::new(),
+                value_dependencies: BTreeMap::new(),
                 attributes,
                 referenced_by_others: false,
             },
@@ -276,6 +219,7 @@ impl ResourceParser<'_> {
 
 pub(super) fn parse_resource_entries(
     source: &str,
+    is_shared_file: bool,
     diagnostics: &mut Vec<FtlDiagnostic>,
 ) -> ParsedEntries {
     let index = Utf16Index::new(source);
@@ -318,7 +262,7 @@ pub(super) fn parse_resource_entries(
 
     for entry in resource.body {
         match entry {
-            ast::Entry::Term(term) => state.parse_term_entry(&term),
+            ast::Entry::Term(term) if !is_shared_file => state.parse_term_entry(&term),
             ast::Entry::Message(msg) => state.parse_message_entry(&msg),
             _ => {}
         }

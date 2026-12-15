@@ -1,2 +1,5 @@
 -brand = サンプル JA
 -unused-term = UNUSED_SHARED_TERM_JA
+-consumer = { -japanese }
+-japanese = { local-label.text }
+-unused-local = { absent }
