@@ -1,4 +1,4 @@
-use super::{AnalyzedMessage, AnalyzedTerm, SharedTermDef, cycle::NodeKey};
+use super::{AnalyzedMessage, AnalyzedTerm, SharedTermDef, graph::NodeKey};
 use crate::{
     pattern::{AnalyzedPattern, RefKind, merge_var_map},
     types::{FtlDiagnostic, VarType, diag_code},

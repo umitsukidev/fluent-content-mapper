@@ -1,5 +1,6 @@
 mod cycle;
 mod format;
+mod graph;
 mod parse;
 mod resolve;
 
@@ -81,7 +82,8 @@ pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
         parse::collect_shared_terms(&input.shared_terms, &mut diagnostics);
 
     let mut entries = parse::parse_resource_entries(&input.source, &mut diagnostics);
-    let cyclic_nodes = cycle::detect_cycles(&entries.terms, &entries.messages, &mut diagnostics);
+    let graph = graph::build_graph(&entries.terms, &entries.messages);
+    let cyclic_nodes = cycle::detect_cycles(&graph, &mut diagnostics);
 
     resolve::resolve_bundle_references(
         &mut entries.terms,
