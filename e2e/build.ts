@@ -68,6 +68,19 @@ const cases = [
 export function buildSuite(target: Target) {
 	const base = inject("consumerRoot");
 	describe(target, () => {
+		// These adapters expose the package root through absWorkingDir or compiler
+		// context, so a build launched from the workspace must exercise those hooks.
+		if (target === "esbuild" || target === "webpack" || target === "rspack") {
+			it.each([{ sharedTerms: undefined }, { sharedTerms: ["./terms.ftl"] }])(
+				"resolves package config with sharedTerms=$sharedTerms",
+				async ({ sharedTerms }) => {
+					await using tmp = await fixture(base, "shared");
+					await configure(tmp.path, { useIsolating: false });
+					await build(base, target, { projectRoot: tmp.path, sharedTerms });
+					expect((await execute(tmp.path, target)).result).toBe("FM Pro Docs");
+				},
+			);
+		}
 		it.each(cases)("runs $name", async ({ name, expected }) => {
 			await using tmp = await fixture(base, name);
 			if (target !== "node") await build(tmp.path, target);
@@ -101,7 +114,7 @@ export function buildSuite(target: Target) {
 			async ({ config, override, expected }) => {
 				await using tmp = await fixture(base, "isolation");
 				await configure(tmp.path, { useIsolating: config });
-				if (target !== "node") await build(tmp.path, target, override);
+				if (target !== "node") await build(tmp.path, target, { useIsolating: override });
 				expect((await execute(tmp.path, target, override)).result).toBe(expected);
 			},
 		);

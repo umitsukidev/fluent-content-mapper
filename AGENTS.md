@@ -53,5 +53,6 @@ pnpm verify
 ```
 
 - テストを追加・変更する場合はVitestを使用し、test系の実行スクリプトもVitestを利用してください。
+- When adding a bundler-specific E2E test, include a comment explaining why the test needs to be specific to that bundler.
 - 全体検証が失敗した場合は、原因の修正後に `pnpm verify` 全体を先頭から再実行し、終了コード 0 を確認してください。未実行の工程や終了コードが確認できない実行を成功扱いしてはいけません。異常に長時間終了しない場合は、サンドボックスの影響も確認してください。
 - サンドボックス内の `gh` が認証に失敗しても未認証と断定せず、必要な承認を得て同じコマンドをサンドボックス外で再実行してください。

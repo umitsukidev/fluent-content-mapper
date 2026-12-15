@@ -27,20 +27,30 @@ export async function configure(
 	await writeFile(file, JSON.stringify(config));
 }
 
+interface BuildOptions {
+	projectRoot?: string;
+	useIsolating?: boolean;
+	sharedTerms?: string[];
+}
+
 // Run from the consumer's package scope, including resolution of the public plugin.
-function command(target: Bundler, mode: "build" | "watch" | "dev", useIsolating?: boolean) {
+function command(
+	target: Bundler,
+	mode: "build" | "watch" | "dev",
+	{ projectRoot, ...options }: BuildOptions = {},
+) {
 	const adapter = new URL("./adapters/" + target + ".ts", import.meta.url);
 	const pluginTarget = target === "vite-environment-api" ? "vite" : target;
 	const source = `import fluent from "fluent-content-mapper/${pluginTarget}";
  import { run } from "${adapter.href}";
- await run(fluent(${JSON.stringify({ useIsolating })}),"${mode}")`;
+ await run(fluent(${JSON.stringify(options)}),"${mode}", ${JSON.stringify(projectRoot)})`;
 	return target === "bun"
 		? { bin: "bun", args: ["-e", source] }
 		: { bin: process.execPath, args: ["--input-type=module", "-e", source] };
 }
 
-export async function build(root: string, target: Bundler, useIsolating?: boolean) {
-	const { bin, args } = command(target, "build", useIsolating);
+export async function build(root: string, target: Bundler, options?: BuildOptions) {
+	const { bin, args } = command(target, "build", options);
 	try {
 		await promisify(execFile)(bin, args, { cwd: root });
 	} catch (error) {

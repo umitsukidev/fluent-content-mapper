@@ -1,9 +1,9 @@
 import { rspack, type RspackPluginInstance } from "@rspack/core";
 
 import { devOptions, listen, serverOptions, options, report } from "./webpack-options.ts";
-export async function run(plugin: RspackPluginInstance, mode: string) {
+export async function run(plugin: RspackPluginInstance, mode: string, projectRoot?: string) {
 	const compiler = rspack({
-		...(mode === "dev" ? devOptions : options),
+		...(mode === "dev" ? devOptions : options(projectRoot)),
 		module: {
 			rules: [
 				{

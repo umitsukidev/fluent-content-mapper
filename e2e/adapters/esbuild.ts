@@ -1,6 +1,7 @@
 import { build, context, type Plugin } from "esbuild";
-export async function run(plugin: Plugin, mode: string) {
+export async function run(plugin: Plugin, mode: string, projectRoot?: string) {
 	const config = {
+		absWorkingDir: projectRoot,
 		entryPoints: ["entry.ts"],
 		outdir: "out",
 		bundle: true,
