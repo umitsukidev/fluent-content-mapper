@@ -7,17 +7,17 @@ import {
 	type ReadSharedTermsResult,
 	type ResolvedSharedTermEntry,
 } from "./config.js";
-import { compileFtlToJs, type FtlDiagnostic, generateSharedTermsJs } from "./core/index.js";
+import { compileFtlToJs, generateSharedTermsJs } from "./core/index.js";
+import { formatDiagnosticsError } from "./diagnostics.js";
 import {
 	canonicalizePath,
 	matchWatchPaths,
 	loadFluentConfigFromTsconfig,
 	readSharedTermFiles,
 } from "./files.js";
+import { VIRTUAL_SHARED_TERMS_ID } from "./module-id.js";
 import { createSharedTermsCache } from "./shared-terms-cache.js";
 import { type FileChangeResult, watchTargets } from "./watch.js";
-
-export const VIRTUAL_SHARED_TERMS_ID = "fluent-content-mapper/shared-terms";
 
 export type { FluentPluginOptions } from "./config.js";
 
@@ -42,54 +42,6 @@ export interface FluentCompiler {
 	handleFileChange(changedPath: string): FileChangeResult;
 	loadSharedTermsModule(): string;
 	compileFtl(fileName: string, source: string): string;
-}
-
-/**
- * Convert a UTF-16 character offset into 1-based line and column numbers.
- */
-export function offsetToLineColumn(
-	source: string,
-	utf16Offset: number,
-): { line: number; column: number } {
-	const clamped = Math.max(0, Math.min(utf16Offset, source.length));
-	let line = 1;
-	let column = 1;
-	for (let i = 0; i < clamped; i += 1) {
-		if (source[i] === "\n") {
-			line += 1;
-			column = 1;
-		} else {
-			column += 1;
-		}
-	}
-	return { line, column };
-}
-
-/**
- * Format Fluent diagnostics with file name, line, and column.
- */
-export function formatDiagnosticsError(
-	fileName: string,
-	source: string,
-	diagnostics: readonly FtlDiagnostic[],
-): string {
-	return diagnostics
-		.map((diag) => {
-			const { line, column } = offsetToLineColumn(source, diag.start);
-			return `[fluent] ${fileName}:${line}:${column}: ${diag.messageText}`;
-		})
-		.join("\n");
-}
-
-/**
- * Return the clean file path if `id` targets a non-virtual `.ftl` module, or `null` otherwise.
- */
-export function isTargetFtlId(id: string): string | null {
-	const [cleanId] = id.split("?", 1);
-	if (!cleanId || cleanId.startsWith("\0") || !cleanId.endsWith(".ftl")) {
-		return null;
-	}
-	return cleanId;
 }
 
 /**

@@ -2,12 +2,8 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import {
-	createFluentCompiler,
-	type FluentPluginOptions,
-	isTargetFtlId,
-	VIRTUAL_SHARED_TERMS_ID,
-} from "#compiler/index.js";
+import { createFluentCompiler, type FluentPluginOptions } from "#compiler/index.js";
+import { isTargetFtlId, VIRTUAL_SHARED_TERMS_ID } from "#compiler/module-id.js";
 
 export type { FluentPluginOptions };
 

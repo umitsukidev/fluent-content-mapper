@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { VIRTUAL_SHARED_TERMS_ID } from "#compiler/index.js";
+import { VIRTUAL_SHARED_TERMS_ID } from "#compiler/module-id.js";
 
 import { createFluentHooks } from "./hooks.js";
 import unplugin from "./unplugin.js";

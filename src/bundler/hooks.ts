@@ -2,7 +2,8 @@ import path from "node:path";
 
 import { type UnpluginContextMeta, type UnpluginOptions } from "unplugin";
 
-import { type FluentCompiler, isTargetFtlId, VIRTUAL_SHARED_TERMS_ID } from "#compiler/index.js";
+import type { FluentCompiler } from "#compiler/index.js";
+import { isTargetFtlId, VIRTUAL_SHARED_TERMS_ID } from "#compiler/module-id.js";
 
 const PLUGIN_NAME = "fluent-content-mapper";
 const ROLLUP_VIRTUAL_SHARED_TERMS_ID = "\0fluent-content-mapper:shared-terms";

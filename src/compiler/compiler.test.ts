@@ -3,12 +3,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import type { LoadedFluentConfig, ResolvedSharedTermEntry } from "./config.js";
-import {
-	createFluentCompiler,
-	formatDiagnosticsError,
-	isTargetFtlId,
-	offsetToLineColumn,
-} from "./index.js";
+import { createFluentCompiler } from "./index.js";
 
 const root = path.resolve("/app");
 const termsPath = path.join(root, "src/terms.ftl");
@@ -42,27 +37,6 @@ function memoryProject() {
 }
 
 describe("shared Fluent compiler", () => {
-	it("identifies target .ftl IDs while excluding virtual and non-ftl modules", () => {
-		expect(isTargetFtlId("/app/src/messages.ftl")).toBe("/app/src/messages.ftl");
-		expect(isTargetFtlId("/app/src/messages.ftl?import")).toBe("/app/src/messages.ftl");
-		expect(isTargetFtlId("\0virtual.ftl")).toBeNull();
-		expect(isTargetFtlId("/app/src/main.ts")).toBeNull();
-	});
-
-	it("formats diagnostics with 1-based line and column positions", () => {
-		const source = "ok = OK\nbad = { -missing }\n";
-		expect(offsetToLineColumn(source, 8)).toEqual({ line: 2, column: 1 });
-		const message = formatDiagnosticsError("messages.ftl", source, [
-			{
-				start: 16,
-				length: 8,
-				messageText: "Unknown term: -missing",
-				code: 1004,
-			},
-		]);
-		expect(message).toBe("[fluent] messages.ftl:2:9: Unknown term: -missing");
-	});
-
 	it("merges tsconfig.json with explicit plugin options and compiles .ftl and shared terms", () => {
 		const { deps } = memoryProject();
 		const compiler = createFluentCompiler({ defaultLocale: "en" }, deps);
