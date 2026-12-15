@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
+import { appendFile, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -101,90 +101,23 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 	});
 
 	it("reports TypeScript errors on invalid argument types", async () => {
-		await using tmp = await mkdtempDisposable(
-			path.join(inject("consumerRoot"), "fluent-mapper-ts-err-"),
-		);
-		const root = tmp.path;
-
-		await mkdir(path.join(root, "src"), { recursive: true });
-
-		await writeFile(
-			path.join(root, "tsconfig.json"),
-			JSON.stringify({
-				compilerOptions: {
-					target: "ESNext",
-					module: "ESNext",
-					moduleResolution: "bundler",
-					strict: true,
-					skipLibCheck: true,
-				},
-				contentMappers: [
-					{
-						package: "fluent-content-mapper",
-						extensions: [".ftl"],
-					},
-				],
-				include: ["src"],
-			}),
+		await using tmp = await fixture(inject("consumerRoot"), "basic");
+		await appendFile(
+			path.join(tmp.path, "entry.ts"),
+			'\nitemCount({ count: "not-a-number" });\n',
 		);
 
-		await writeFile(
-			path.join(root, "src/messages.ftl"),
-			"item-count = { NUMBER($count) } items\n",
-		);
-		await writeFile(
-			path.join(root, "src/main.ts"),
-			[
-				'import { itemCount } from "./messages.ftl";',
-				'itemCount({ count: "not-a-number" });',
-				"",
-			].join("\n"),
-		);
-
-		const outcome = await runTsc(root);
+		const outcome = await runTsc(tmp.path);
 		expect(outcome.exitCode).not.toBe(0);
 		const combined = `${outcome.stdout}\n${outcome.stderr}`;
 		expect(combined).toContain("not assignable to type 'number'");
 	});
 
 	it("reports Fluent diagnostics on FTL syntax and reference errors", async () => {
-		await using tmp = await mkdtempDisposable(
-			path.join(inject("consumerRoot"), "fluent-mapper-ftl-err-"),
-		);
-		const root = tmp.path;
+		await using tmp = await fixture(inject("consumerRoot"), "isolation");
+		await appendFile(path.join(tmp.path, "messages.ftl"), "\nbad-ref = { -missing-term }\n");
 
-		await mkdir(path.join(root, "src"), { recursive: true });
-
-		await writeFile(
-			path.join(root, "tsconfig.json"),
-			JSON.stringify({
-				compilerOptions: {
-					target: "ESNext",
-					module: "ESNext",
-					moduleResolution: "bundler",
-					strict: true,
-					skipLibCheck: true,
-				},
-				contentMappers: [
-					{
-						package: "fluent-content-mapper",
-						extensions: [".ftl"],
-					},
-				],
-				include: ["src"],
-			}),
-		);
-
-		await writeFile(
-			path.join(root, "src/messages.ftl"),
-			"ok = OK\nbad-ref = { -missing-term }\n",
-		);
-		await writeFile(
-			path.join(root, "src/main.ts"),
-			['import { ok } from "./messages.ftl";', "void ok();", ""].join("\n"),
-		);
-
-		const outcome = await runTsc(root);
+		const outcome = await runTsc(tmp.path);
 		expect(outcome.exitCode).not.toBe(0);
 		const combined = `${outcome.stdout}\n${outcome.stderr}`;
 		expect(combined).toContain("fluent-content-mapper1004");
@@ -193,29 +126,10 @@ describe("TypeScript 7.1 Content Mapper E2E (tsc --noEmit --runExternalCode)", (
 
 	it("reports option diagnostic code 1008 via tsc when sharedTerms option is invalid", async () => {
 		await using tmp = await fixture(inject("consumerRoot"), "isolation");
-		await writeFile(
-			path.join(tmp.path, "tsconfig.json"),
-			JSON.stringify({
-				compilerOptions: {
-					target: "ESNext",
-					module: "ESNext",
-					moduleResolution: "bundler",
-					strict: true,
-					noEmit: true,
-					types: [],
-					skipLibCheck: true,
-				},
-				contentMappers: [
-					{
-						package: "fluent-content-mapper",
-						extensions: [".ftl"],
-						options: {
-							sharedTerms: 12345,
-						},
-					},
-				],
-			}),
-		);
+		const file = path.join(tmp.path, "tsconfig.json");
+		const config = JSON.parse(await readFile(file, "utf8"));
+		config.contentMappers[0].options.sharedTerms = 12345;
+		await writeFile(file, JSON.stringify(config));
 
 		const outcome = await runTsc(tmp.path);
 		expect(outcome.exitCode).not.toBe(0);
