@@ -14,6 +14,22 @@ pub(crate) fn collect_shared_terms(
     let mut defs: BTreeMap<String, Vec<SharedTermDef>> = BTreeMap::new();
     let mut locales = BTreeSet::new();
 
+    if let (Some(common), Some(localized)) = (
+        shared_files.iter().find(|file| file.locale.is_none()),
+        shared_files.iter().find(|file| file.locale.is_some()),
+    ) {
+        diagnostics.push(FtlDiagnostic {
+            message_text: format!(
+                "Cannot mix common and per-locale shared term files ({} and {}).",
+                common.path, localized.path
+            ),
+            start: 0,
+            length: 0,
+            code: diag_code::SHARED_TERM_ERROR,
+        });
+        return (defs, locales);
+    }
+
     let mut owners = HashMap::new();
     for file in shared_files {
         if let Some(loc) = &file.locale {

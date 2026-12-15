@@ -16,6 +16,17 @@ function sharedDiagnostics(sharedTerms: SharedTermFile[]) {
 }
 
 describe("shared term input validation", () => {
+	it("rejects mixed common and per-locale files in either order even with distinct IDs", () => {
+		const common = { path: "common.ftl", source: "-brand = Brand\n" };
+		const localized = { path: "en.ftl", source: "-product = Product\n", locale: "en" };
+		const diagnostics = sharedDiagnostics([common, localized]);
+		expect(sharedDiagnostics([localized, common])).toEqual(diagnostics);
+		expect(diagnostics).toMatchObject([{ code: 1007 }]);
+		for (const detail of ["common.ftl", "en.ftl", "Cannot mix"]) {
+			expect(diagnostics[0]?.messageText).toContain(detail);
+		}
+	});
+
 	it("diagnoses duplicate common terms within a single file", () => {
 		const diagnostics = sharedDiagnostics([
 			{ path: "terms.ftl", source: "-brand = First\n-brand = Second\n" },
