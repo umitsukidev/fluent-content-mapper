@@ -98,6 +98,16 @@ The lightweight, environment-agnostic runtime invoked by compiled ES modules.
 7. **Separation of I/O, State, and Pure Computation**
    Domain logic computes results from explicit inputs, independently of filesystem access and mutable application state. Integration boundaries isolate environment-specific operations. Stateful components manage the lifecycle of the state they own and coordinate these operations.
 
+    Each arrow points from a component to what it depends on. Pure domain logic has no dependency on state management or I/O.
+
+    ```mermaid
+    flowchart TD
+        Integration["Host Integration"] --> Coordination["State & Coordination"]
+        Coordination --> Domain["Pure Domain Logic"]
+        Coordination --> IO["Environment-Specific I/O"]
+        IO --> External["External Environment"]
+    ```
+
 ---
 
 ## 4. Module Map
