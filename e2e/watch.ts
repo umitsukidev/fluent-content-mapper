@@ -27,9 +27,24 @@ export function watchSuite(target: Bundler) {
 					.toBe(expected);
 			}
 			await check(scenario.initial);
-			for (const { edit, expected } of scenario.changes) {
+			for (const { edit, expected, error } of scenario.changes) {
+				const logStart = watcher.log.length;
 				await applyEdit(tmp.path, edit);
-				await check(expected);
+				if (error !== undefined) {
+					await expect
+						.poll(
+							() => {
+								watcher.check();
+								return watcher.log.slice(logStart);
+							},
+							{ timeout: 7000, interval: 100 },
+						)
+						.toMatch(error);
+				}
+				if (expected !== undefined) {
+					watcher.check();
+					await check(expected);
+				}
 			}
 		});
 	});

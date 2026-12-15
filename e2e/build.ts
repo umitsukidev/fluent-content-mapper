@@ -47,6 +47,7 @@ const cases = [
 		},
 	},
 	{ name: "shared", expected: "\u2068\u2068FM\u2069 Pro\u2069 Docs" },
+	{ name: "extends", expected: "Hello Extended Brand World" },
 	{
 		name: "locales",
 		expected: [

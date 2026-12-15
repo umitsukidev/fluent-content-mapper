@@ -14,7 +14,9 @@ export function devSuite(target: Bundler) {
 			it("dev: " + scenario.name, async () => {
 				expect(await commands.observe(target, index)).toEqual([
 					scenario.initial,
-					...scenario.changes.map((step) => step.expected),
+					...scenario.changes.flatMap((step) =>
+						step.expected !== undefined ? [step.expected] : [],
+					),
 				]);
 			});
 		}

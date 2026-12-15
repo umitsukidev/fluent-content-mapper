@@ -112,10 +112,45 @@ export const observe = defineBrowserCommand(
 				);
 			}
 		}
+		function matchesError(text: string, expectedError: string | RegExp) {
+			return typeof expectedError === "string"
+				? text.includes(expectedError)
+				: expectedError.test(text);
+		}
+		async function readError(
+			expectedError: string | RegExp,
+			logStart: number,
+			errorStart: number,
+		) {
+			const deadline = Date.now() + 6500;
+			while (true) {
+				watcher.check();
+				if (
+					matchesError(watcher.log.slice(logStart), expectedError) ||
+					errors.slice(errorStart).some((message) => matchesError(message, expectedError))
+				) {
+					return;
+				}
+				if (Date.now() > deadline) {
+					throw new Error(
+						`Expected error ${String(expectedError)}\n${errors.slice(errorStart).join("\n")}\n${watcher.log.slice(logStart)}`,
+					);
+				}
+				await delay(50);
+			}
+		}
 		const values = [await read(scenario.initial)];
-		for (const { edit, expected } of scenario.changes) {
+		for (const { edit, expected, error } of scenario.changes) {
+			const logStart = watcher.log.length;
+			const errorStart = errors.length;
 			await applyEdit(tmp.path, edit);
-			values.push(await read(expected));
+			if (error !== undefined) {
+				await readError(error, logStart, errorStart);
+			}
+			if (expected !== undefined) {
+				watcher.check();
+				values.push(await read(expected));
+			}
 		}
 		return values;
 	},

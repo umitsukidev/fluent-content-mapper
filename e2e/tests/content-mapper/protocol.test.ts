@@ -1,10 +1,11 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempDisposable, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { describe, expect, inject, it } from "vitest";
 import { StreamMessageReader, type Message } from "vscode-jsonrpc/node";
+
+import { fixture } from "../../consumer.ts";
 
 function frameBody(body: string): Buffer {
 	return Buffer.from(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
@@ -137,21 +138,20 @@ describe("mapper JSON-RPC transport", () => {
 	});
 
 	it("rejects invalid parameters before changing project state and ignores notifications", async () => {
-		await using tmp = await mkdtempDisposable(path.join(inject("consumerRoot"), "mapper-rpc-"));
-		const terms = path.join(tmp.path, "terms.ftl");
-		await writeFile(terms, "-brand = Brand\n");
+		await using tmp = await fixture(inject("consumerRoot"), "updates");
+		const tsconfig = path.join(tmp.path, "tsconfig.json");
 		const { child, receive } = startMapper();
 		try {
 			child.stdin.write(
 				Buffer.concat([
 					request(1, "openProject", {
-						configFileName: "",
+						configFileName: tsconfig,
 						projectHandle: "p",
 						compilerOptions: {},
-						options: { sharedTerms: [terms] },
+						options: { sharedTerms: ["./other.ftl"] },
 					}),
 					request(2, "openProject", {
-						configFileName: "",
+						configFileName: tsconfig,
 						projectHandle: "p",
 						compilerOptions: null,
 					}),
@@ -160,6 +160,11 @@ describe("mapper JSON-RPC transport", () => {
 						fileName: "app.ftl",
 						content: 1,
 						projectHandle: "p",
+					}),
+					request(8, "openProject", {
+						configFileName: "",
+						projectHandle: "p",
+						compilerOptions: {},
 					}),
 					frame({
 						jsonrpc: "2.0",
@@ -179,8 +184,8 @@ describe("mapper JSON-RPC transport", () => {
 					}),
 				]),
 			);
-			const messages = await receive(7);
-			for (const id of [2, 3, 4]) {
+			const messages = await receive(8);
+			for (const id of [2, 3, 4, 8]) {
 				expect(messages).toContainEqual(
 					expect.objectContaining({
 						id,
@@ -205,6 +210,41 @@ describe("mapper JSON-RPC transport", () => {
 					}),
 				}),
 			);
+		} finally {
+			child.kill();
+		}
+	});
+
+	it("reports optionDiagnostics with code 1008 for invalid options over JSON-RPC", async () => {
+		await using tmp = await fixture(inject("consumerRoot"), "updates");
+		const tsconfig = path.join(tmp.path, "tsconfig.json");
+		const { child, receive } = startMapper();
+		try {
+			child.stdin.write(
+				request(1, "openProject", {
+					configFileName: tsconfig,
+					projectHandle: "p",
+					compilerOptions: {},
+					options: {
+						sharedTerms: 12345,
+						defaultLocale: "",
+						useIsolating: "no",
+					},
+				}),
+			);
+			const messages = await receive(1);
+			expect(messages).toEqual([
+				expect.objectContaining({
+					id: 1,
+					result: expect.objectContaining({
+						optionDiagnostics: [
+							expect.objectContaining({ path: ["sharedTerms"], code: 1008 }),
+							expect.objectContaining({ path: ["defaultLocale"], code: 1008 }),
+							expect.objectContaining({ path: ["useIsolating"], code: 1008 }),
+						],
+					}),
+				}),
+			]);
 		} finally {
 			child.kill();
 		}

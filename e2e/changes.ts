@@ -6,7 +6,7 @@ interface Scenario {
 	name: string;
 	fixture: string;
 	initial: string;
-	changes: { edit: Edit; expected: string }[];
+	changes: { edit: Edit; expected?: string; error?: string | RegExp }[];
 }
 
 export const scenarios: Scenario[] = [
@@ -44,6 +44,85 @@ export const scenarios: Scenario[] = [
 		changes: [
 			{ edit: { options: { sharedTerms: ["./other.ftl"] } }, expected: "Hello Gamma" },
 			{ edit: { file: "other.ftl", source: "-brand = Delta" }, expected: "Hello Delta" },
+		],
+	},
+	{
+		name: "broken tsconfig recovery",
+		fixture: "updates",
+		initial: "Hello Alpha",
+		changes: [
+			{
+				edit: { file: "tsconfig.json", source: "{ invalid json" },
+				error: /Invalid JSONC|Failed to load tsconfig/,
+			},
+			{
+				edit: {
+					file: "tsconfig.json",
+					source: `{
+	"compilerOptions": {
+		"target": "ESNext",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"strict": true,
+		"noEmit": true,
+		"types": [],
+		"skipLibCheck": true,
+	},
+	"contentMappers": [
+		{
+			"package": "fluent-content-mapper",
+			"extensions": [".ftl"],
+			"options": {
+				"defaultLocale": "en",
+				"sharedTerms": ["./other.ftl"],
+				"useIsolating": false,
+			},
+		},
+	], // trailing comma followed by comment
+}`,
+				},
+				expected: "Hello Gamma",
+			},
+		],
+	},
+	{
+		name: "inherited tsconfig updates and recreation",
+		fixture: "extends",
+		initial: "Hello Extended Brand World",
+		changes: [
+			{
+				edit: { file: "base/terms.ftl", source: "-brand = Updated Brand" },
+				expected: "Hello Updated Brand World",
+			},
+			{
+				edit: {
+					file: "base/tsconfig.base.json",
+					source: `{
+	"compilerOptions": {
+		"target": "ESNext",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"strict": true,
+		"noEmit": true,
+		"types": [],
+		"skipLibCheck": true,
+	},
+	"contentMappers": [
+		{
+			"package": "fluent-content-mapper",
+			"extensions": [".ftl"],
+			"options": {
+				"defaultLocale": "en",
+				"sharedTerms": ["./terms.ftl"],
+				"useIsolating": true,
+			},
+		},
+	], // trailing comma followed by comment
+}`,
+					recreate: true,
+				},
+				expected: "Hello \u2068Updated Brand\u2069 \u2068World\u2069",
+			},
 		],
 	},
 	{
