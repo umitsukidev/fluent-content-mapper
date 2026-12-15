@@ -126,10 +126,11 @@ function wrapEntry(
 ): unknown {
 	const sample = samples.find((entry) => entry !== undefined);
 	if (typeof sample === "function") {
-		function invoke(
+		// Arrow functions leave the prototype property available for Fluent attributes.
+		const invoke = (
 			args: Record<string, FluentVariable> | undefined,
 			options?: FormatOptions,
-		): string | undefined {
+		): string | undefined => {
 			const locale = resolveLocaleOrThrow(options, fallbackLocale);
 			const target = resolveTarget(locale);
 			if (target === undefined && optional) return undefined;
@@ -137,7 +138,7 @@ function wrapEntry(
 				throw new Error(`Expected callable Fluent message for locale "${locale}".`);
 			}
 			return target(args, { locale }) as string;
-		}
+		};
 		const attrs = wrapAttributes(samples, resolveTarget, fallbackLocale);
 		return defineMessageWithAttributes(invoke, attrs);
 	}
