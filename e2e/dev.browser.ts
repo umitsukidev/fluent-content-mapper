@@ -1,7 +1,7 @@
 import { it, describe, expect } from "vitest";
 import { commands } from "vitest/browser";
 
-import { scenarios } from "./changes.ts";
+import { devScenarios } from "./changes.ts";
 import type { Bundler } from "./targets.ts";
 declare module "vitest/browser" {
 	interface BrowserCommands {
@@ -10,7 +10,7 @@ declare module "vitest/browser" {
 }
 export function devSuite(target: Bundler) {
 	describe(target, () => {
-		for (const [index, scenario] of scenarios.entries()) {
+		for (const [index, scenario] of devScenarios(target).entries()) {
 			it("dev: " + scenario.name, async () => {
 				expect(await commands.observe(target, index)).toEqual([
 					scenario.initial,

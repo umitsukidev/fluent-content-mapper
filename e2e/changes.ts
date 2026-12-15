@@ -1,3 +1,5 @@
+import type { Bundler } from "./targets.ts";
+
 export type Edit =
 	| { file: string; source: string; recreate?: boolean }
 	| { options: { useIsolating?: boolean; sharedTerms?: string[] } };
@@ -132,3 +134,21 @@ export const scenarios: Scenario[] = [
 		changes: [{ edit: { options: { useIsolating: false } }, expected: "Hello, Alice!" }],
 	},
 ];
+
+// Vite owns ?raw and ?url. Its dev server serves an asset URL while its library
+// build inlines the asset, so both paths must return the original Fluent source.
+export const viteQueries: Scenario = {
+	name: "Vite asset queries",
+	fixture: "vite-queries",
+	initial: "Hello | title = Hello | title = Hello",
+	changes: [
+		{
+			edit: { file: "messages.ftl", source: "title = Updated" },
+			expected: "Updated | title = Updated | title = Updated",
+		},
+	],
+};
+
+export function devScenarios(target: Bundler) {
+	return target === "vite" ? [...scenarios, viteQueries] : scenarios;
+}

@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { defineBrowserCommand } from "@vitest/browser-playwright";
 import { createServer } from "vite";
 
-import { scenarios } from "./changes.ts";
+import { devScenarios } from "./changes.ts";
 import { fixture, watch } from "./consumer.ts";
 import type { Bundler } from "./targets.ts";
 import { applyEdit } from "./updates.ts";
@@ -80,7 +80,7 @@ async function writePage(root: string, target: Bundler) {
 }
 export const observe = defineBrowserCommand(
 	async ({ context, project }, target: Bundler, index: number) => {
-		const scenario = scenarios[index];
+		const scenario = devScenarios(target)[index];
 		const browser = context.browser();
 		if (!browser || !scenario) throw new Error("Missing Chromium or unknown scenario");
 		await using tmp = await fixture(
