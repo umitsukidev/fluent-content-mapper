@@ -2,6 +2,9 @@ mod cycle;
 mod format;
 mod parse;
 mod resolve;
+mod shared_terms;
+
+pub(crate) use shared_terms::collect_shared_terms;
 
 use crate::{
     pattern::AnalyzedPattern,
@@ -78,7 +81,7 @@ pub struct AnalyzedBundle {
 pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
     let mut diagnostics = Vec::new();
     let (shared_term_defs, configured_locales) =
-        parse::collect_shared_terms(&input.shared_terms, &mut diagnostics);
+        collect_shared_terms(&input.shared_terms, &mut diagnostics);
 
     let mut entries = parse::parse_resource_entries(&input.source, &mut diagnostics);
     let cyclic_nodes = cycle::detect_cycles(&entries.terms, &entries.messages, &mut diagnostics);

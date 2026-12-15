@@ -1,11 +1,10 @@
 use super::graph::strongly_connected_components;
 use crate::{
+    analyzer::{SharedTermDef, collect_shared_terms},
     identifier::{shared_term_export_name, to_internal_const_name},
-    pattern::{RefKind, analyze_pattern},
-    types::{FtlDiagnostic, SharedTermFile, SharedTermsJsInput, SharedTermsJsOutput, diag_code},
-    utf16::Utf16Index,
+    pattern::RefKind,
+    types::{SharedTermsJsInput, SharedTermsJsOutput},
 };
-use fluent_syntax::{ast, parser, serializer};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 struct ParsedTermEntry {
@@ -13,67 +12,19 @@ struct ParsedTermEntry {
     term_deps: BTreeSet<String>,
 }
 
-fn parse_locale_terms(
-    files: &[(&str, &str)],
-    diagnostics: &mut Vec<FtlDiagnostic>,
-) -> BTreeMap<String, ParsedTermEntry> {
-    let mut map = BTreeMap::new();
-    for (path, source) in files {
-        let index = Utf16Index::new(source);
-        let resource = match parser::parse(*source) {
-            Ok(res) => res,
-            Err((res, errors)) => {
-                for err in errors {
-                    diagnostics.push(FtlDiagnostic {
-                        message_text: format!("Shared term syntax error in {path}: {err}"),
-                        start: 0,
-                        length: 0,
-                        code: diag_code::SHARED_TERM_ERROR,
-                    });
-                }
-                res
-            }
-        };
-        for entry in resource.body {
-            if let ast::Entry::Term(term) = entry {
-                let id = term.id.name.to_string();
-                let mut deps = BTreeSet::new();
-                let val_pat = analyze_pattern(&term.value, source, &index);
-                for r in &val_pat.references {
-                    if let RefKind::Term = r.kind {
-                        deps.insert(r.id.clone());
-                    }
-                }
-                for attr in &term.attributes {
-                    let attr_pat = analyze_pattern(&attr.value, source, &index);
-                    for r in &attr_pat.references {
-                        if let RefKind::Term = r.kind {
-                            deps.insert(r.id.clone());
-                        }
-                    }
-                }
-                let clean = ast::Term {
-                    id: term.id.clone(),
-                    value: term.value.clone(),
-                    attributes: term.attributes.clone(),
-                    comment: None,
-                };
-                let snippet = serializer::serialize(&ast::Resource {
-                    body: vec![ast::Entry::Term(clean)],
-                })
-                .trim_end()
-                .to_string();
-                map.insert(
-                    id,
-                    ParsedTermEntry {
-                        snippet,
-                        term_deps: deps,
-                    },
-                );
-            }
+impl From<SharedTermDef> for ParsedTermEntry {
+    fn from(def: SharedTermDef) -> Self {
+        let term_deps = std::iter::once(def.value_pattern)
+            .chain(def.attribute_patterns.into_values())
+            .flat_map(|pattern| pattern.references)
+            .filter(|reference| matches!(reference.kind, RefKind::Term))
+            .map(|reference| reference.id)
+            .collect();
+        Self {
+            snippet: def.snippet,
+            term_deps,
         }
     }
-    map
 }
 
 fn build_shared_term_adjacency(
@@ -123,15 +74,9 @@ fn format_shared_term_deps_suffix(
 }
 
 fn emit_common_shared_terms(
-    shared_terms: &[SharedTermFile],
+    terms: BTreeMap<String, ParsedTermEntry>,
     runtime_import: &str,
-    diagnostics: &mut Vec<FtlDiagnostic>,
 ) -> String {
-    let files: Vec<(&str, &str)> = shared_terms
-        .iter()
-        .map(|f| (f.path.as_str(), f.source.as_str()))
-        .collect();
-    let terms = parse_locale_terms(&files, diagnostics);
     if terms.is_empty() {
         return String::from("export {};\n");
     }
@@ -191,30 +136,13 @@ fn emit_common_shared_terms(
 }
 
 fn emit_per_locale_shared_terms(
-    shared_terms: &[SharedTermFile],
+    parsed_by_locale: BTreeMap<String, BTreeMap<String, ParsedTermEntry>>,
     runtime_import: &str,
-    diagnostics: &mut Vec<FtlDiagnostic>,
 ) -> String {
-    let mut by_locale: BTreeMap<String, Vec<(&str, &str)>> = BTreeMap::new();
-    for file in shared_terms {
-        if let Some(loc) = &file.locale {
-            by_locale
-                .entry(loc.clone())
-                .or_default()
-                .push((file.path.as_str(), file.source.as_str()));
-        }
-    }
-
-    let mut parsed_by_locale = BTreeMap::new();
-    let mut all_term_ids = BTreeSet::new();
-    for (loc, files) in &by_locale {
-        let parsed = parse_locale_terms(files, diagnostics);
-        for id in parsed.keys() {
-            all_term_ids.insert(id.clone());
-        }
-        parsed_by_locale.insert(loc.clone(), parsed);
-    }
-
+    let all_term_ids: BTreeSet<_> = parsed_by_locale
+        .values()
+        .flat_map(|terms| terms.keys().cloned())
+        .collect();
     if all_term_ids.is_empty() {
         return String::from("export {};\n");
     }
@@ -289,11 +217,22 @@ pub fn emit_shared_terms_js(input: &SharedTermsJsInput) -> SharedTermsJsOutput {
         .unwrap_or("fluent-content-mapper/runtime");
     let mut diagnostics = Vec::new();
 
-    let has_per_locale = input.shared_terms.iter().any(|f| f.locale.is_some());
-    let js_code = if has_per_locale {
-        emit_per_locale_shared_terms(&input.shared_terms, runtime_import, &mut diagnostics)
+    let (defs, locales) = collect_shared_terms(&input.shared_terms, &mut diagnostics);
+    let mut common = BTreeMap::new();
+    let mut localized = BTreeMap::<String, BTreeMap<String, ParsedTermEntry>>::new();
+    for (id, variants) in defs {
+        for def in variants {
+            let terms = match &def.locale {
+                Some(locale) => localized.entry(locale.clone()).or_default(),
+                None => &mut common,
+            };
+            terms.entry(id.clone()).or_insert_with(|| def.into());
+        }
+    }
+    let js_code = if locales.is_empty() {
+        emit_common_shared_terms(common, runtime_import)
     } else {
-        emit_common_shared_terms(&input.shared_terms, runtime_import, &mut diagnostics)
+        emit_per_locale_shared_terms(localized, runtime_import)
     };
 
     SharedTermsJsOutput {
