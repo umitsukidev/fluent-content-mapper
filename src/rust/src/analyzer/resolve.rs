@@ -1,7 +1,7 @@
 use super::{AnalyzedMessage, AnalyzedTerm, SharedTermDef, graph::NodeKey};
 use crate::{
-    pattern::{AnalyzedPattern, RefKind, merge_var_map},
-    types::{FtlDiagnostic, VarType, diag_code},
+    pattern::{AnalyzedPattern, RefKind},
+    types::{FtlDiagnostic, diag_code},
 };
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -15,7 +15,6 @@ struct ResolveContext<'a> {
 
 struct PatternResolver<'a> {
     ctx: &'a ResolveContext<'a>,
-    out_vars: &'a mut BTreeMap<String, VarType>,
     out_term_deps: &'a mut BTreeSet<String>,
     out_message_deps: &'a mut BTreeSet<String>,
     out_shared_term_deps: &'a mut BTreeSet<String>,
@@ -105,11 +104,7 @@ impl PatternResolver<'_> {
         true
     }
 
-    fn resolve_pattern(&mut self, pattern: &AnalyzedPattern, in_term: bool) {
-        if !in_term {
-            merge_var_map(self.out_vars, &pattern.direct_vars);
-        }
-
+    fn resolve_pattern(&mut self, pattern: &AnalyzedPattern) {
         for r in &pattern.references {
             match r.kind {
                 RefKind::Term => {
@@ -137,7 +132,7 @@ impl PatternResolver<'_> {
                         if self.ctx.cyclic_nodes.contains(&key) || !self.visited_local.insert(key) {
                             continue;
                         }
-                        self.resolve_pattern(target_pattern, true);
+                        self.resolve_pattern(target_pattern);
                     } else if !self.resolve_shared_term(
                         &r.id,
                         r.attribute.as_deref(),
@@ -204,7 +199,7 @@ impl PatternResolver<'_> {
                     if self.ctx.cyclic_nodes.contains(&key) || !self.visited_local.insert(key) {
                         continue;
                     }
-                    self.resolve_pattern(target_pattern, in_term);
+                    self.resolve_pattern(target_pattern);
                 }
             }
         }
@@ -225,7 +220,6 @@ pub(super) fn resolve_bundle_references(
     let term_ids: Vec<String> = terms.keys().cloned().collect();
     for term_id in term_ids {
         let term = terms.get(&term_id).cloned().expect("term exists");
-        let mut dummy_vars = BTreeMap::new();
         let mut t_deps = BTreeSet::new();
         let mut m_deps = BTreeSet::new();
         let mut st_deps = BTreeSet::new();
@@ -239,7 +233,6 @@ pub(super) fn resolve_bundle_references(
             };
             let mut resolver = PatternResolver {
                 ctx: &ctx,
-                out_vars: &mut dummy_vars,
                 out_term_deps: &mut t_deps,
                 out_message_deps: &mut m_deps,
                 out_shared_term_deps: &mut st_deps,
@@ -248,11 +241,10 @@ pub(super) fn resolve_bundle_references(
                 visited_shared: HashSet::new(),
                 diagnostics,
             };
-            resolver.resolve_pattern(&term.value_pattern, true);
+            resolver.resolve_pattern(&term.value_pattern);
             for (attr_name, pat) in &term.attribute_patterns {
                 let mut attr_resolver = PatternResolver {
                     ctx: &ctx,
-                    out_vars: &mut dummy_vars,
                     out_term_deps: &mut t_deps,
                     out_message_deps: &mut m_deps,
                     out_shared_term_deps: &mut st_deps,
@@ -264,7 +256,7 @@ pub(super) fn resolve_bundle_references(
                     visited_shared: HashSet::new(),
                     diagnostics,
                 };
-                attr_resolver.resolve_pattern(pat, true);
+                attr_resolver.resolve_pattern(pat);
             }
         }
         if let Some(target) = terms.get_mut(&term_id) {
@@ -276,7 +268,6 @@ pub(super) fn resolve_bundle_references(
 
     for msg_id in message_order {
         let msg = messages.get(msg_id).cloned().expect("message exists");
-        let mut val_vars = BTreeMap::new();
         let mut val_t_deps = BTreeSet::new();
         let mut val_m_deps = BTreeSet::new();
         let mut val_st_deps = BTreeSet::new();
@@ -293,7 +284,6 @@ pub(super) fn resolve_bundle_references(
             if let Some(val_pat) = &msg.value_pattern {
                 let mut resolver = PatternResolver {
                     ctx: &ctx,
-                    out_vars: &mut val_vars,
                     out_term_deps: &mut val_t_deps,
                     out_message_deps: &mut val_m_deps,
                     out_shared_term_deps: &mut val_st_deps,
@@ -302,12 +292,11 @@ pub(super) fn resolve_bundle_references(
                     visited_shared: HashSet::new(),
                     diagnostics,
                 };
-                resolver.resolve_pattern(val_pat, false);
+                resolver.resolve_pattern(val_pat);
             }
             for attr in &mut resolved_attrs {
                 let mut resolver = PatternResolver {
                     ctx: &ctx,
-                    out_vars: &mut attr.resolved_vars,
                     out_term_deps: &mut attr.term_deps,
                     out_message_deps: &mut attr.message_deps,
                     out_shared_term_deps: &mut attr.shared_term_deps,
@@ -319,12 +308,11 @@ pub(super) fn resolve_bundle_references(
                     visited_shared: HashSet::new(),
                     diagnostics,
                 };
-                resolver.resolve_pattern(&attr.pattern, false);
+                resolver.resolve_pattern(&attr.pattern);
             }
         }
 
         if let Some(target) = messages.get_mut(msg_id) {
-            target.resolved_value_vars = val_vars;
             target.value_term_deps = val_t_deps;
             target.value_message_deps = val_m_deps;
             target.value_shared_term_deps = val_st_deps;
