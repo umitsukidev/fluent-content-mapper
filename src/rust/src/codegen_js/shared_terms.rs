@@ -43,36 +43,6 @@ fn build_shared_term_adjacency(
     adjacency
 }
 
-fn format_shared_term_deps_suffix(
-    scc: &[String],
-    terms: &BTreeMap<String, ParsedTermEntry>,
-    const_names: &BTreeMap<String, String>,
-) -> String {
-    let scc_set: HashSet<&str> = scc.iter().map(String::as_str).collect();
-    let mut external_deps = BTreeSet::new();
-    for id in scc {
-        for dep in &terms[id].term_deps {
-            if !scc_set.contains(dep.as_str()) {
-                external_deps.insert(dep.as_str());
-            }
-        }
-    }
-    let mut refs = Vec::new();
-    let mut seen = HashSet::new();
-    for dep in external_deps {
-        if let Some(name) = const_names.get(dep)
-            && seen.insert(name.clone())
-        {
-            refs.push(name.clone());
-        }
-    }
-    if refs.is_empty() {
-        String::new()
-    } else {
-        format!(", [{}]", refs.join(", "))
-    }
-}
-
 fn emit_common_shared_terms(
     terms: BTreeMap<String, ParsedTermEntry>,
     runtime_import: &str,
@@ -88,7 +58,6 @@ fn emit_common_shared_terms(
         used_consts.insert(shared_term_export_name(id));
     }
 
-    let mut term_consts = BTreeMap::new();
     let mut scc_consts = Vec::with_capacity(sccs.len());
     for scc in &sccs {
         let const_name = if scc.len() == 1 {
@@ -96,9 +65,6 @@ fn emit_common_shared_terms(
         } else {
             to_internal_const_name("scc", &scc[0], &mut used_consts)
         };
-        for id in scc {
-            term_consts.insert(id.clone(), const_name.clone());
-        }
         scc_consts.push(const_name);
     }
 
@@ -108,11 +74,10 @@ fn emit_common_shared_terms(
     )];
     lines.push(String::new());
     for (scc, const_name) in sccs.iter().zip(scc_consts.iter()) {
-        let deps_suffix = format_shared_term_deps_suffix(scc, &terms, &term_consts);
         if scc.len() == 1 {
             let entry = &terms[&scc[0]];
             lines.push(format!(
-                "export const {const_name} = /* @__PURE__ */ defineTerm({}{deps_suffix});",
+                "export const {const_name} = /* @__PURE__ */ defineTerm({});",
                 serde_json::to_string(&entry.snippet).expect("string serializes")
             ));
         } else {
@@ -122,7 +87,7 @@ fn emit_common_shared_terms(
                 .collect::<Vec<_>>()
                 .join("\n\n");
             lines.push(format!(
-                "const {const_name} = /* @__PURE__ */ defineTerm({}{deps_suffix});",
+                "const {const_name} = /* @__PURE__ */ defineTerm({});",
                 serde_json::to_string(&combined_snippet).expect("string serializes")
             ));
             for id in scc {
@@ -162,25 +127,20 @@ fn emit_per_locale_shared_terms(
     for (loc, terms) in &parsed_by_locale {
         let adjacency = build_shared_term_adjacency(terms);
         let sccs = strongly_connected_components(&adjacency);
-        let mut const_names_for_loc = BTreeMap::new();
         let mut scc_consts = Vec::with_capacity(sccs.len());
         for scc in &sccs {
             let const_name =
                 to_internal_const_name(&format!("loc_{loc}"), &scc[0], &mut used_consts);
-            for id in scc {
-                const_names_for_loc.insert(id.clone(), const_name.clone());
-            }
             scc_consts.push(const_name);
         }
         for (scc, const_name) in sccs.iter().zip(scc_consts.iter()) {
-            let deps_suffix = format_shared_term_deps_suffix(scc, terms, &const_names_for_loc);
             let combined_snippet = scc
                 .iter()
                 .map(|id| terms[id].snippet.as_str())
                 .collect::<Vec<_>>()
                 .join("\n\n");
             lines.push(format!(
-                "const {const_name} = /* @__PURE__ */ defineTerm({}{deps_suffix});",
+                "const {const_name} = /* @__PURE__ */ defineTerm({});",
                 serde_json::to_string(&combined_snippet).expect("string serializes")
             ));
             for id in scc {

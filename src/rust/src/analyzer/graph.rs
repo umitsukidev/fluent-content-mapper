@@ -21,7 +21,7 @@ impl NodeKey {
     }
 }
 
-fn ref_to_node_key(r: &ReferenceTarget) -> NodeKey {
+pub(super) fn ref_to_node_key(r: &ReferenceTarget) -> NodeKey {
     match (&r.kind, &r.attribute) {
         (RefKind::Term, None) => NodeKey::TermValue(r.id.clone()),
         (RefKind::Term, Some(attr)) => NodeKey::TermAttr(r.id.clone(), attr.clone()),

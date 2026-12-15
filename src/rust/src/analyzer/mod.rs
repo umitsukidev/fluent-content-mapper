@@ -6,6 +6,7 @@ mod resolve;
 mod shared_terms;
 mod variables;
 
+pub use resolve::PatternDependencies;
 pub(crate) use shared_terms::collect_shared_terms;
 
 use crate::{
@@ -24,10 +25,8 @@ pub struct AnalyzedAttribute {
     pub preview: String,
     pub standalone_snippet: String,
     pub pattern: AnalyzedPattern,
+    pub dependencies: PatternDependencies,
     pub resolved_vars: BTreeMap<String, VarType>,
-    pub term_deps: BTreeSet<String>,
-    pub message_deps: BTreeSet<String>,
-    pub shared_term_deps: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -41,10 +40,8 @@ pub struct AnalyzedMessage {
     pub value_snippet: Option<String>,
     pub full_snippet: String,
     pub value_pattern: Option<AnalyzedPattern>,
+    pub value_dependencies: PatternDependencies,
     pub resolved_value_vars: BTreeMap<String, VarType>,
-    pub value_term_deps: BTreeSet<String>,
-    pub value_message_deps: BTreeSet<String>,
-    pub value_shared_term_deps: BTreeSet<String>,
     pub attributes: Vec<AnalyzedAttribute>,
     pub referenced_by_others: bool,
 }
@@ -57,9 +54,6 @@ pub struct AnalyzedTerm {
     pub snippet: String,
     pub value_pattern: AnalyzedPattern,
     pub attribute_patterns: BTreeMap<String, AnalyzedPattern>,
-    pub term_deps: BTreeSet<String>,
-    pub message_deps: BTreeSet<String>,
-    pub shared_term_deps: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -118,36 +112,43 @@ pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
     }
     let graph = graph::build_graph(&entries.terms, &entries.messages);
     let mut cyclic_nodes = std::collections::HashSet::new();
+    let mut resolution = resolve::Resolution::default();
     graph::for_each_locale(
         &graph,
         &shared_term_defs,
         &configured_locales,
-        |_, graph| {
+        |locale, graph| {
+            resolution.resolve_locale(
+                graph,
+                &entries.messages,
+                &shared_term_defs,
+                locale,
+                &mut diagnostics,
+            );
             cyclic_nodes.extend(cycle::detect_cycles(graph, &mut diagnostics));
         },
     );
 
     let mut variables = variables::infer_external_variables(&graph, &cyclic_nodes);
     for (id, message) in &mut entries.messages {
+        message.referenced_by_others = resolution.referenced_messages.contains(id);
+        message.value_dependencies = resolution
+            .patterns
+            .remove(&graph::NodeKey::MessageValue(id.clone()))
+            .unwrap_or_default();
         message.resolved_value_vars = variables
             .remove(&graph::NodeKey::MessageValue(id.clone()))
             .unwrap_or_default();
         for attr in &mut message.attributes {
+            attr.dependencies = resolution
+                .patterns
+                .remove(&graph::NodeKey::MessageAttr(id.clone(), attr.name.clone()))
+                .expect("attribute has dependencies");
             attr.resolved_vars = variables
                 .remove(&graph::NodeKey::MessageAttr(id.clone(), attr.name.clone()))
                 .expect("attribute has a graph node");
         }
     }
-
-    resolve::resolve_bundle_references(
-        &mut entries.terms,
-        &mut entries.messages,
-        &entries.message_order,
-        &shared_term_defs,
-        &configured_locales,
-        &cyclic_nodes,
-        &mut diagnostics,
-    );
 
     AnalyzedBundle {
         terms: entries.terms,

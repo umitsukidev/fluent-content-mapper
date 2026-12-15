@@ -12,7 +12,7 @@ use crate::{
     utf16::Utf16Index,
 };
 use fluent_syntax::{ast, parser};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub(super) struct ParsedEntries {
     pub terms: BTreeMap<String, AnalyzedTerm>,
@@ -61,9 +61,6 @@ impl ResourceParser<'_> {
                 snippet: serialize_term_snippet(term),
                 value_pattern: analyze_pattern(&term.value, self.source, &self.index),
                 attribute_patterns,
-                term_deps: BTreeSet::new(),
-                message_deps: BTreeSet::new(),
-                shared_term_deps: BTreeSet::new(),
             },
         );
     }
@@ -175,9 +172,7 @@ impl ResourceParser<'_> {
                 standalone_snippet,
                 pattern: analyze_pattern(&attr.value, self.source, &self.index),
                 resolved_vars: BTreeMap::new(),
-                term_deps: BTreeSet::new(),
-                message_deps: BTreeSet::new(),
-                shared_term_deps: BTreeSet::new(),
+                dependencies: BTreeMap::new(),
             });
         }
 
@@ -214,9 +209,7 @@ impl ResourceParser<'_> {
                 full_snippet,
                 value_pattern,
                 resolved_value_vars: BTreeMap::new(),
-                value_term_deps: BTreeSet::new(),
-                value_message_deps: BTreeSet::new(),
-                value_shared_term_deps: BTreeSet::new(),
+                value_dependencies: BTreeMap::new(),
                 attributes,
                 referenced_by_others: false,
             },

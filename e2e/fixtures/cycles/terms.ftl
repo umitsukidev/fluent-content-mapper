@@ -18,3 +18,5 @@
    *[other] UNUSED_SHARED_CYCLE_B_OTHER
 }
     .kind = x
+-bridge = { -local }
+-local-back = { back.label }

@@ -60,3 +60,49 @@ it("does not combine edges across locales to form a cycle", () => {
 	expect(diagnosticsFor("title = { -a }\n", sharedTerms)).toEqual([]);
 	expect(generateSharedTermsJs({ sharedTerms }).diagnostics).toEqual([]);
 });
+
+it("resolves local messages, attributes, and terms through a shared definition", () => {
+	const sharedTerms = [
+		{
+			path: "terms.ftl",
+			source: "-shared = { local } { local.label } { -local }\n-unused = { missing }\n",
+		},
+	];
+	const source =
+		'-local = Local\nlocal = { $name }\n    .label = Label\ntitle = { -shared(name: "Ada") }\n';
+	expect(diagnosticsFor(source, sharedTerms)).toEqual([]);
+	const input = { fileName: "app.ftl", source, sharedTerms };
+	expect(compileFtlToTs(input).tsCode).toContain(
+		"export declare const title: (args?: Record<string, never>",
+	);
+	expect(compileFtlToJs(input).jsCode).not.toContain("_st_unused");
+	expect(generateSharedTermsJs({ sharedTerms }).diagnostics).toEqual([]);
+});
+
+it("only validates shared references reachable from a local pattern", () => {
+	const sharedTerms = [
+		{
+			path: "terms.ftl",
+			source: "local = Ignored\n-bad = { local }\n    .kind = { missing.label }\n",
+		},
+	];
+	expect(diagnosticsFor("title = OK\n", sharedTerms)).toEqual([]);
+	expect(diagnosticsFor("title = { -bad }\n", sharedTerms)).toMatchObject([
+		{ code: 1005, messageText: expect.stringContaining('"local"') },
+	]);
+	const source = "-unused = Local\n    .attr = { -bad.kind ->\n       *[other] OK\n    }\n";
+	expect(diagnosticsFor(source, sharedTerms)).toMatchObject([
+		{ code: 1005, messageText: expect.stringContaining("missing.label") },
+	]);
+});
+
+it("allows different nested shared terms per locale while requiring direct coverage", () => {
+	const sharedTerms = [
+		{ path: "en.ftl", locale: "en", source: "-brand = { -english }\n-english = EN\n" },
+		{ path: "ja.ftl", locale: "ja", source: "-brand = { -japanese }\n-japanese = JA\n" },
+	];
+	expect(diagnosticsFor("title = { -brand }\n", sharedTerms)).toEqual([]);
+	expect(diagnosticsFor("title = { -english }\n", sharedTerms)).toMatchObject([
+		{ code: 1007, messageText: expect.stringContaining('"ja"') },
+	]);
+});
