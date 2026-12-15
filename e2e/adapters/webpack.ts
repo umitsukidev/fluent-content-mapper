@@ -1,9 +1,9 @@
 import webpack, { type WebpackPluginInstance } from "webpack";
 
 import { devOptions, listen, serverOptions, options, report } from "./webpack-options.ts";
-export async function run(plugin: WebpackPluginInstance, mode: string) {
+export async function run(plugin: WebpackPluginInstance, mode: string, projectRoot?: string) {
 	const compiler = webpack({
-		...(mode === "dev" ? devOptions : options),
+		...(mode === "dev" ? devOptions : options(projectRoot)),
 		experiments: { outputModule: true, typescript: true },
 		plugins: [plugin],
 	});
