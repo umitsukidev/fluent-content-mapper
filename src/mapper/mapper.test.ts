@@ -4,7 +4,11 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { parseJsonc } from "#compiler/config.js";
+import {
+	INVALID_CONFIG_OPTION_CODE,
+	parseJsonc,
+	validateAndResolveFluentOptions,
+} from "#compiler/config.js";
 
 import { createMapperSession } from "./session.js";
 
@@ -103,5 +107,85 @@ describe("mapper configuration", () => {
 				compilerOptions: {},
 			}),
 		).toThrow(/tsconfig file not found/);
+	});
+
+	it("validates sharedTerms, defaultLocale, and useIsolating options with specific paths", () => {
+		expect(validateAndResolveFluentOptions(undefined, "/app")).toEqual({
+			sharedTerms: [],
+			diagnostics: [],
+		});
+		expect(validateAndResolveFluentOptions({}, "/app")).toEqual({
+			sharedTerms: [],
+			diagnostics: [],
+		});
+
+		const badRoot = validateAndResolveFluentOptions(123, "/app");
+		expect(badRoot.diagnostics).toEqual([
+			expect.objectContaining({ path: [], code: INVALID_CONFIG_OPTION_CODE }),
+		]);
+
+		const badScalar = validateAndResolveFluentOptions({ sharedTerms: 12345 }, "/app");
+		expect(badScalar.diagnostics).toEqual([
+			expect.objectContaining({ path: ["sharedTerms"], code: INVALID_CONFIG_OPTION_CODE }),
+		]);
+
+		const badArray = validateAndResolveFluentOptions(
+			{ sharedTerms: ["./ok.ftl", 42, ""] },
+			"/app",
+		);
+		expect(badArray.sharedTerms).toEqual([{ path: path.resolve("/app", "./ok.ftl") }]);
+		expect(badArray.diagnostics).toEqual([
+			expect.objectContaining({
+				path: ["sharedTerms", 1],
+				code: INVALID_CONFIG_OPTION_CODE,
+			}),
+			expect.objectContaining({
+				path: ["sharedTerms", 2],
+				code: INVALID_CONFIG_OPTION_CODE,
+			}),
+		]);
+
+		const badLocaleMap = validateAndResolveFluentOptions(
+			{
+				sharedTerms: {
+					"": ["./a.ftl"],
+					en: "not-an-array",
+					ja: ["./ja.ftl", null, "  "],
+				},
+				defaultLocale: "",
+				useIsolating: "false",
+			},
+			"/app",
+		);
+		expect(badLocaleMap.sharedTerms).toEqual([
+			{ path: path.resolve("/app", "./ja.ftl"), locale: "ja" },
+		]);
+		expect(badLocaleMap.diagnostics.map((d) => ({ path: d.path, code: d.code }))).toEqual([
+			{ path: ["sharedTerms", ""], code: INVALID_CONFIG_OPTION_CODE },
+			{ path: ["sharedTerms", "en"], code: INVALID_CONFIG_OPTION_CODE },
+			{ path: ["sharedTerms", "ja", 1], code: INVALID_CONFIG_OPTION_CODE },
+			{ path: ["sharedTerms", "ja", 2], code: INVALID_CONFIG_OPTION_CODE },
+			{ path: ["defaultLocale"], code: INVALID_CONFIG_OPTION_CODE },
+			{ path: ["useIsolating"], code: INVALID_CONFIG_OPTION_CODE },
+		]);
+	});
+
+	it("reports optionDiagnostics with code 1008 in openProject for invalid options", async () => {
+		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-mapper-diag-"));
+		const tsconfig = path.join(tmp.path, "tsconfig.json");
+		await writeFile(tsconfig, JSON.stringify({ contentMappers: [] }));
+
+		const session = createMapperSession();
+		const res = session.openProject({
+			configFileName: tsconfig,
+			projectHandle: "p-invalid",
+			options: { sharedTerms: 12345, defaultLocale: 99, useIsolating: "no" },
+			compilerOptions: {},
+		});
+		expect(res.optionDiagnostics).toEqual([
+			expect.objectContaining({ path: ["sharedTerms"], code: INVALID_CONFIG_OPTION_CODE }),
+			expect.objectContaining({ path: ["defaultLocale"], code: INVALID_CONFIG_OPTION_CODE }),
+			expect.objectContaining({ path: ["useIsolating"], code: INVALID_CONFIG_OPTION_CODE }),
+		]);
 	});
 });

@@ -2,12 +2,13 @@ import { realpathSync } from "node:fs";
 import path from "node:path";
 
 import {
+	formatConfigOptionDiagnostics,
 	loadFluentConfigFromTsconfig,
 	readSharedTermFiles,
 	type ReadSharedTermsResult,
 	type ResolvedSharedTermEntry,
-	resolveSharedTermsOption,
 	type SharedTermsOption,
+	validateAndResolveFluentOptions,
 } from "./config.js";
 import { compileFtlToJs, type FtlDiagnostic, generateSharedTermsJs } from "./core/index.js";
 
@@ -132,12 +133,46 @@ export function createFluentCompiler(
 	function refreshConfig(): void {
 		const tsConfig = loadFluentConfigFromTsconfig(tsconfigPath);
 		configFiles = tsConfig.configFiles;
+
+		const explicitOptionsInput =
+			options?.sharedTerms !== undefined ||
+			options?.defaultLocale !== undefined ||
+			options?.useIsolating !== undefined
+				? {
+						...(options.sharedTerms !== undefined
+							? { sharedTerms: options.sharedTerms }
+							: {}),
+						...(options.defaultLocale !== undefined
+							? { defaultLocale: options.defaultLocale }
+							: {}),
+						...(options.useIsolating !== undefined
+							? { useIsolating: options.useIsolating }
+							: {}),
+					}
+				: undefined;
+
+		const explicitValidated = validateAndResolveFluentOptions(
+			explicitOptionsInput,
+			projectRoot,
+		);
+		const tsconfigDiagnostics = tsConfig.diagnostics.filter((diag) => {
+			const key = diag.path[0];
+			if (key === "sharedTerms" && options?.sharedTerms !== undefined) return false;
+			if (key === "defaultLocale" && options?.defaultLocale !== undefined) return false;
+			if (key === "useIsolating" && options?.useIsolating !== undefined) return false;
+			return true;
+		});
+		const diagnostics = [...tsconfigDiagnostics, ...explicitValidated.diagnostics];
+		if (diagnostics.length > 0) {
+			throw new Error(formatConfigOptionDiagnostics(diagnostics));
+		}
+
 		resolvedSharedTerms =
 			options?.sharedTerms !== undefined
-				? resolveSharedTermsOption(options.sharedTerms, projectRoot)
+				? explicitValidated.sharedTerms
 				: tsConfig.sharedTerms;
-		resolvedDefaultLocale = options?.defaultLocale ?? tsConfig.defaultLocale;
-		resolvedUseIsolating = options?.useIsolating ?? tsConfig.useIsolating;
+		resolvedDefaultLocale = explicitValidated.defaultLocale ?? tsConfig.defaultLocale;
+		resolvedUseIsolating = explicitValidated.useIsolating ?? tsConfig.useIsolating;
 		invalidateSharedTerms();
 	}
 

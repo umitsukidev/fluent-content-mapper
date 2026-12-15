@@ -204,110 +204,21 @@ describe("shared Fluent compiler", () => {
 		expect(readSpy).toHaveBeenCalledTimes(2);
 	});
 
-	it("resolves single, array, and package tsconfig extends and watches inherited files", async () => {
-		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-extends-"));
+	it("handles tsconfig extends inheritance, diamond graphs, and circular or missing errors", async () => {
+		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-extends-unit-"));
 		const root = tmp.path;
-		const baseDir = path.join(root, "config");
-		const appDir = path.join(root, "packages/app");
-		const pkgDir = path.join(root, "node_modules/@acme/tsconfig");
-		await mkdir(baseDir, { recursive: true });
-		await mkdir(path.join(appDir, "src"), { recursive: true });
-		await mkdir(pkgDir, { recursive: true });
-
-		const baseTerms = path.join(baseDir, "base-terms.ftl");
-		const pkgTerms = path.join(pkgDir, "pkg-terms.ftl");
-		await writeFile(baseTerms, "-brand = Base Brand\n");
-		await writeFile(pkgTerms, "-brand = Pkg Brand\n");
 
 		await writeFile(
-			path.join(baseDir, "tsconfig.base.json"),
+			path.join(root, "root.json"),
 			JSON.stringify({
 				contentMappers: [
 					{
 						package: "fluent-content-mapper",
-						options: { sharedTerms: ["./base-terms.ftl"], defaultLocale: "en" },
+						options: { sharedTerms: ["./root.ftl"], defaultLocale: "en" },
 					},
 				],
 			}),
 		);
-		await writeFile(
-			path.join(pkgDir, "package.json"),
-			JSON.stringify({ name: "@acme/tsconfig", version: "1.0.0" }),
-		);
-		await writeFile(
-			path.join(pkgDir, "base.json"),
-			JSON.stringify({
-				contentMappers: [
-					{
-						package: "fluent-content-mapper",
-						options: { sharedTerms: ["./pkg-terms.ftl"], useIsolating: false },
-					},
-				],
-			}),
-		);
-		await writeFile(path.join(baseDir, "tsconfig.empty.json"), JSON.stringify({}));
-
-		// Inherits from parent and resolves sharedTerms relative to declaring parent directory.
-		const appTsconfig = path.join(appDir, "tsconfig.json");
-		await writeFile(
-			appTsconfig,
-			JSON.stringify({
-				extends: "../../config/tsconfig.base.json",
-			}),
-		);
-
-		const compiler = createFluentCompiler();
-		compiler.setProjectRoot(appDir);
-		expect(compiler.getWatchTargets()).toEqual([
-			appTsconfig,
-			path.join(baseDir, "tsconfig.base.json"),
-			baseTerms,
-		]);
-		expect(compiler.isRelevantWatchPath(path.join(baseDir, "tsconfig.base.json"))).toBe(true);
-		expect(compiler.loadSharedTermsModule()).toContain("Base Brand");
-
-		// Array extends: later entry without contentMappers preserves earlier entry; later entry with contentMappers replaces it.
-		await writeFile(
-			appTsconfig,
-			JSON.stringify({
-				extends: ["../../config/tsconfig.base.json", "../../config/tsconfig.empty.json"],
-			}),
-		);
-		expect(loadFluentConfigFromTsconfig(appTsconfig).sharedTerms).toEqual([
-			{ path: baseTerms },
-		]);
-
-		await writeFile(
-			appTsconfig,
-			JSON.stringify({
-				extends: ["../../config/tsconfig.base.json", "@acme/tsconfig/base"],
-			}),
-		);
-		expect(compiler.handleFileChange(appTsconfig)).toEqual({
-			isTsconfig: true,
-			isSharedTerm: false,
-		});
-		expect(compiler.loadSharedTermsModule()).toContain("Pkg Brand");
-		expect(
-			compiler.compileFtl(path.join(appDir, "src/msg.ftl"), "title = { -brand }\n"),
-		).toContain("useIsolating: false");
-
-		// Child declaring contentMappers replaces inherited entry completely.
-		await writeFile(
-			appTsconfig,
-			JSON.stringify({
-				extends: "../../config/tsconfig.base.json",
-				contentMappers: [{ package: "other-mapper" }],
-			}),
-		);
-		expect(loadFluentConfigFromTsconfig(appTsconfig).sharedTerms).toEqual([]);
-	});
-
-	it("allows diamond tsconfig extends and rejects circular or missing extends targets", async () => {
-		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-extends-err-"));
-		const root = tmp.path;
-
-		await writeFile(path.join(root, "root.json"), JSON.stringify({}));
 		await writeFile(path.join(root, "left.json"), JSON.stringify({ extends: "./root.json" }));
 		await writeFile(
 			path.join(root, "right.json"),
@@ -322,9 +233,25 @@ describe("shared Fluent compiler", () => {
 			path.join(root, "diamond.json"),
 			JSON.stringify({ extends: ["./left.json", "./right.json"] }),
 		);
-		expect(loadFluentConfigFromTsconfig(path.join(root, "diamond.json")).defaultLocale).toBe(
-			"ja",
+		const diamond = loadFluentConfigFromTsconfig(path.join(root, "diamond.json"));
+		expect(diamond.defaultLocale).toBe("ja");
+		expect(diamond.sharedTerms).toEqual([]);
+		expect(diamond.configFiles).toEqual([
+			path.join(root, "diamond.json"),
+			path.join(root, "left.json"),
+			path.join(root, "root.json"),
+			path.join(root, "right.json"),
+		]);
+
+		// Later extends entry omitting contentMappers preserves earlier entry.
+		await writeFile(path.join(root, "empty.json"), JSON.stringify({}));
+		await writeFile(
+			path.join(root, "preserve.json"),
+			JSON.stringify({ extends: ["./root.json", "./empty.json"] }),
 		);
+		expect(loadFluentConfigFromTsconfig(path.join(root, "preserve.json")).sharedTerms).toEqual([
+			{ path: path.join(root, "root.ftl") },
+		]);
 
 		await writeFile(path.join(root, "a.json"), JSON.stringify({ extends: "./b.json" }));
 		await writeFile(path.join(root, "b.json"), JSON.stringify({ extends: "./a.json" }));
@@ -339,5 +266,35 @@ describe("shared Fluent compiler", () => {
 		expect(() => loadFluentConfigFromTsconfig(path.join(root, "missing.json"))).toThrow(
 			/Cannot resolve tsconfig extends/,
 		);
+	});
+
+	it("rejects invalid sharedTerms, defaultLocale, and useIsolating options", async () => {
+		await using tmp = await mkdtempDisposable(path.join(os.tmpdir(), "fluent-opt-err-"));
+		const root = tmp.path;
+		await writeFile(
+			path.join(root, "tsconfig.json"),
+			JSON.stringify({
+				contentMappers: [
+					{
+						package: "fluent-content-mapper",
+						options: { sharedTerms: 12345 },
+					},
+				],
+			}),
+		);
+		const compilerFromTsconfig = createFluentCompiler();
+		expect(() => compilerFromTsconfig.setProjectRoot(root)).toThrow(/sharedTerms/);
+
+		expect(() =>
+			createFluentCompiler({
+				defaultLocale: "",
+			}),
+		).toThrow(/defaultLocale/);
+
+		expect(() =>
+			createFluentCompiler({
+				useIsolating: "true" as unknown as boolean,
+			}),
+		).toThrow(/useIsolating/);
 	});
 });

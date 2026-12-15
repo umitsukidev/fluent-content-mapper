@@ -3,18 +3,17 @@ import path from "node:path";
 
 import {
 	computeConfigIdentity,
+	type ConfigOptionDiagnostic,
 	loadFluentConfigFromTsconfig,
 	readSharedTermFiles,
-	resolveSharedTermsOption,
+	validateAndResolveFluentOptions,
 } from "#compiler/config.js";
 import { compileFtlToTs, type FtlDiagnostic, type SharedTermFile } from "#compiler/core/index.js";
 
 interface OpenProjectParams {
 	configFileName: string;
 	projectHandle: string;
-	options?: {
-		sharedTerms?: unknown;
-	};
+	options?: Record<string, unknown>;
 	compilerOptions: unknown;
 }
 
@@ -35,11 +34,7 @@ export function createMapperSession() {
 	function handleOpenProject(params: OpenProjectParams): {
 		configIdentity: string;
 		watchedFiles: string[];
-		optionDiagnostics?: Array<{
-			path: Array<string | number>;
-			messageText: string;
-			code: number;
-		}>;
+		optionDiagnostics?: ConfigOptionDiagnostic[];
 	} {
 		if (!existsSync(params.configFileName)) {
 			throw new Error(`tsconfig file not found: ${params.configFileName}`);
@@ -47,19 +42,22 @@ export function createMapperSession() {
 		const loaded = loadFluentConfigFromTsconfig(params.configFileName);
 		const baseDir = path.dirname(loaded.declaringConfigPath ?? params.configFileName);
 
-		const resolved =
+		const optionResult =
 			params.options !== undefined
-				? resolveSharedTermsOption(params.options.sharedTerms, baseDir)
-				: loaded.sharedTerms;
+				? validateAndResolveFluentOptions(params.options, baseDir)
+				: loaded;
 
-		const { files, watchedFiles, missingPaths } = readSharedTermFiles(resolved);
+		const { files, watchedFiles, missingPaths } = readSharedTermFiles(optionResult.sharedTerms);
 		projects.set(params.projectHandle, { sharedTermFiles: files });
 
-		const optionDiagnostics = missingPaths.map((missingPath) => ({
-			path: ["sharedTerms"] as Array<string | number>,
-			messageText: `Shared term file not found: ${missingPath}`,
-			code: 1007,
-		}));
+		const optionDiagnostics: ConfigOptionDiagnostic[] = [
+			...optionResult.diagnostics,
+			...missingPaths.map((missingPath) => ({
+				path: ["sharedTerms"] as Array<string | number>,
+				messageText: `Shared term file not found: ${missingPath}`,
+				code: 1007,
+			})),
+		];
 
 		return {
 			configIdentity: computeConfigIdentity(files),
