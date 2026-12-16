@@ -84,7 +84,7 @@ describe("shared Fluent compiler", () => {
 		expect(compiled).toContain('from "fluent-content-mapper/shared-terms"');
 	});
 
-	it("skips watching tsconfig.json when all options are explicitly provided", () => {
+	it("skips loading and watching tsconfig.json when all options are explicitly provided", () => {
 		const { deps } = memoryProject();
 		const compiler = createFluentCompiler(
 			{
@@ -98,12 +98,29 @@ describe("shared Fluent compiler", () => {
 		expect(compiler.getWatchTargets()).toEqual([]);
 		expect(compiler.isRelevantWatchPath(tsconfigPath)).toBe(false);
 		expect(deps.canonicalize.mock.calls).toEqual([[tsconfigPath]]);
+		expect(deps.loadConfig).not.toHaveBeenCalled();
+	});
+
+	it("resolves explicit terms again after a root change without reading config", () => {
+		const { deps } = memoryProject();
+		const compiler = createFluentCompiler(
+			{ sharedTerms: ["src/terms.ftl"], defaultLocale: "en", useIsolating: false },
+			deps,
+		);
+		expect(compiler.getWatchTargets()).toEqual([termsPath]);
+		compiler.refreshConfig();
+		compiler.setProjectRoot(path.join(root, "next"));
+		expect(compiler.getWatchTargets()).toEqual([path.join(root, "next/src/terms.ftl")]);
+		expect(deps.loadConfig).not.toHaveBeenCalled();
 	});
 
 	it("reports explicit option errors and FTL diagnostics", () => {
 		const { deps } = memoryProject();
 		expect(() =>
-			createFluentCompiler({ defaultLocale: "" }, deps).loadSharedTermsModule(),
+			createFluentCompiler(
+				{ sharedTerms: [], defaultLocale: "", useIsolating: true },
+				deps,
+			).loadSharedTermsModule(),
 		).toThrow(/defaultLocale/);
 		expect(() =>
 			createFluentCompiler(

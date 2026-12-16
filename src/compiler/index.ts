@@ -73,7 +73,9 @@ export function createFluentCompiler(
 
 	function refreshConfig(): void {
 		try {
-			const tsConfig = loadConfig(tsconfigPath);
+			const tsConfig = usesTsconfigConfig
+				? loadConfig(tsconfigPath)
+				: { sharedTerms: [], diagnostics: [], configFiles: [] };
 			configFiles = tsConfig.configFiles;
 
 			const merged = mergeCompilerOptions(tsConfig, options, projectRoot);
