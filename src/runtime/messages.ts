@@ -279,22 +279,19 @@ export interface SingleAsyncMessagesLoader<TResult extends object> {
 
 // A loaded module only exposes attributes present in that module. For a dynamic
 // locale, combine argument requirements only for the members common to all choices.
-type LoadedEntry<T> = ([T] extends [(...args: never[]) => string]
-	? MappedCallable<T, false>
+type LoadedEntry<M, K extends keyof M> = ([M[K]] extends [(...args: never[]) => string]
+	? MappedCallable<M[K], false>
 	: unknown) & {
-	readonly [A in keyof T & string]: MappedCallable<T[A], false>;
+	readonly [A in keyof M[K]]: MappedCallable<M[K][A], false>;
 };
 
-type LoadedMessages<
-	TLocales extends AsyncLocaleModules,
-	L extends keyof TLocales,
-	M = MergedLoadedLocales<TLocales>[L],
-> = IsUnion<L> extends true ? { readonly [K in keyof M & string]: LoadedEntry<M[K]> } : M;
+type LoadedMessages<M, L extends keyof M> =
+	IsUnion<L> extends true ? { readonly [K in keyof M[L]]: LoadedEntry<M[L], K> } : M[L];
 
 export interface AsyncMessagesLoader<TLocales extends AsyncLocaleModules> {
 	load<TLocale extends string>(
 		locale: TLocale & ValidLocale<TLocales, TLocale>,
-	): Promise<LoadedMessages<TLocales, RegisteredLocale<TLocales, TLocale>>>;
+	): Promise<LoadedMessages<MergedLoadedLocales<TLocales>, RegisteredLocale<TLocales, TLocale>>>;
 	preload<TLocale extends string>(
 		locale: TLocale & ValidLocale<TLocales, TLocale>,
 	): Promise<void>;
