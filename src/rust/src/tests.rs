@@ -899,6 +899,8 @@ multiline =
 
     Line two
 
+# /help
+# **/ stars */ and */
 escape-comment = /* stay */
 
 backtick = Use `code` here
@@ -981,6 +983,9 @@ export declare const multiline:"
         "\
 /**
  * `/* stay *\\/`
+ *
+ * *\\/help*
+ * ***\\/ stars *\\/ and *\\/*
  *
  * ---
  *
