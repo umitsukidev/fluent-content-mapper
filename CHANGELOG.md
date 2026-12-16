@@ -1,5 +1,15 @@
 # fluent-content-mapper
 
+## 0.7.1
+
+### Patch Changes
+
+- [#124](https://github.com/umitsukidev/fluent-content-mapper/pull/124) [`72b27f1`](https://github.com/umitsukidev/fluent-content-mapper/commit/72b27f1fd27d6bf9f76a140b06deb1761600306c) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Restore go-to-definition and hover documentation for messages and attributes loaded with a union of locales by createAsyncMessages.
+
+- [#123](https://github.com/umitsukidev/fluent-content-mapper/pull/123) [`fd465d1`](https://github.com/umitsukidev/fluent-content-mapper/commit/fd465d18638da68407481aa28bea24db35ea8def) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Keep generated TypeScript valid when a Fluent comment line starts with a slash.
+
+- [#122](https://github.com/umitsukidev/fluent-content-mapper/pull/122) [`0657792`](https://github.com/umitsukidev/fluent-content-mapper/commit/0657792ef32bb99624abbdfdd2a90955a50eca7e) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Skip reading tsconfig.json when sharedTerms, defaultLocale, and useIsolating are all set explicitly.
+
 ## 0.7.0
 
 ### Minor Changes
