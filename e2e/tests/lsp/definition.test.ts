@@ -125,6 +125,18 @@ describe("TypeScript LSP textDocument/definition", () => {
 		);
 	});
 
+	it("maps dynamic async messages and attributes to both locales", async () => {
+		const { enMessages, jaMessages } = lsp.ftl;
+		expectLocations(await lsp.definitionAfter("const dynamicWelcome = dynamic."), [
+			ftlMessage(enMessages, "welcome"),
+			ftlMessage(jaMessages, "welcome"),
+		]);
+		expectLocations(await lsp.definitionAfter("const dynamicShared = dynamic.different."), [
+			ftlAttribute(enMessages, "different", "shared"),
+			ftlAttribute(jaMessages, "different", "shared"),
+		]);
+	});
+
 	it("maps bindLocale (single-locale and multi-locale top-level) to FTL declarations", async () => {
 		const { enMessages, jaMessages } = lsp.ftl;
 

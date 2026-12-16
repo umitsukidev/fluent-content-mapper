@@ -100,6 +100,22 @@ describe("TypeScript LSP textDocument/hover", () => {
 		expectJsdocBlocks(multiAttr.documentation, [expectedJsdocBody("メール")]);
 	});
 
+	it("shows both locales in dynamic async message and attribute hovers", async () => {
+		const welcome = await lsp.hoverAfter("const dynamicWelcome = dynamic.");
+		expectJsdocBlocks(welcome.documentation, [
+			expectedJsdocBody("Welcome, { $name }!", "Greeting message"),
+			expectedJsdocBody("ようこそ、{ $name } さん！", "挨拶メッセージ"),
+		]);
+
+		const shared = await lsp.hoverAfter("const dynamicShared = dynamic.different.");
+		expect(shared.signature).toContain("readonly first: string | number");
+		expect(shared.signature).toContain("readonly second: string | number");
+		expectJsdocBlocks(shared.documentation, [
+			expectedJsdocBody("Shared { $first }"),
+			expectedJsdocBody("共有 { $second }"),
+		]);
+	});
+
 	it("shows type info and formatted JSDoc for bindLocale", async () => {
 		const boundSingleAttr = await lsp.hoverAfter(
 			"const boundSingleAttr = boundSingle.loginInput.",

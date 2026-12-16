@@ -25,7 +25,7 @@ const loader = createAsyncMessages({
 	ja: () => [import("./ja/common.ftl"), import("./ja/messages.ftl")],
 });
 
-export async function run() {
+export async function run(locale: "en" | "ja") {
 	const directTitle = appTitle();
 	const directWelcome = welcome({ name: "Alice" });
 	const directCount = itemCount({ count: 42 });
@@ -71,7 +71,13 @@ export async function run() {
 	const asyncMultiAttr = loaded.loginInput.placeholder();
 	const asyncMultiDiffLength = loaded.different.length();
 
+	const dynamic = await loader.load(locale);
+	const dynamicWelcome = dynamic.welcome({ name: "Alice" });
+	const dynamicShared = dynamic.different.shared({ first: "one", second: "two" });
+
 	return [
+		dynamicWelcome,
+		dynamicShared,
 		directTitle,
 		directWelcome,
 		directCount,
