@@ -42,7 +42,9 @@ describe("TypeScript LSP textDocument/hover", () => {
 
 	it("shows type info and formatted JSDoc for single-locale createMessages", async () => {
 		const close = await lsp.hoverAfter("const singleClose = single.");
-		expectJsdocBlocks(close.documentation, [expectedJsdocBody("Close", "Close button label")]);
+		expectJsdocBlocks(close.documentation, [
+			expectedJsdocBody("Close", "Close button label\n\\/help"),
+		]);
 
 		const welcome = await lsp.hoverAfter("const singleWelcome = single.");
 		expect(welcome.signature).toContain("readonly name: string | number");
