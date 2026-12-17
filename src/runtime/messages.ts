@@ -279,11 +279,15 @@ export interface SingleAsyncMessagesLoader<TResult extends object> {
 
 // A loaded module only exposes attributes present in that module. For a dynamic
 // locale, combine argument requirements only for the members common to all choices.
-type LoadedEntry<M, K extends keyof M> = ([M[K]] extends [(...args: never[]) => string]
-	? MappedCallable<M[K], false>
-	: unknown) & {
-	readonly [A in keyof M[K]]: MappedCallable<M[K][A], false>;
-};
+type LoadedEntry<M, K extends keyof M> = [M[K]] extends [(...args: never[]) => string]
+	? [keyof M[K]] extends [never]
+		? MappedCallable<M[K], false>
+		: MappedCallable<M[K], false> & {
+				readonly [A in keyof M[K]]: MappedCallable<M[K][A], false>;
+			}
+	: {
+			readonly [A in keyof M[K]]: MappedCallable<M[K][A], false>;
+		};
 
 type LoadedMessages<M, L extends keyof M> =
 	IsUnion<L> extends true ? { readonly [K in keyof M[L]]: LoadedEntry<M[L], K> } : M[L];
