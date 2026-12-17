@@ -27,5 +27,19 @@
 		"vscode-jsonrpc": "^10.0.2",
 		"webpack": "^5.113.0",
 		"webpack-dev-server": "^6.4.0"
+	},
+	"devEngines": {
+		"runtime": [
+			{
+				"name": "bun",
+				"version": "latest",
+				"onFail": "download"
+			},
+			{
+				"name": "node",
+				"version": "26.15.0",
+				"onFail": "download"
+			}
+		]
 	}
 }

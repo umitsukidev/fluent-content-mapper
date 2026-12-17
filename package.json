@@ -151,11 +151,6 @@
 				"name": "node",
 				"version": "26.15.0",
 				"onFail": "download"
-			},
-			{
-				"name": "bun",
-				"version": "latest",
-				"onFail": "download"
 			}
 		]
 	},
