@@ -20,34 +20,39 @@ type IsCallable<T> = T extends (...args: never[]) => string ? true : false;
 
 type EmptyMessages = Record<never, never>;
 
-export type MergedMessages<TModules extends readonly object[]> = TModules extends readonly []
-	? EmptyMessages
-	: TModules extends readonly [infer Only extends object]
-		? Only
-		: TModules extends readonly [
-					infer Head extends object,
-					...infer Tail extends readonly object[],
-			  ]
-			? Head & MergedMessages<Tail>
-			: EmptyMessages;
+type MergedMessagesAcc<
+	TModules extends readonly object[],
+	TAcc extends object,
+> = TModules extends readonly [infer Head extends object, ...infer Tail extends readonly object[]]
+	? MergedMessagesAcc<Tail, TAcc & Head>
+	: TAcc;
+
+export type MergedMessages<TModules extends readonly object[]> = TModules extends readonly [
+	infer Head extends object,
+	...infer Tail extends readonly object[],
+]
+	? MergedMessagesAcc<Tail, Head>
+	: EmptyMessages;
 
 type ModuleKeys<T> = Extract<UnionKeys<T>, string>;
 
 type NoDuplicateKeys<
 	TModules extends readonly object[],
 	TSeen extends string = never,
+	TAcc extends readonly object[] = readonly [],
 > = number extends TModules["length"]
 	? never
 	: TModules extends readonly []
-		? readonly []
+		? TAcc
 		: TModules extends readonly [
 					infer Head extends object,
 					...infer Tail extends readonly object[],
 			  ]
-			? readonly [
-					[ModuleKeys<Head> & TSeen] extends [never] ? Head : never,
-					...NoDuplicateKeys<Tail, TSeen | ModuleKeys<Head>>,
-				]
+			? NoDuplicateKeys<
+					Tail,
+					TSeen | ModuleKeys<Head>,
+					readonly [...TAcc, [ModuleKeys<Head> & TSeen] extends [never] ? Head : never]
+				>
 			: never;
 
 export type NonEmptyModules = readonly [object, ...object[]];
