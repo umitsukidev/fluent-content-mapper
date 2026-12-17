@@ -105,19 +105,19 @@
 	},
 	"dependencies": {
 		"jsonc-parser": "^3.3.1",
-		"unplugin": "^3.7.0",
+		"unplugin": "^3.8.0",
 		"vscode-jsonrpc": "^10.0.2"
 	},
 	"devDependencies": {
 		"@changesets/changelog-github": "^2.0.1",
-		"@changesets/cli": "^3.1.0",
+		"@changesets/cli": "^3.2.0",
 		"@fluent/bundle": "^0.19.1",
 		"@types/node": "^26.6.12",
 		"cargo-about": "gh-release:EmbarkStudios/cargo-about@^0.9.3",
 		"gh": "aqua:cli/cli@^2.106.1",
-		"lefthook": "^2.3.2",
-		"oxfmt": "^0.82.0",
-		"oxlint": "^1.97.0",
+		"lefthook": "^2.3.3",
+		"oxfmt": "^0.83.0",
+		"oxlint": "^1.98.0",
 		"oxlint-tsgolint": "^7.0.2009",
 		"rustup": "runtime:latest",
 		"tsdown": "^0.23.10",
@@ -150,11 +150,6 @@
 			{
 				"name": "node",
 				"version": "26.15.0",
-				"onFail": "download"
-			},
-			{
-				"name": "bun",
-				"version": "latest",
 				"onFail": "download"
 			}
 		]
