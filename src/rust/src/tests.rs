@@ -1004,3 +1004,151 @@ export declare const escapeComment:"
 export declare const backtick:"
     ));
 }
+
+#[wasm_bindgen_test]
+fn supports_utf8_bom_and_preserves_utf16_offsets() {
+    let base = "welcome = Welcome, { $name }!\nmissing = { -unknown }\n";
+    let with_bom = format!("\u{feff}{base}");
+
+    let plain = compile_both(AnalyzeInput {
+        file_name: "messages.ftl".to_string(),
+        source: base.to_string(),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: Some("en".to_string()),
+        use_isolating: None,
+    });
+    let bom = compile_both(AnalyzeInput {
+        file_name: "messages.ftl".to_string(),
+        source: with_bom,
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: Some("en".to_string()),
+        use_isolating: None,
+    });
+
+    assert_eq!(bom.ts_code, plain.ts_code);
+    assert_eq!(bom.js_code, plain.js_code);
+    assert_eq!(bom.mappings.len(), plain.mappings.len());
+    for (b, p) in bom.mappings.iter().zip(plain.mappings.iter()) {
+        assert_eq!(b[0], p[0]);
+        assert_eq!(b[1], p[1]);
+        assert_eq!(b[2], p[2] + 1);
+        assert_eq!(b[3], p[3]);
+        assert_eq!(b[4], p[4]);
+    }
+
+    assert_eq!(bom.diagnostics.len(), plain.diagnostics.len());
+    assert_eq!(bom.diagnostics.len(), 1);
+    assert_eq!(bom.diagnostics[0].code, diag_code::UNDEFINED_TERM);
+    assert_eq!(bom.diagnostics[0].start, plain.diagnostics[0].start + 1);
+    assert_eq!(bom.diagnostics[0].length, plain.diagnostics[0].length);
+}
+
+#[wasm_bindgen_test]
+fn shifts_syntax_error_offsets_after_leading_bom_only() {
+    let base_syntax = "garb@ge\n";
+    let plain_err = compile_both(AnalyzeInput {
+        file_name: "bad.ftl".to_string(),
+        source: base_syntax.to_string(),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    let bom_err = compile_both(AnalyzeInput {
+        file_name: "bad.ftl".to_string(),
+        source: format!("\u{feff}{base_syntax}"),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+
+    assert_eq!(bom_err.diagnostics.len(), plain_err.diagnostics.len());
+    assert_eq!(bom_err.diagnostics[0].code, diag_code::SYNTAX_ERROR);
+    assert_eq!(
+        bom_err.diagnostics[0].start,
+        plain_err.diagnostics[0].start + 1
+    );
+    assert_eq!(
+        bom_err.diagnostics[0].length,
+        plain_err.diagnostics[0].length
+    );
+
+    let mid_bom = compile_both(AnalyzeInput {
+        file_name: "mid.ftl".to_string(),
+        source: "hello = Hello\n\u{feff}world = World\n".to_string(),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: None,
+        use_isolating: None,
+    });
+    assert!(
+        mid_bom
+            .diagnostics
+            .iter()
+            .any(|d| d.code == diag_code::SYNTAX_ERROR)
+    );
+}
+
+#[wasm_bindgen_test]
+fn supports_utf8_bom_in_shared_terms() {
+    let shared_source = "\u{feff}-brand = Fluent Mapper\nshared-msg = { -brand }\n";
+    let shared = vec![SharedTermFile {
+        path: "terms.ftl".to_string(),
+        source: shared_source.to_string(),
+        locale: None,
+    }];
+
+    let consumer = compile_both(AnalyzeInput {
+        file_name: "app.ftl".to_string(),
+        source: "\u{feff}title = { -brand } App\n".to_string(),
+        shared_terms: shared.clone(),
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: Some("en".to_string()),
+        use_isolating: None,
+    });
+    assert!(
+        consumer.diagnostics.is_empty(),
+        "consumer diagnostics: {:?}",
+        consumer.diagnostics
+    );
+
+    let self_shared = compile_both(AnalyzeInput {
+        file_name: "terms.ftl".to_string(),
+        source: shared_source.to_string(),
+        shared_terms: shared.clone(),
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: Some("en".to_string()),
+        use_isolating: None,
+    });
+    assert!(
+        self_shared.diagnostics.is_empty(),
+        "self diagnostics: {:?}",
+        self_shared.diagnostics
+    );
+    assert!(
+        self_shared
+            .ts_code
+            .contains("export declare const sharedMsg:")
+    );
+
+    let shared_js = generate_shared_terms_js(SharedTermsJsInput {
+        shared_terms: shared,
+        runtime_import: None,
+    });
+    assert!(
+        shared_js.diagnostics.is_empty(),
+        "shared_js diagnostics: {:?}",
+        shared_js.diagnostics
+    );
+    assert!(shared_js.js_code.contains("-brand = Fluent Mapper"));
+}

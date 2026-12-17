@@ -9,6 +9,13 @@ mod variables;
 pub use resolve::PatternDependencies;
 pub(crate) use shared_terms::collect_shared_terms;
 
+pub(super) fn strip_bom(source: &str) -> (&str, usize) {
+    match source.strip_prefix('\u{feff}') {
+        Some(stripped) => (stripped, '\u{feff}'.len_utf8()),
+        None => (source, 0),
+    }
+}
+
 use crate::{
     pattern::AnalyzedPattern,
     types::{AnalyzeInput, FtlDiagnostic, VarType, diag_code},

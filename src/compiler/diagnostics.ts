@@ -10,7 +10,8 @@ export function offsetToLineColumn(
 	const clamped = Math.max(0, Math.min(utf16Offset, source.length));
 	let line = 1;
 	let column = 1;
-	for (let i = 0; i < clamped; i += 1) {
+	const start = source.startsWith("\uFEFF") ? 1 : 0;
+	for (let i = start; i < clamped; i += 1) {
 		if (source[i] === "\n") {
 			line += 1;
 			column = 1;
