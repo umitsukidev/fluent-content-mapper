@@ -1,4 +1,4 @@
-use super::{SharedTermDef, format::serialize_term_snippet};
+use super::{SharedTermDef, format::serialize_term_snippet, strip_bom};
 use crate::{
     pattern::analyze_pattern,
     types::{AnalyzeInput, FtlDiagnostic, SharedTermFile, diag_code},
@@ -39,7 +39,8 @@ pub(crate) fn collect_shared_terms(
         let active = current.filter(|input| input.file_name == file.path);
         let source = active.map_or(file.source.as_str(), |input| input.source.as_str());
         let index = Utf16Index::new(source);
-        let resource = match parser::parse(source) {
+        let (parse_source, _bom_len) = strip_bom(source);
+        let resource = match parser::parse(parse_source) {
             Ok(res) => res,
             Err((res, _)) if active.is_some() => res, // Local parsing reports precise syntax spans.
             Err((res, errors)) => {

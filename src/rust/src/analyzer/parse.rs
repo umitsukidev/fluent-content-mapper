@@ -4,6 +4,7 @@ use super::{
         create_synthetic_attr_id, format_comment, format_pattern_preview,
         serialize_message_snippet, serialize_term_snippet, utf16_id_span,
     },
+    strip_bom,
 };
 use crate::{
     identifier::{ExportKind, ExportNameError, to_camel_case, validate_export_name},
@@ -223,11 +224,12 @@ pub(super) fn parse_resource_entries(
     diagnostics: &mut Vec<FtlDiagnostic>,
 ) -> ParsedEntries {
     let index = Utf16Index::new(source);
-    let resource = match parser::parse(source) {
+    let (parse_source, bom_len) = strip_bom(source);
+    let resource = match parser::parse(parse_source) {
         Ok(res) => res,
         Err((res, errors)) => {
             for err in errors {
-                let (start, length) = index.span(err.pos.start, err.pos.end);
+                let (start, length) = index.span(err.pos.start + bom_len, err.pos.end + bom_len);
                 diagnostics.push(FtlDiagnostic {
                     message_text: format!("Fluent syntax error: {err}"),
                     start,
