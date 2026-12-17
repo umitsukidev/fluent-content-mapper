@@ -1,5 +1,11 @@
 # fluent-content-mapper
 
+## 0.7.2
+
+### Patch Changes
+
+- [#128](https://github.com/umitsukidev/fluent-content-mapper/pull/128) [`08272c7`](https://github.com/umitsukidev/fluent-content-mapper/commit/08272c71f94ad596d7ffd280a3a80e40aa1cb30d) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Update dependencies.
+
 ## 0.7.1
 
 ### Patch Changes
