@@ -1,5 +1,17 @@
 # fluent-content-mapper
 
+## 0.7.3
+
+### Patch Changes
+
+- [#133](https://github.com/umitsukidev/fluent-content-mapper/pull/133) [`b7ea992`](https://github.com/umitsukidev/fluent-content-mapper/commit/b7ea99245057c2ad1f92258dc9a926bbb8cfbbd8) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Expand hover type signatures for dynamically loaded Fluent messages with attributes instead of displaying the internal `LoadedEntry` alias.
+
+- [#132](https://github.com/umitsukidev/fluent-content-mapper/pull/132) [`86d635f`](https://github.com/umitsukidev/fluent-content-mapper/commit/86d635fb21ba16e7af3cbc852b7d717223aae344) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Declare `engines.node` (`>=22.12.0`) in `package.json`.
+
+- [#130](https://github.com/umitsukidev/fluent-content-mapper/pull/130) [`bf823bb`](https://github.com/umitsukidev/fluent-content-mapper/commit/bf823bbb0a4ddcad2ff1d0216ebceb70717345ae) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Avoid hitting TypeScript's type instantiation depth limit when merging many Fluent modules in `createMessages` and `createAsyncMessages`.
+
+- [#131](https://github.com/umitsukidev/fluent-content-mapper/pull/131) [`d168f83`](https://github.com/umitsukidev/fluent-content-mapper/commit/d168f83b7cafcf5cc2b7e1eb4fc63045eecfb343) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Support `.ftl` and shared term files starting with a UTF-8 BOM while preserving UTF-16 source map and diagnostic positions.
+
 ## 0.7.2
 
 ### Patch Changes
