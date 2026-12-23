@@ -4,7 +4,7 @@ import { devOptions, listen, serverOptions, options, report } from "./webpack-op
 export async function run(plugin: WebpackPluginInstance, mode: string, projectRoot?: string) {
 	const compiler = webpack({
 		...(mode === "dev" ? devOptions : options(projectRoot)),
-		experiments: { outputModule: true, typescript: true },
+		experiments: { typescript: true },
 		plugins: [plugin],
 	});
 	if (mode === "dev") {
