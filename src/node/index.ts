@@ -18,13 +18,16 @@ function stripUrlQueryAndHash(url: string): string {
 	return cleanUrl ?? url;
 }
 
+let nextRegistrationId = 0;
+
 /**
  * Register Node.js module hooks (`node:module` `registerHooks`) to import `.ftl` files directly at runtime.
  */
 export function registerFluentHooks(options?: FluentPluginOptions): FluentNodeHooksHandle {
 	const compiler = createFluentCompiler(options);
 	const configUrl = pathToFileURL(compiler.getTsconfigPath()).href;
-	const virtualSharedTermsUrl = `fluent-content-mapper:shared-terms?${encodeURIComponent(configUrl)}`;
+	const registrationId = ++nextRegistrationId;
+	const virtualSharedTermsUrl = `fluent-content-mapper:shared-terms?id=${registrationId}&config=${encodeURIComponent(configUrl)}`;
 
 	let disposed = false;
 	const hooks = registerHooks({

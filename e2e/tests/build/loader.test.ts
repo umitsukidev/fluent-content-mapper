@@ -47,6 +47,19 @@ describe("Node.js direct execution loader (registerHooks)", () => {
 		});
 	});
 
+	it("isolates virtual shared-terms modules across hook re-registrations for the same tsconfig", async () => {
+		await using tmp = await fixture(inject("consumerRoot"), "node-loader-reconfigure");
+		const root = tmp.path;
+		const { stdout } = await execFileAsync(process.execPath, [path.join(root, "entry.ts")], {
+			cwd: root,
+		});
+		expect(JSON.parse(stdout.trim())).toEqual({
+			first: "First: \u2068Terms A\u2069",
+			second: "Second: \u2068Terms B\u2069",
+			firstAgain: "First: \u2068Terms A\u2069",
+		});
+	});
+
 	it("supports zero-config CLI execution with node --import fluent-content-mapper/node/register", async () => {
 		await using tmp = await fixture(inject("consumerRoot"), "node-register");
 		const root = tmp.path;
