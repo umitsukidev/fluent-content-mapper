@@ -1,5 +1,17 @@
 # fluent-content-mapper
 
+## 0.7.4
+
+### Patch Changes
+
+- [#145](https://github.com/umitsukidev/fluent-content-mapper/pull/145) [`9f8903d`](https://github.com/umitsukidev/fluent-content-mapper/commit/9f8903df7d8f770bd5e88d84d98cb6b1a104360f) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Bound the per-module `FluentBundle` cache in `createFluentScope()` with an LRU eviction policy to prevent unbounded memory growth across dynamic locales.
+
+- [#146](https://github.com/umitsukidev/fluent-content-mapper/pull/146) [`a0174a5`](https://github.com/umitsukidev/fluent-content-mapper/commit/a0174a5c653f35820002919a1b9be5f1e34739bf) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Scope the virtual shared-terms module URL per `registerFluentHooks()` registration so re-registering Node.js hooks with different `sharedTerms` options does not reuse a cached virtual module.
+
+- [#148](https://github.com/umitsukidev/fluent-content-mapper/pull/148) [`f5c81cb`](https://github.com/umitsukidev/fluent-content-mapper/commit/f5c81cb75e1192290766be1c86b15c3b2640b057) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Preserve `transform` hook filters in the Vite, Rollup, and Rolldown bundler adapters and `load` hook filters in the Vite and Rolldown adapters while keeping `moduleSideEffects: false`.
+
+- [#147](https://github.com/umitsukidev/fluent-content-mapper/pull/147) [`c001a20`](https://github.com/umitsukidev/fluent-content-mapper/commit/c001a20a7e5f73a9bc623cb1ec1bad212040d76b) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Validate `defaultLocale` with `Intl.getCanonicalLocales()` during compiler configuration and report diagnostic code `1008` for invalid locale tags across the Content Mapper, bundler plugins, and Node.js loader.
+
 ## 0.7.3
 
 ### Patch Changes
