@@ -154,23 +154,9 @@ fn check_pattern_term_calls(
             );
         }
 
-        let mut seen_names = HashSet::new();
         let mut provided: BTreeMap<&str, &TermArgValue> = BTreeMap::new();
         for arg in &call.named {
-            if !seen_names.insert(arg.name.as_str()) {
-                push_unique(
-                    diagnostics,
-                    FtlDiagnostic {
-                        code: diag_code::INVALID_TERM_ARGUMENT,
-                        message_text: format!(
-                            "Duplicate argument \"{}\" for Fluent term \"{label}\".",
-                            arg.name
-                        ),
-                        start: arg.utf16_start,
-                        length: arg.utf16_len,
-                    },
-                );
-            }
+            // Duplicate named arguments are already reported by fluent-syntax (code 1001).
             provided.insert(arg.name.as_str(), &arg.value);
         }
 
@@ -185,29 +171,31 @@ fn check_pattern_term_calls(
             collect_all_vars(target, graph, &mut visited, &mut known_vars);
         }
 
-        let (first, rest) = targets.split_first().expect("non-empty targets");
-        let mut required = required_vars(first, &provided, graph, &mut HashSet::new());
-        for target in rest {
-            let branch = required_vars(target, &provided, graph, &mut HashSet::new());
-            required.retain(|name| branch.contains(name));
-            if required.is_empty() {
-                break;
+        if !reference.in_selector {
+            let (first, rest) = targets.split_first().expect("non-empty targets");
+            let mut required = required_vars(first, &provided, graph, &mut HashSet::new());
+            for target in rest {
+                let branch = required_vars(target, &provided, graph, &mut HashSet::new());
+                required.retain(|name| branch.contains(name));
+                if required.is_empty() {
+                    break;
+                }
             }
-        }
 
-        for var in required {
-            if !provided.contains_key(var.as_str()) {
-                push_unique(
-                    diagnostics,
-                    FtlDiagnostic {
-                        code: diag_code::INVALID_TERM_ARGUMENT,
-                        message_text: format!(
-                            "Missing required argument \"${var}\" for Fluent term \"{label}\"."
-                        ),
-                        start: reference.utf16_start,
-                        length: reference.utf16_len,
-                    },
-                );
+            for var in required {
+                if !provided.contains_key(var.as_str()) {
+                    push_unique(
+                        diagnostics,
+                        FtlDiagnostic {
+                            code: diag_code::INVALID_TERM_ARGUMENT,
+                            message_text: format!(
+                                "Missing required argument \"${var}\" for Fluent term \"{label}\"."
+                            ),
+                            start: reference.utf16_start,
+                            length: reference.utf16_len,
+                        },
+                    );
+                }
             }
         }
 

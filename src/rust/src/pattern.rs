@@ -68,6 +68,7 @@ pub struct ReferenceTarget {
     pub utf16_start: u32,
     pub utf16_len: u32,
     pub term_args: Option<TermCallArgs>,
+    pub in_selector: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -196,6 +197,7 @@ fn inspect_inline_expr(
                 utf16_start,
                 utf16_len,
                 term_args: Some(term_args),
+                in_selector,
             });
         }
         ast::InlineExpression::MessageReference { id, attribute } => {
@@ -216,6 +218,7 @@ fn inspect_inline_expr(
                 utf16_start,
                 utf16_len,
                 term_args: None,
+                in_selector,
             });
         }
         ast::InlineExpression::FunctionReference { id, arguments } => {
