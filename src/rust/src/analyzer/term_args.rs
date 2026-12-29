@@ -49,10 +49,29 @@ fn select_variant<'a>(
                 matches!(&variant.key, VariantKeyProfile::Identifier(key) if key == value)
             })
             .or_else(|| select.variants.iter().find(|variant| variant.default)),
-        Some(TermArgValue::Number(value)) => select
-            .variants
-            .iter()
-            .find(|variant| matches!(&variant.key, VariantKeyProfile::Number(key) if key == value)),
+        Some(TermArgValue::Number(value)) => {
+            let target = value.parse::<f64>().ok()?;
+            if !target.is_finite() {
+                return None;
+            }
+            for variant in &select.variants {
+                match &variant.key {
+                    // An identifier variant may match a locale-dependent plural category
+                    // before any later numeric variant, so do not guess which branch wins.
+                    VariantKeyProfile::Identifier(_) => return None,
+                    VariantKeyProfile::Number(key) => {
+                        if key
+                            .parse::<f64>()
+                            .ok()
+                            .is_some_and(|n| n.is_finite() && n == target)
+                        {
+                            return Some(variant);
+                        }
+                    }
+                }
+            }
+            None
+        }
         Some(TermArgValue::Dynamic) => None,
     }
 }

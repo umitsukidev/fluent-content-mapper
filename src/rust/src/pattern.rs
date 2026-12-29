@@ -2,7 +2,7 @@ use crate::{
     types::VarType,
     utf16::{Utf16Index, byte_span_of},
 };
-use fluent_syntax::ast;
+use fluent_syntax::{ast, unicode::unescape_unicode_to_string};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug)]
@@ -99,7 +99,7 @@ fn span_for_slice(source: &str, index: &Utf16Index, slice: &str) -> (u32, u32) {
 fn extract_term_arg_value(expr: &ast::InlineExpression<&str>) -> TermArgValue {
     match expr {
         ast::InlineExpression::StringLiteral { value } => {
-            TermArgValue::String((*value).to_string())
+            TermArgValue::String(unescape_unicode_to_string(value).into_owned())
         }
         ast::InlineExpression::NumberLiteral { value } => {
             TermArgValue::Number((*value).to_string())
