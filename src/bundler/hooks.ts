@@ -36,31 +36,38 @@ function viteFtlId(id: string): string | null {
 function createSideEffectFreeRollupHooks(
 	compiler: HookCompiler,
 	resolvedVirtualId: string,
+	virtualFilterPattern: RegExp,
 	resolveFtlId: typeof isTargetFtlId,
 ) {
 	return {
-		load(this: WatchAwareContext, id: string) {
-			if (id !== resolvedVirtualId) {
-				return null;
-			}
-			registerWatchTargets(this, compiler);
-			return {
-				code: compiler.loadSharedTermsModule(),
-				map: null,
-				moduleSideEffects: false,
-			};
+		load: {
+			filter: { id: virtualFilterPattern },
+			handler(this: WatchAwareContext, id: string) {
+				if (id !== resolvedVirtualId) {
+					return null;
+				}
+				registerWatchTargets(this, compiler);
+				return {
+					code: compiler.loadSharedTermsModule(),
+					map: null,
+					moduleSideEffects: false,
+				};
+			},
 		},
-		transform(this: WatchAwareContext, code: string, id: string) {
-			const cleanId = resolveFtlId(id);
-			if (cleanId === null) {
-				return null;
-			}
-			registerWatchTargets(this, compiler);
-			return {
-				code: compiler.compileFtl(cleanId, code),
-				map: null,
-				moduleSideEffects: false,
-			};
+		transform: {
+			filter: { id: FTL_ID_PATTERN },
+			handler(this: WatchAwareContext, code: string, id: string) {
+				const cleanId = resolveFtlId(id);
+				if (cleanId === null) {
+					return null;
+				}
+				registerWatchTargets(this, compiler);
+				return {
+					code: compiler.compileFtl(cleanId, code),
+					map: null,
+					moduleSideEffects: false,
+				};
+			},
 		},
 	};
 }
@@ -119,7 +126,12 @@ export function createFluentHooks(
 		: VIRTUAL_SHARED_TERMS_ID;
 	const virtualFilterPattern = isRollupLike ? ROLLUP_VIRTUAL_PATTERN : VIRTUAL_SPECIFIER_PATTERN;
 	const resolveFtlId = framework === "vite" ? viteFtlId : isTargetFtlId;
-	const rollupHooks = createSideEffectFreeRollupHooks(compiler, resolvedVirtualId, resolveFtlId);
+	const rollupHooks = createSideEffectFreeRollupHooks(
+		compiler,
+		resolvedVirtualId,
+		virtualFilterPattern,
+		resolveFtlId,
+	);
 
 	function applyContext({ context }: { context: string }) {
 		compiler.setProjectRoot(context);
