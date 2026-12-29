@@ -14,7 +14,7 @@
 			"extensions": [".ftl"],
 			"options": {
 				"defaultLocale": "en",
-				"sharedTerms": ["./terms.ftl"], // relative to base directory
+				"sharedTerms": ["./terms.ftl", "${configDir}/local-terms.ftl"], // relative to base directory and consuming configDir
 				"useIsolating": false
 			}
 		}
