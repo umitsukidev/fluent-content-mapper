@@ -90,11 +90,11 @@ const scenarios: Scenario[] = [
 	{
 		name: "inherited tsconfig updates and recreation",
 		fixture: "extends",
-		initial: "Hello Extended Brand World",
+		initial: "Hello Extended Brand ConfigDir Product World",
 		changes: [
 			{
 				edit: { file: "base/terms.ftl", source: "-brand = Updated Brand" },
-				expected: "Hello Updated Brand World",
+				expected: "Hello Updated Brand ConfigDir Product World",
 			},
 			{
 				edit: {
@@ -115,7 +115,7 @@ const scenarios: Scenario[] = [
 			"extensions": [".ftl"],
 			"options": {
 				"defaultLocale": "en",
-				"sharedTerms": ["./terms.ftl"],
+				"sharedTerms": ["./terms.ftl", "\${configDir}/local-terms.ftl"],
 				"useIsolating": true,
 			},
 		},
@@ -123,7 +123,8 @@ const scenarios: Scenario[] = [
 }`,
 					recreate: true,
 				},
-				expected: "Hello \u2068Updated Brand\u2069 \u2068World\u2069",
+				expected:
+					"Hello \u2068Updated Brand\u2069 \u2068ConfigDir Product\u2069 \u2068World\u2069",
 			},
 		],
 	},
