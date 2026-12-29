@@ -100,4 +100,5 @@ pub mod diag_code {
     pub const UNDEFINED_MESSAGE: i32 = 1005;
     pub const CIRCULAR_REFERENCE: i32 = 1006;
     pub const SHARED_TERM_ERROR: i32 = 1007;
+    pub const INVALID_TERM_ARGUMENT: i32 = 1009;
 }
