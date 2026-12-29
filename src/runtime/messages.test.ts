@@ -127,10 +127,15 @@ describe("merging many Fluent modules", () => {
 			...LargeModules,
 			{ readonly m0: Msg; readonly ok: Msg },
 		];
+		type LargeMatchingJa = readonly [...LargeModules, { readonly ok: Msg }];
 		type LargeModulePromises = BuildModulePromises<80>;
 		type LargeDuplicateModulePromises = readonly [
 			...LargeModulePromises,
 			Promise<{ readonly m0: Msg; readonly ok: Msg }>,
+		];
+		type LargeMatchingJaPromises = readonly [
+			...LargeModulePromises,
+			Promise<{ readonly ok: Msg }>,
 		];
 		type DupKeyError<K extends string> = { readonly ["Duplicate Fluent message key"]: K };
 
@@ -148,7 +153,7 @@ describe("merging many Fluent modules", () => {
 		expectTypeOf<SingleExpected[80]["ok"]>().toExtend<Msg>();
 
 		type MultiExpected = Parameters<
-			typeof createMessages<{ en: LargeDuplicateModules; ja: LargeModules }>
+			typeof createMessages<{ en: LargeDuplicateModules; ja: LargeMatchingJa }>
 		>[0];
 		expectTypeOf<MultiExpected["en"][1]>().toEqualTypeOf<{ readonly m1: Msg }>();
 		expectTypeOf<MultiExpected["en"][0]["m0"]>().toExtend<DupKeyError<"m0">>();
@@ -168,7 +173,7 @@ describe("merging many Fluent modules", () => {
 			Parameters<
 				typeof createAsyncMessages<{
 					en: () => LargeDuplicateModulePromises;
-					ja: () => LargeModulePromises;
+					ja: () => LargeMatchingJaPromises;
 				}>
 			>[0]["en"]
 		>;
