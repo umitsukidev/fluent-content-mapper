@@ -29,10 +29,11 @@ export function resolveProject(
 	}
 	const loaded = io.loadConfig(params.configFileName);
 	const baseDir = path.dirname(loaded.declaringConfigPath ?? params.configFileName);
+	const configDir = path.dirname(params.configFileName);
 
 	const optionResult =
 		params.options !== undefined
-			? validateAndResolveFluentOptions(params.options, baseDir)
+			? validateAndResolveFluentOptions(params.options, baseDir, configDir)
 			: loaded;
 
 	const terms = io.readSharedTerms(optionResult.sharedTerms);

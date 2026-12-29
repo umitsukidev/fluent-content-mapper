@@ -6,6 +6,16 @@ import type { ExtendedContentMappers } from "./tsconfig.js";
 
 export const INVALID_CONFIG_OPTION_CODE = 1008;
 
+const CONFIG_DIR_TEMPLATE = "${configDir}";
+
+function resolveSharedTermPath(rawPath: string, baseDir: string, configDir?: string): string {
+	if (configDir !== undefined && rawPath.startsWith(CONFIG_DIR_TEMPLATE)) {
+		const rest = rawPath.slice(CONFIG_DIR_TEMPLATE.length).replaceAll("\\", "/");
+		return path.resolve(configDir, rest.replace(/^\/+/, ""));
+	}
+	return path.resolve(baseDir, rawPath);
+}
+
 export type SharedTermsOption = string[] | Record<string, string[]>;
 
 export interface ConfigOptionDiagnostic {
@@ -63,6 +73,7 @@ function resolveSharedTermsWithDiagnostics(
 	option: unknown,
 	baseDir: string,
 	diagnostics: ConfigOptionDiagnostic[],
+	configDir?: string,
 ): ResolvedSharedTermEntry[] {
 	if (option === undefined) {
 		return [];
@@ -72,7 +83,7 @@ function resolveSharedTermsWithDiagnostics(
 	const seen = new Set<string>();
 
 	function pushEntry(rawPath: string, locale?: string): void {
-		const resolved = path.resolve(baseDir, rawPath);
+		const resolved = resolveSharedTermPath(rawPath, baseDir, configDir);
 		const key = `${locale ?? ""}::${resolved}`;
 		if (seen.has(key)) {
 			return;
@@ -147,6 +158,7 @@ function resolveSharedTermsWithDiagnostics(
 export function validateAndResolveFluentOptions(
 	options: unknown,
 	baseDir: string,
+	configDir?: string,
 ): ValidatedFluentOptions {
 	if (options === undefined) {
 		return { sharedTerms: [], diagnostics: [] };
@@ -166,6 +178,7 @@ export function validateAndResolveFluentOptions(
 		options.sharedTerms,
 		baseDir,
 		diagnostics,
+		configDir,
 	);
 
 	let defaultLocale: string | undefined;
@@ -240,9 +253,10 @@ export function resolveFluentConfig({
 	}
 
 	const baseDir = path.dirname(declaringConfigPath);
+	const configDir = configFiles[0] !== undefined ? path.dirname(configFiles[0]) : baseDir;
 	for (const entry of contentMappers) {
 		if (isPlainObject(entry) && entry.package === "fluent-content-mapper") {
-			const validated = validateAndResolveFluentOptions(entry.options, baseDir);
+			const validated = validateAndResolveFluentOptions(entry.options, baseDir, configDir);
 			return {
 				...validated,
 				declaringConfigPath,
