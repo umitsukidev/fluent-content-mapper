@@ -4,6 +4,7 @@ mod graph;
 mod parse;
 mod resolve;
 mod shared_terms;
+mod term_args;
 mod variables;
 
 pub use resolve::PatternDependencies;
@@ -144,6 +145,13 @@ pub fn analyze_resource(input: &AnalyzeInput) -> AnalyzedBundle {
     );
 
     let mut variables = variables::infer_external_variables(&graph, &cyclic_nodes);
+    term_args::check_term_arguments(
+        &graph,
+        &shared_term_defs,
+        &input.file_name,
+        is_shared_file,
+        &mut diagnostics,
+    );
     for (id, message) in &mut entries.messages {
         message.referenced_by_others = resolution.referenced_messages.contains(id);
         message.value_dependencies = resolution
