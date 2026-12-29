@@ -184,6 +184,30 @@ describe("Fluent option validation", () => {
 		);
 	});
 
+	it.each(["not_a_valid_locale!!!", "en_US"])(
+		"rejects invalid defaultLocale tag %j with code 1008",
+		(defaultLocale) => {
+			const result = validateAndResolveFluentOptions({ defaultLocale }, "/app");
+			expect(result.defaultLocale).toBeUndefined();
+			expect(result.diagnostics).toEqual([
+				expect.objectContaining({
+					path: ["defaultLocale"],
+					code: INVALID_CONFIG_OPTION_CODE,
+					messageText: `Invalid "defaultLocale" option "${defaultLocale}": expected a valid locale tag.`,
+				}),
+			]);
+			expect(() => mergeCompilerOptions(result, undefined, "/app")).toThrow(
+				`(defaultLocale) Invalid "defaultLocale" option "${defaultLocale}"`,
+			);
+		},
+	);
+
+	it("accepts valid defaultLocale tags and preserves original casing", () => {
+		const result = validateAndResolveFluentOptions({ defaultLocale: "en-us" }, "/app");
+		expect(result.diagnostics).toEqual([]);
+		expect(result.defaultLocale).toBe("en-us");
+	});
+
 	it("allows distinct shared term locales with overlapping prefixes", () => {
 		const sharedTerms = { ja: [], "ja-JP": [], "en-US": [], "en-GB": [] };
 		expect(validateAndResolveFluentOptions({ sharedTerms }, "/app").diagnostics).toEqual([]);

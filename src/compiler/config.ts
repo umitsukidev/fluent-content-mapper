@@ -171,7 +171,21 @@ export function validateAndResolveFluentOptions(
 	let defaultLocale: string | undefined;
 	if (options.defaultLocale !== undefined) {
 		if (typeof options.defaultLocale === "string" && options.defaultLocale.trim().length > 0) {
-			defaultLocale = options.defaultLocale;
+			let isValid = false;
+			try {
+				isValid = Intl.getCanonicalLocales(options.defaultLocale).length > 0;
+			} catch (error) {
+				if (!(error instanceof RangeError)) throw error;
+			}
+			if (isValid) {
+				defaultLocale = options.defaultLocale;
+			} else {
+				diagnostics.push({
+					path: ["defaultLocale"],
+					messageText: `Invalid "defaultLocale" option "${options.defaultLocale}": expected a valid locale tag.`,
+					code: INVALID_CONFIG_OPTION_CODE,
+				});
+			}
 		} else {
 			diagnostics.push({
 				path: ["defaultLocale"],
