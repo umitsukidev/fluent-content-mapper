@@ -158,6 +158,8 @@ function formatFromBundle(
 	return formatted;
 }
 
+const MAX_CACHED_BUNDLES = 64;
+
 /**
  * Create an isolated per-module Fluent scope supporting dynamic locales and optional `defaultLocale`.
  */
@@ -169,10 +171,19 @@ export function createFluentScope(
 
 	function getBundle(locale: string): FluentBundle {
 		let bundle = bundles.get(locale);
-		if (bundle === undefined) {
-			bundle = new FluentBundle(locale, options);
+		if (bundle !== undefined) {
+			bundles.delete(locale);
 			bundles.set(locale, bundle);
+			return bundle;
 		}
+		if (bundles.size >= MAX_CACHED_BUNDLES) {
+			const oldest = bundles.keys().next();
+			if (!oldest.done) {
+				bundles.delete(oldest.value);
+			}
+		}
+		bundle = new FluentBundle(locale, options);
+		bundles.set(locale, bundle);
 		return bundle;
 	}
 
