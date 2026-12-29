@@ -121,6 +121,63 @@ describe("merging many Fluent modules", () => {
 		>();
 	});
 
+	it("pinpoints colliding modules and preserves unrelated modules across 80+ entries", () => {
+		type LargeModules = BuildModules<80>;
+		type LargeDuplicateModules = readonly [
+			...LargeModules,
+			{ readonly m0: Msg; readonly ok: Msg },
+		];
+		type LargeModulePromises = BuildModulePromises<80>;
+		type LargeDuplicateModulePromises = readonly [
+			...LargeModulePromises,
+			Promise<{ readonly m0: Msg; readonly ok: Msg }>,
+		];
+		type DupKeyError<K extends string> = { readonly ["Duplicate Fluent message key"]: K };
+
+		expectTypeOf<LargeModules>().toExtend<Parameters<typeof createMessages<LargeModules>>[0]>();
+		expectTypeOf<{ en: LargeModules; ja: LargeModules }>().toExtend<
+			Parameters<typeof createMessages<{ en: LargeModules; ja: LargeModules }>>[0]
+		>();
+
+		type SingleExpected = Parameters<typeof createMessages<LargeDuplicateModules>>[0];
+		expectTypeOf<SingleExpected[1]>().toEqualTypeOf<{ readonly m1: Msg }>();
+		expectTypeOf<SingleExpected[40]>().toEqualTypeOf<{ readonly m40: Msg }>();
+		expectTypeOf<SingleExpected[79]>().toEqualTypeOf<{ readonly m79: Msg }>();
+		expectTypeOf<SingleExpected[0]["m0"]>().toExtend<DupKeyError<"m0">>();
+		expectTypeOf<SingleExpected[80]["m0"]>().toExtend<DupKeyError<"m0">>();
+		expectTypeOf<SingleExpected[80]["ok"]>().toExtend<Msg>();
+
+		type MultiExpected = Parameters<
+			typeof createMessages<{ en: LargeDuplicateModules; ja: LargeModules }>
+		>[0];
+		expectTypeOf<MultiExpected["en"][1]>().toEqualTypeOf<{ readonly m1: Msg }>();
+		expectTypeOf<MultiExpected["en"][0]["m0"]>().toExtend<DupKeyError<"m0">>();
+		expectTypeOf<MultiExpected["en"][80]["m0"]>().toExtend<DupKeyError<"m0">>();
+		expectTypeOf<MultiExpected["en"][80]["ok"]>().toExtend<Msg>();
+		expectTypeOf<MultiExpected["ja"][0]>().toEqualTypeOf<{ readonly m0: Msg }>();
+
+		type AsyncSingleExpected = ReturnType<
+			Parameters<typeof createAsyncMessages<() => LargeDuplicateModulePromises>>[0]
+		>;
+		expectTypeOf<AsyncSingleExpected[1]>().toEqualTypeOf<Promise<{ readonly m1: Msg }>>();
+		expectTypeOf<Awaited<AsyncSingleExpected[0]>["m0"]>().toExtend<DupKeyError<"m0">>();
+		expectTypeOf<Awaited<AsyncSingleExpected[80]>["m0"]>().toExtend<DupKeyError<"m0">>();
+		expectTypeOf<Awaited<AsyncSingleExpected[80]>["ok"]>().toExtend<Msg>();
+
+		type AsyncMultiExpected = ReturnType<
+			Parameters<
+				typeof createAsyncMessages<{
+					en: () => LargeDuplicateModulePromises;
+					ja: () => LargeModulePromises;
+				}>
+			>[0]["en"]
+		>;
+		expectTypeOf<AsyncMultiExpected[1]>().toEqualTypeOf<Promise<{ readonly m1: Msg }>>();
+		expectTypeOf<Awaited<AsyncMultiExpected[0]>["m0"]>().toExtend<DupKeyError<"m0">>();
+		expectTypeOf<Awaited<AsyncMultiExpected[80]>["m0"]>().toExtend<DupKeyError<"m0">>();
+		expectTypeOf<Awaited<AsyncMultiExpected[80]>["ok"]>().toExtend<Msg>();
+	});
+
 	it("merges 60 modules at runtime", () => {
 		const scope = createFluentScope("en");
 		const modules = Array.from({ length: 60 }, (_, index) => ({
