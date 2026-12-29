@@ -195,7 +195,9 @@ export function createFluentHooks(
 		},
 		rollup: {
 			// Rollup 5's ID filter rejects virtual module IDs containing "\0".
-			load: rollupHooks.load.handler,
+			load(this: WatchAwareContext, id: string) {
+				return rollupHooks.load.handler.call(this, id);
+			},
 			transform: rollupHooks.transform,
 		},
 		rolldown: rollupHooks,
