@@ -212,13 +212,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 	it("correctly formats direct messages, attributes, and terms across evicted locales", () => {
 		const scope = createFluentScope();
 		const brand = defineTerm("-brand = Fluent");
-		const sharedBrand = defineLocaleTerm({
-			en: defineTerm("-shared-brand = Shared EN"),
-		});
-		const titleRes = defineResource("app-title = { -brand } { -shared-brand }", [
-			brand,
-			sharedBrand,
-		]);
+		const titleRes = defineResource("app-title = { -brand } App", [brand]);
 		const appTitle = scope.defineMessageFromResource("app-title", titleRes);
 		const placeholder = scope.defineMessage(
 			"f-attr--input--placeholder",
@@ -229,18 +223,36 @@ describe("Fluent runtime and multi-locale helpers", () => {
 			"greet = Hello, { $name }!",
 		);
 
+		const localeTerms = Object.fromEntries(
+			Array.from({ length: 100 }, (_, i) => [
+				`en-x-t${i}`,
+				defineTerm(`-shared-brand = Shared ${i}`),
+			]),
+		);
+		const sharedBrand = defineLocaleTerm(localeTerms);
+		const sharedMessage = scope.defineMessage("shared", "shared = { -shared-brand }", [
+			sharedBrand,
+		]);
+
 		const locales = Array.from({ length: 200 }, (_, i) => `en-x-l${i}`);
 		for (const locale of locales) {
-			expect(appTitle({}, { locale })).toBe("\u2068Fluent\u2069 \u2068Shared EN\u2069");
+			expect(appTitle({}, { locale })).toBe("\u2068Fluent\u2069 App");
 			expect(placeholder({}, { locale })).toBe("Enter value");
 			expect(greet({ name: locale }, { locale })).toBe(`Hello, \u2068${locale}\u2069!`);
 		}
 
 		// Re-format locales that were evicted from the bounded cache.
 		for (const locale of locales.slice(0, 10)) {
-			expect(appTitle({}, { locale })).toBe("\u2068Fluent\u2069 \u2068Shared EN\u2069");
+			expect(appTitle({}, { locale })).toBe("\u2068Fluent\u2069 App");
 			expect(placeholder({}, { locale })).toBe("Enter value");
 			expect(greet({ name: "Again" }, { locale })).toBe("Hello, \u2068Again\u2069!");
+		}
+
+		for (let i = 0; i < 100; i += 1) {
+			expect(sharedMessage({}, { locale: `en-x-t${i}` })).toBe(`Shared ${i}`);
+		}
+		for (let i = 0; i < 10; i += 1) {
+			expect(sharedMessage({}, { locale: `en-x-t${i}` })).toBe(`Shared ${i}`);
 		}
 	});
 
@@ -285,7 +297,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 		const scope = createFluentScope();
 		const label = scope.defineMessageWithArgs<{ readonly value: number }>(
 			"label",
-			"label = { NUMBER($value) }",
+			"label = Value: { NUMBER($value) }",
 		);
 
 		const results = await Promise.all(
@@ -302,7 +314,7 @@ describe("Fluent runtime and multi-locale helpers", () => {
 			const expectedLocale = i % 2 === 0 ? `en-x-r${i}` : `fr-x-r${i}`;
 			const expected = new Intl.NumberFormat(expectedLocale).format(1234.5);
 			expect(result.locale).toBe(expectedLocale);
-			expect(result.text).toBe(`\u2068${expected}\u2069`);
+			expect(result.text).toBe(`Value: \u2068${expected}\u2069`);
 		}
 	});
 
