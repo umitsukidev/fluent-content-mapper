@@ -49,6 +49,10 @@ positional = { -req("pos") }
 		},
 		{
 			code: 1009,
+			messageText: 'Missing required argument "$x" for Fluent term "-req".',
+		},
+		{
+			code: 1009,
 			messageText: 'Unknown argument "extra" for Fluent term "-req".',
 		},
 	]);

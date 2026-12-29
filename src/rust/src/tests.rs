@@ -1194,8 +1194,12 @@ default-req-b = { -default-req(case: \"b\") }
 unknown-arg = { -req(x: \"ok\", typo: \"bad\") }
 positional-arg = { -req(\"pos\") }
 dup-arg = { -req(x: \"a\", x: \"b\") }
-attr-missing = { -with-attr.attr }
-attr-ok = { -with-attr.attr(y: \"ok\") }
+attr-missing = { -with-attr.attr ->
+   *[a] A
+}
+attr-ok = { -with-attr.attr(y: \"ok\") ->
+   *[a] A
+}
 outer-unknown = { -outer(x: \"a\") }
 wrapper-ok = { -wrapper(name: \"Alice\") }
 wrapper-missing = { -wrapper }
@@ -1251,18 +1255,13 @@ wrapper-missing = { -wrapper }
         )),
         "diagnostics: {messages:?}"
     );
-    assert!(
-        messages.contains(&(
-            diag_code::INVALID_TERM_ARGUMENT,
-            "Duplicate argument \"x\" for Fluent term \"-req\"."
-        )),
-        "diagnostics: {messages:?}"
-    );
-    assert!(
-        messages.contains(&(
-            diag_code::INVALID_TERM_ARGUMENT,
-            "Missing required argument \"$y\" for Fluent term \"-with-attr.attr\"."
-        )),
+    // Duplicate named arguments are reported once by fluent-syntax (code 1001).
+    assert_eq!(
+        messages
+            .iter()
+            .filter(|(_, msg)| msg.contains("appears twice") || msg.contains("Duplicate argument"))
+            .count(),
+        1,
         "diagnostics: {messages:?}"
     );
     assert!(
@@ -1285,6 +1284,14 @@ wrapper-missing = { -wrapper }
             "Missing required argument \"$name\" for Fluent term \"-wrapper\"."
         )),
         "diagnostics: {messages:?}"
+    );
+    assert_eq!(
+        messages
+            .iter()
+            .filter(|(code, _)| *code == diag_code::INVALID_TERM_ARGUMENT)
+            .count(),
+        9,
+        "unexpected diagnostics: {messages:?}"
     );
     assert_eq!(
         out.diagnostics.len(),
@@ -1355,11 +1362,11 @@ bad-always = { -always }
         vec![
             (
                 diag_code::INVALID_TERM_ARGUMENT,
-                "Unknown argument \"typo\" for Fluent term \"-brand\"."
+                "Missing required argument \"$x\" for Fluent term \"-always\"."
             ),
             (
                 diag_code::INVALID_TERM_ARGUMENT,
-                "Missing required argument \"$x\" for Fluent term \"-always\"."
+                "Unknown argument \"typo\" for Fluent term \"-brand\"."
             ),
         ]
     );
