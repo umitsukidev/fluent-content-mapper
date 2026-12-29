@@ -1,5 +1,15 @@
 # fluent-content-mapper
 
+## 0.7.5
+
+### Patch Changes
+
+- [#151](https://github.com/umitsukidev/fluent-content-mapper/pull/151) [`4232a73`](https://github.com/umitsukidev/fluent-content-mapper/commit/4232a731f9fe5529de55f701594cde7bbbc05a06) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Support `${configDir}` substitution in `sharedTerms` paths configured in `tsconfig.json`, matching TypeScript's `extends` resolution semantics across the Content Mapper, bundler plugins, and Node.js loader.
+
+- [#152](https://github.com/umitsukidev/fluent-content-mapper/pull/152) [`183dbae`](https://github.com/umitsukidev/fluent-content-mapper/commit/183dbaec991da60a3d6d8fe223aaa8fa75c27643) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Improve duplicate message key type diagnostics in `createMessages` and `createAsyncMessages` so TypeScript reports errors only on colliding modules and names the duplicate key instead of failing all elements with `never`.
+
+- [#153](https://github.com/umitsukidev/fluent-content-mapper/pull/153) [`bf1e6c6`](https://github.com/umitsukidev/fluent-content-mapper/commit/bf1e6c61adb28dbc4638f0ffaa91460876929864) Thanks [@umitsukidev](https://github.com/umitsukidev)! - Add static Fluent diagnostics (code `1009`) for missing required term arguments, unknown named arguments, and positional arguments on term calls while preserving default-variant selection, term-to-message scoping, and multi-locale shared term semantics without false positives.
+
 ## 0.7.4
 
 ### Patch Changes
