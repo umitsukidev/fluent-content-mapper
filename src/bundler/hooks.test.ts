@@ -124,18 +124,16 @@ describe("bundler hooks", () => {
 		expect(hooks.load.filter.id.test(VIRTUAL_SHARED_TERMS_ID)).toBe(false);
 		expect(hooks.transform.filter.id.test("/app/messages.ftl?query")).toBe(true);
 		expect(hooks.transform.filter.id.test("/app/main.ts")).toBe(false);
-		expect(hooks.rollup.load.filter.id.test(id)).toBe(true);
-		expect(hooks.rollup.load.filter.id.test(VIRTUAL_SHARED_TERMS_ID)).toBe(false);
 		expect(hooks.rollup.transform.filter.id.test("/app/messages.ftl?query")).toBe(true);
 		expect(hooks.rollup.transform.filter.id.test("/app/main.ts")).toBe(false);
 		expect(hooks.rolldown.load.filter.id.test(id)).toBe(true);
 		expect(hooks.rolldown.transform.filter.id.test("/app/messages.ftl?query")).toBe(true);
 		expect(hooks.vite.load.filter.id.test(id)).toBe(true);
 		expect(hooks.vite.transform.filter.id.test("/app/messages.ftl?query")).toBe(true);
-		expect(hooks.rollup.load.handler.call(context, "other")).toBeNull();
+		expect(hooks.rollup.load.call(context, "other")).toBeNull();
 		expect(hooks.rollup.transform.handler.call(context, "", "\0virtual.ftl")).toBeNull();
 		expect(context.addWatchFile).not.toHaveBeenCalled();
-		expect(hooks.rollup.load.handler.call(context, id)).toEqual({
+		expect(hooks.rollup.load.call(context, id)).toEqual({
 			code: "terms",
 			map: null,
 			moduleSideEffects: false,
@@ -152,7 +150,7 @@ describe("bundler hooks", () => {
 		]);
 	});
 
-	it.each(["vite", "rollup", "rolldown"] as const)(
+	it.each(["vite", "rolldown"] as const)(
 		"retains resolveId, load, and transform hook filters on the %s adapter",
 		(framework) => {
 			const plugin = unplugin[framework]({ sharedTerms: [], defaultLocale: "en" });
@@ -184,6 +182,29 @@ describe("bundler hooks", () => {
 			expect(transformFilter.test("/app/main.ts")).toBe(false);
 		},
 	);
+
+	it("retains resolveId and transform hook filters on the rollup adapter without filtering virtual load", () => {
+		const plugin = unplugin.rollup({ sharedTerms: [], defaultLocale: "en" });
+
+		expect(plugin.resolveId).toMatchObject({
+			filter: { id: expect.any(RegExp) },
+			handler: expect.any(Function),
+		});
+		expect(plugin.load).toBeTypeOf("function");
+		expect(plugin.transform).toMatchObject({
+			filter: { id: expect.any(RegExp) },
+			handler: expect.any(Function),
+		});
+
+		const resolveFilter = (plugin.resolveId as { filter: { id: RegExp } }).filter.id;
+		const transformFilter = (plugin.transform as { filter: { id: RegExp } }).filter.id;
+
+		expect(resolveFilter.test(VIRTUAL_SHARED_TERMS_ID)).toBe(true);
+		expect(resolveFilter.test("/app/main.ts")).toBe(false);
+		expect(transformFilter.test("/app/messages.ftl")).toBe(true);
+		expect(transformFilter.test("/app/messages.ftl?import")).toBe(true);
+		expect(transformFilter.test("/app/main.ts")).toBe(false);
+	});
 
 	it.each(["webpack", "rspack", "esbuild"] as const)(
 		"delegates %s hooks with bare virtual IDs",

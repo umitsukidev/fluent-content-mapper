@@ -193,7 +193,11 @@ export function createFluentHooks(
 				}
 			},
 		},
-		rollup: rollupHooks,
+		rollup: {
+			// Rollup 5's ID filter rejects virtual module IDs containing "\0".
+			load: rollupHooks.load.handler,
+			transform: rollupHooks.transform,
+		},
 		rolldown: rollupHooks,
 		vite: {
 			enforce: "pre",
