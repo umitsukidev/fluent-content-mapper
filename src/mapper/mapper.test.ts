@@ -61,6 +61,25 @@ describe("mapper project resolution", () => {
 		});
 	});
 
+	it("expands ${configDir} relative to configFileName while keeping relative paths on declaringConfigPath", () => {
+		const localTerms = path.resolve("/app/local-terms.ftl");
+		const { response } = resolveProject(
+			{
+				...params,
+				options: { sharedTerms: ["./terms.ftl", "${configDir}/local-terms.ftl"] },
+			},
+			memoryProject(),
+		);
+		expect(response.watchedFiles).toEqual([terms, localTerms]);
+		expect(response.optionDiagnostics).toEqual([
+			{
+				path: ["sharedTerms"],
+				messageText: `Shared term file not found: ${localTerms}`,
+				code: 1007,
+			},
+		]);
+	});
+
 	it("reports option diagnostic code 1008 for invalid defaultLocale tags", () => {
 		const { response } = resolveProject(
 			{ ...params, options: { sharedTerms: [], defaultLocale: "not_a_valid_locale!!!" } },

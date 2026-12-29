@@ -1,1 +1,1 @@
-title = Hello { -brand } { $name }
+title = Hello { -brand } { -product } { $name }

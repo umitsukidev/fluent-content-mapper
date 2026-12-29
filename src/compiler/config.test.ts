@@ -330,4 +330,83 @@ describe("compiler option precedence", () => {
 			/defaultLocale/,
 		);
 	});
+
+	it("does not expand ${configDir} in explicit plugin or loader options", () => {
+		expect(
+			mergeCompilerOptions(config, { sharedTerms: ["${configDir}/terms.ftl"] }, "/app")
+				.sharedTerms,
+		).toEqual([{ path: path.resolve("/app", "${configDir}/terms.ftl") }]);
+	});
+});
+
+describe("${configDir} substitution in tsconfig sharedTerms", () => {
+	it("expands ${configDir} relative to the consuming tsconfig across extends chains", () => {
+		const resolved = resolveFluentConfig({
+			contentMappers: [
+				{
+					package: "fluent-content-mapper",
+					options: {
+						sharedTerms: [
+							"./base-terms.ftl",
+							"${configDir}/local-terms.ftl",
+							"${configDir}\\win-terms.ftl",
+							"${configDir}bare.ftl",
+							"${configDir}/../app/local-terms.ftl",
+							"${configDir}/${configDir}/nested.ftl",
+							"${CONFIGDIR}/upper.ftl",
+							"sub/${configDir}/mid.ftl",
+							"/abs/terms.ftl",
+						],
+					},
+				},
+			],
+			declaringConfigPath: "/repo/shared/tsconfig.base.json",
+			configFiles: [
+				"/repo/app/tsconfig.json",
+				"/repo/app/tsconfig.mid.json",
+				"/repo/shared/tsconfig.base.json",
+			],
+		});
+
+		expect(resolved.diagnostics).toEqual([]);
+		expect(resolved.sharedTerms).toEqual([
+			{ path: path.resolve("/repo/shared/base-terms.ftl") },
+			{ path: path.resolve("/repo/app/local-terms.ftl") },
+			{ path: path.resolve("/repo/app/win-terms.ftl") },
+			{ path: path.resolve("/repo/app/bare.ftl") },
+			{ path: path.resolve("/repo/app", "${configDir}/nested.ftl") },
+			{ path: path.resolve("/repo/shared", "${CONFIGDIR}/upper.ftl") },
+			{ path: path.resolve("/repo/shared", "sub/${configDir}/mid.ftl") },
+			{ path: path.resolve("/abs/terms.ftl") },
+		]);
+	});
+
+	it("expands ${configDir} in locale-map sharedTerms and deduplicates equivalent entries", () => {
+		const resolved = resolveFluentConfig({
+			contentMappers: [
+				{
+					package: "fluent-content-mapper",
+					options: {
+						sharedTerms: {
+							en: [
+								"${configDir}/en.ftl",
+								"../app/en.ftl",
+								"${configDir}",
+								"./shared.ftl",
+							],
+						},
+					},
+				},
+			],
+			declaringConfigPath: "/repo/base/tsconfig.json",
+			configFiles: ["/repo/app/tsconfig.json", "/repo/base/tsconfig.json"],
+		});
+
+		expect(resolved.diagnostics).toEqual([]);
+		expect(resolved.sharedTerms).toEqual([
+			{ path: path.resolve("/repo/app/en.ftl"), locale: "en" },
+			{ path: path.resolve("/repo/app"), locale: "en" },
+			{ path: path.resolve("/repo/base/shared.ftl"), locale: "en" },
+		]);
+	});
 });
