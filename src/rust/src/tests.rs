@@ -1371,3 +1371,58 @@ bad-always = { -always }
         ]
     );
 }
+
+#[wasm_bindgen_test]
+fn handles_numeric_selector_order_and_escaped_string_term_args() {
+    let source = r#"-count = { $n ->
+    [one] One
+    [1] { $detail }
+   *[other] Other
+}
+-count-num-first = { $n ->
+    [1] { $detail }
+    [one] One
+   *[other] Other
+}
+-escaped-ok = { $mode ->
+    [long] Long
+   *[short] { $detail }
+}
+-escaped-req = { $mode ->
+   *[short] Short
+    [long] Long: { $detail }
+}
+
+ok-plural-order = { -count(n: 1) }
+bad-num-first = { -count-num-first(n: 1.0) }
+ok-escaped = { -escaped-ok(mode: "lo\u006Eg") }
+bad-escaped = { -escaped-req(mode: "lo\u006Eg") }
+"#;
+    let out = compile_both(AnalyzeInput {
+        file_name: "selector_edge_cases.ftl".to_string(),
+        source: source.to_string(),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: Some("en".to_string()),
+        use_isolating: None,
+    });
+    let messages: Vec<(i32, &str)> = out
+        .diagnostics
+        .iter()
+        .map(|d| (d.code, d.message_text.as_str()))
+        .collect();
+    assert_eq!(
+        messages,
+        vec![
+            (
+                diag_code::INVALID_TERM_ARGUMENT,
+                "Missing required argument \"$detail\" for Fluent term \"-escaped-req\"."
+            ),
+            (
+                diag_code::INVALID_TERM_ARGUMENT,
+                "Missing required argument \"$detail\" for Fluent term \"-count-num-first\"."
+            ),
+        ]
+    );
+}
