@@ -1152,3 +1152,215 @@ fn supports_utf8_bom_in_shared_terms() {
     );
     assert!(shared_js.js_code.contains("-brand = Fluent Mapper"));
 }
+
+#[wasm_bindgen_test]
+fn detects_invalid_term_arguments_without_false_positives() {
+    let source = "\
+-req = Term { $x }
+-brand = { $case ->
+   *[nominative] Firefox
+    [accusative] Firefoxa
+}
+-plural = { NUMBER($count) ->
+    [1] One
+   *[other] Many
+}
+-mode = { $mode ->
+   *[short] Short
+    [long] Long: { $detail }
+}
+-default-req = { $case ->
+   *[a] { $x }
+    [b] Fixed
+}
+-with-attr = { $x }
+    .attr = { $y }
+-inner = Inner { $x }
+-outer = { -inner }
+label = { $name }
+-wrapper = { label }
+
+missing-req = { -req }
+provided-req = { -req(x: \"ok\") }
+default-brand = { -brand }
+plural-omitted = { -plural }
+plural-provided = { -plural(count: 1) }
+mode-default = { -mode }
+mode-long-missing = { -mode(mode: \"long\") }
+mode-long-ok = { -mode(mode: \"long\", detail: \"x\") }
+mode-fallback = { -mode(mode: \"other\") }
+default-req-missing = { -default-req }
+default-req-b = { -default-req(case: \"b\") }
+unknown-arg = { -req(x: \"ok\", typo: \"bad\") }
+positional-arg = { -req(\"pos\") }
+dup-arg = { -req(x: \"a\", x: \"b\") }
+attr-missing = { -with-attr.attr }
+attr-ok = { -with-attr.attr(y: \"ok\") }
+outer-unknown = { -outer(x: \"a\") }
+wrapper-ok = { -wrapper(name: \"Alice\") }
+wrapper-missing = { -wrapper }
+";
+    let out = compile_both(AnalyzeInput {
+        file_name: "term_args.ftl".to_string(),
+        source: source.to_string(),
+        shared_terms: vec![],
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: Some("en".to_string()),
+        use_isolating: None,
+    });
+
+    let messages: Vec<(i32, &str)> = out
+        .diagnostics
+        .iter()
+        .map(|d| (d.code, d.message_text.as_str()))
+        .collect();
+
+    assert!(
+        messages.contains(&(
+            diag_code::INVALID_TERM_ARGUMENT,
+            "Missing required argument \"$x\" for Fluent term \"-req\"."
+        )),
+        "diagnostics: {messages:?}"
+    );
+    assert!(
+        messages.contains(&(
+            diag_code::INVALID_TERM_ARGUMENT,
+            "Missing required argument \"$detail\" for Fluent term \"-mode\"."
+        )),
+        "diagnostics: {messages:?}"
+    );
+    assert!(
+        messages.contains(&(
+            diag_code::INVALID_TERM_ARGUMENT,
+            "Missing required argument \"$x\" for Fluent term \"-default-req\"."
+        )),
+        "diagnostics: {messages:?}"
+    );
+    assert!(
+        messages.contains(&(
+            diag_code::INVALID_TERM_ARGUMENT,
+            "Unknown argument \"typo\" for Fluent term \"-req\"."
+        )),
+        "diagnostics: {messages:?}"
+    );
+    assert!(
+        messages.contains(&(
+            diag_code::INVALID_TERM_ARGUMENT,
+            "Fluent term \"-req\" does not accept positional arguments."
+        )),
+        "diagnostics: {messages:?}"
+    );
+    assert!(
+        messages.contains(&(
+            diag_code::INVALID_TERM_ARGUMENT,
+            "Duplicate argument \"x\" for Fluent term \"-req\"."
+        )),
+        "diagnostics: {messages:?}"
+    );
+    assert!(
+        messages.contains(&(
+            diag_code::INVALID_TERM_ARGUMENT,
+            "Missing required argument \"$y\" for Fluent term \"-with-attr.attr\"."
+        )),
+        "diagnostics: {messages:?}"
+    );
+    assert!(
+        messages.contains(&(
+            diag_code::INVALID_TERM_ARGUMENT,
+            "Missing required argument \"$x\" for Fluent term \"-inner\"."
+        )),
+        "diagnostics: {messages:?}"
+    );
+    assert!(
+        messages.contains(&(
+            diag_code::INVALID_TERM_ARGUMENT,
+            "Unknown argument \"x\" for Fluent term \"-outer\"."
+        )),
+        "diagnostics: {messages:?}"
+    );
+    assert!(
+        messages.contains(&(
+            diag_code::INVALID_TERM_ARGUMENT,
+            "Missing required argument \"$name\" for Fluent term \"-wrapper\"."
+        )),
+        "diagnostics: {messages:?}"
+    );
+    assert_eq!(
+        out.diagnostics.len(),
+        10,
+        "unexpected diagnostics: {messages:?}"
+    );
+
+    // Ensure term variable scope remains isolated from external message arguments.
+    assert!(
+        out.ts_code
+            .contains("export declare const wrapperOk: (args?: Record<string, never>")
+    );
+    assert!(
+        out.ts_code
+            .contains("export declare const providedReq: (args?: Record<string, never>")
+    );
+
+    // Ensure UTF-16 span points directly at the offending unknown argument name `typo`.
+    let utf16_offset = |needle: &str| {
+        let idx = source.find(needle).expect("needle present");
+        source[..idx].encode_utf16().count() as u32
+    };
+    let typo_diag = out
+        .diagnostics
+        .iter()
+        .find(|d| d.message_text.contains("\"typo\""))
+        .expect("typo diagnostic");
+    assert_eq!(typo_diag.start, utf16_offset("typo: \"bad\""));
+    assert_eq!(typo_diag.length, 4);
+}
+
+#[wasm_bindgen_test]
+fn checks_multi_locale_shared_term_arguments_conservatively() {
+    let shared = vec![
+        SharedTermFile {
+            path: "en/terms.ftl".to_string(),
+            source: "-brand = Firefox\n-partial = { $x }\n-always = { $x }\n".to_string(),
+            locale: Some("en".to_string()),
+        },
+        SharedTermFile {
+            path: "pl/terms.ftl".to_string(),
+            source: "-brand = { $case ->\n   *[nom] Firefox\n    [acc] Firefoxa\n}\n-partial = Fixed\n-always = { $x }\n".to_string(),
+            locale: Some("pl".to_string()),
+        },
+    ];
+    let source = "\
+ok-brand = { -brand(case: \"acc\") }
+bad-brand = { -brand(typo: \"x\") }
+ok-partial = { -partial }
+bad-always = { -always }
+";
+    let out = compile_both(AnalyzeInput {
+        file_name: "messages.ftl".to_string(),
+        source: source.to_string(),
+        shared_terms: shared,
+        runtime_import: None,
+        shared_terms_import: None,
+        default_locale: Some("en".to_string()),
+        use_isolating: None,
+    });
+    let messages: Vec<(i32, &str)> = out
+        .diagnostics
+        .iter()
+        .map(|d| (d.code, d.message_text.as_str()))
+        .collect();
+    assert_eq!(
+        messages,
+        vec![
+            (
+                diag_code::INVALID_TERM_ARGUMENT,
+                "Unknown argument \"typo\" for Fluent term \"-brand\"."
+            ),
+            (
+                diag_code::INVALID_TERM_ARGUMENT,
+                "Missing required argument \"$x\" for Fluent term \"-always\"."
+            ),
+        ]
+    );
+}
