@@ -8,12 +8,14 @@
 		"types": ["node"],
 		"skipLibCheck": true
 	},
+	"exclude": ["./src/terms-b.ftl"],
 	"contentMappers": [
 		{
 			"package": "fluent-content-mapper",
 			"extensions": [".ftl"],
 			"options": {
-				"defaultLocale": "en"
+				"defaultLocale": "en",
+				"sharedTerms": ["./src/terms-a.ftl"]
 			}
 		}
 	]
