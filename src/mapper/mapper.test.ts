@@ -61,6 +61,21 @@ describe("mapper project resolution", () => {
 		});
 	});
 
+	it("reports option diagnostic code 1008 for invalid defaultLocale tags", () => {
+		const { response } = resolveProject(
+			{ ...params, options: { sharedTerms: [], defaultLocale: "not_a_valid_locale!!!" } },
+			memoryProject(),
+		);
+		expect(response.optionDiagnostics).toEqual([
+			expect.objectContaining({
+				path: ["defaultLocale"],
+				code: 1008,
+				messageText:
+					'Invalid "defaultLocale" option "not_a_valid_locale!!!": expected a valid locale tag.',
+			}),
+		]);
+	});
+
 	it("reports invalid and duplicate locale keys before watching their files", () => {
 		const sharedTerms = { en_US: ["invalid.ftl"], he: [], iw: ["duplicate.ftl"] };
 		const { response } = resolveProject(
