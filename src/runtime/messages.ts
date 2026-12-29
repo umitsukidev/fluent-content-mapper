@@ -36,24 +36,46 @@ export type MergedMessages<TModules extends readonly object[]> = TModules extend
 
 type ModuleKeys<T> = Extract<UnionKeys<T>, string>;
 
-type NoDuplicateKeys<
+type DuplicateKeysOf<
 	TModules extends readonly object[],
 	TSeen extends string = never,
-	TAcc extends readonly object[] = readonly [],
+	TDup extends string = never,
 > = number extends TModules["length"]
 	? never
 	: TModules extends readonly []
-		? TAcc
+		? TDup
 		: TModules extends readonly [
 					infer Head extends object,
 					...infer Tail extends readonly object[],
 			  ]
-			? NoDuplicateKeys<
-					Tail,
-					TSeen | ModuleKeys<Head>,
-					readonly [...TAcc, [ModuleKeys<Head> & TSeen] extends [never] ? Head : never]
-				>
+			? DuplicateKeysOf<Tail, TSeen | ModuleKeys<Head>, TDup | (ModuleKeys<Head> & TSeen)>
 			: never;
+
+interface DuplicateMessageKeyError<TKey extends string> {
+	readonly ["Duplicate Fluent message key"]: TKey;
+}
+
+type RejectDuplicateKeys<TModule extends object, TDup extends string> = [
+	ModuleKeys<TModule> & TDup,
+] extends [never]
+	? TModule
+	: {
+			readonly [K in keyof TModule]: K extends TDup
+				? DuplicateMessageKeyError<Extract<K, string>>
+				: TModule[K];
+		};
+
+type NoDuplicateKeys<TModules extends readonly object[]> = number extends TModules["length"]
+	? never
+	: DuplicateKeysOf<TModules> extends infer TDup extends string
+		? [TDup] extends [never]
+			? TModules
+			: {
+					[I in keyof TModules]: TModules[I] extends object
+						? RejectDuplicateKeys<TModules[I], TDup>
+						: TModules[I];
+				}
+		: never;
 
 export type NonEmptyModules = readonly [object, ...object[]];
 
@@ -222,17 +244,22 @@ function mergeModuleList(modules: readonly object[]): Record<string, unknown> {
 }
 
 /**
- * Combine multiple `.ftl` modules for a single locale into one messages namespace.
+ * Combine `.ftl` modules for a single locale or statically imported per-locale module lists into one messages namespace.
  */
-export function createMessages<const TModules extends NonEmptyModules>(
-	modules: TModules & NoInfer<NoDuplicateKeys<TModules>>,
-): MergedMessages<TModules>;
-/**
- * Combine statically imported `.ftl` locale module lists into a single locale-aware messages object.
- */
-export function createMessages<const TLocales extends LocaleModules>(
-	locales: TLocales & NoInfer<ConsistentLocales<TLocales>>,
-): MappedMessages<MergedLocales<TLocales>>;
+export function createMessages<const TInput extends NonEmptyModules | LocaleModules>(
+	input: TInput &
+		NoInfer<
+			TInput extends NonEmptyModules
+				? NoDuplicateKeys<TInput>
+				: TInput extends LocaleModules
+					? ConsistentLocales<TInput>
+					: never
+		>,
+): TInput extends NonEmptyModules
+	? MergedMessages<TInput>
+	: TInput extends LocaleModules
+		? MappedMessages<MergedLocales<TInput>>
+		: never;
 export function createMessages(input: readonly object[] | LocaleModules): object {
 	if (Array.isArray(input)) {
 		return mergeModuleList(input);
